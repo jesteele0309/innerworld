@@ -714,3 +714,10 @@ dialog p { margin: 0 0 10px; font-size: 14px; line-height: 1.6; color: var(--ink
   .day.is-portrait { background: #e4d9c6; }
   a { color: inherit; }
 }
+
+.atelier canvas { display: block; max-width: 100%; max-height: 48vh; width: auto; height: auto; margin: 1rem auto; }
+.atelier fieldset { margin-block: 1rem; padding: 1rem; }
+.atelier label { display: grid; gap: .3rem; margin: .7rem 0; }
+.atelier textarea, .atelier select, .atelier input { max-width: 100%; font: inherit; }
+.atelier textarea { min-height: 4rem; }
+.atelier pre { white-space: pre-wrap; overflow-wrap: anywhere; }

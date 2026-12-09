@@ -160,3 +160,15 @@ function blobToDataUrl(blob) {
     reader.readAsDataURL(blob);
   });
 }
+
+// Keep the proof and its recipe together, including when replacing today's image.
+export function putPainting(piece, blob) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([STORE_PIECES, STORE_IMAGES], 'readwrite');
+    tx.objectStore(STORE_PIECES).put(stripBytes(piece));
+    tx.objectStore(STORE_IMAGES).put(blob, piece.id);
+    tx.oncomplete = resolve;
+    tx.onabort = () => reject(tx.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}

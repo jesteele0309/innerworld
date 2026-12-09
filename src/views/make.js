@@ -64,6 +64,7 @@ export function html(ctx) {
 
       ${quote}
       ${painterChoice}
+      <a class="button ghost" href="#atelier">Work from a reference</a>
     </div>
 
     <div class="pane-actions">

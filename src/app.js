@@ -14,6 +14,7 @@ import { describePainting, planPainting, renderToBlob } from './painter.js';
 import * as todayView from './views/today.js';
 import * as readView from './views/read.js';
 import * as reflectView from './views/reflect.js';
+import * as atelierView from './views/atelier.js';
 import * as makeView from './views/make.js';
 import * as portraitView from './views/portrait.js';
 import * as worldView from './views/world.js';
@@ -25,6 +26,7 @@ const VIEWS = {
   read: readView,
   reflect: reflectView,
   make: makeView,
+  atelier: atelierView,
   portrait: portraitView,
   world: worldView,
   explore: exploreView,
@@ -288,6 +290,23 @@ Object.assign(ctx.actions, {
     piece.painting = true;
     await savePiece(piece);
     state.viewing = piece;
+    await loadPortraitUrl();
+  },
+
+  async keepAtelier(blob, proof) {
+    await writeQueue;
+    const palette = derivePalette(state.content, state.draft.feelings);
+    const piece = { ...ensureTodayPiece(), painting: true, painter: 'atelier',
+      chapter: state.chapter.id, kept: true, title: 'Reference study', mark: proof.recipe.mark,
+      palette: palette.pigments.map(p => p.key), line: state.content.question,
+      response: state.draft.response, feelings: state.draft.feelings, updatedAt: Date.now(),
+      alt: 'A reference study made on this device.', prompt: null,
+      why: 'Local reference study. ' + JSON.stringify({ ...proof.recipe, revisions: proof.changes }),
+    };
+    await store.putPainting(piece, blob);
+    store.releaseImageUrl(piece.id);
+    state.piece = state.viewing = piece;
+    upsertPiece(piece);
     await loadPortraitUrl();
   },
 

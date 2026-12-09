@@ -103,6 +103,7 @@ export function mount(ctx) {
 
   if (repaint) {
     repaint.onclick = async () => {
+      if (state.viewing.painter === 'atelier') { go('atelier'); return; }
       status.textContent = 'Repainting\u2026';
       try {
         await actions.repaintToday();
