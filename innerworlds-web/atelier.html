@@ -35,16 +35,19 @@
 
  <div class="pair"><label>Format<select id="aspect"><option value="portrait">Portrait</option><option value="square">Square</option><option value="landscape">Landscape</option></select></label><label>AI quality<select id="quality"><option value="medium">Study (medium)</option><option value="high">Finish (high)</option></select></label></div>
  <button id="generate" class="primary" type="button">Generate artwork</button>
+ <p id="offline-tip">Live AI is off. Import your own image to try Reframe, Compare, and Folio without model calls.</p>
+ <label class="upload">Import a chosen image<input id="import" type="file" accept="image/jpeg,image/png,image/webp"></label>
  <details><summary>Remember taste or work in Midjourney</summary>
  <label for="taste">Reusable taste, optional</label><textarea id="taste" maxlength="500" rows="2"></textarea><button id="taste-save" type="button">Remember on this device</button>
  <label for="mj-version">Import provenance, optional</label><input id="mj-version" maxlength="60" placeholder="e.g. V9 generation / V8.2 edit">
- <button id="copy" type="button">Copy brief for Midjourney</button><label class="upload">Import a chosen image<input id="import" type="file" accept="image/jpeg,image/png,image/webp"></label>
+ <button id="copy" type="button">Copy brief for Midjourney</button>
  <p>Copy and run the brief yourself. This app never signs into or automates Midjourney.</p></details>
  </details>
  <details><summary>Reflection &amp; AI access</summary>
  <label for="reflection">What feels true about this image?</label><textarea id="reflection" maxlength="1800" rows="3"></textarea>
- <label for="access">Private pilot access</label><input id="access" type="password" autocomplete="off">
- <p>AI actions send the chosen images and instructions to OpenAI and may incur usage. Access is only kept in this tab. References and Folio stay in this browser otherwise. Export to keep a separate copy.</p></details>
+ <p id="ai-state">Live AI is off in this preview. Import an image to try the no-spend tools.</p>
+ <div id="access-wrap" hidden><label for="access">Private pilot access code</label><input id="access" type="password" autocomplete="off"></div>
+ <p>When enabled, AI actions send selected images and creative instructions to OpenAI through Vercel and may incur usage. The pilot code is kept only in this tab. References and Folio stay in this browser otherwise. Export to keep a separate copy.</p></details>
 </section></div>
 <p id="status" class="status" role="status" aria-live="polite"></p>
 </main>

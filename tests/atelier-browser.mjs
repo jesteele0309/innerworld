@@ -18,6 +18,7 @@ try{
  const errors=[]; page.on('pageerror',err=>errors.push(String(err)));
  const requests=[];
  page.on('request',r=>{if(r.method()==='POST')requests.push(r.postDataJSON());});
+ await page.route('**/api/atelier', route=>route.fulfill({json:{live:true,provider:'fixture'}}));
  await page.goto(base+'/atelier.html');
  const data=await page.evaluate(()=>{
    const c=document.createElement('canvas');c.width=150;c.height=100;
@@ -30,6 +31,7 @@ try{
  await page.getByText('7 references ready.',{exact:true}).waitFor();
  await page.getByLabel('Role for reference 3').selectOption('texture');
  await page.route('**/api/atelier',async route=>{
+   if(route.request().method()==='GET')return route.fulfill({json:{live:true,provider:'fixture'}});
    const {action}=route.request().postDataJSON();
    return route.fulfill({json:action==='analyze'?{direction:'Color: brick red; surface: dry brushed canvas.',model:'fixture'}:{image:data,model:'fixture'}});
  });

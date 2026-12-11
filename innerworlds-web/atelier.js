@@ -1,7 +1,7 @@
 import {roles,createSession,restoreSession,selectVersion,addVersion,cropRect,draftEdit,buildPrompt} from './atelier-state.js';
 const el=id=>document.getElementById(id);
 const fields=['direction','intent','keep','change','reflection'];
-let session=createSession(), saved=null, comparing=false, busy=false, cropSequence=0, comparisonId=null;
+let live=false, session=createSession(), saved=null, comparing=false, busy=false, cropSequence=0, comparisonId=null;
 const current=()=>session.versions.find(v=>v.id===session.active);
 const message=s=>{el('status').textContent=s;};
 const saveDb=()=>new Promise((resolve,reject)=>{
@@ -37,6 +37,7 @@ function renderArt(){
   for(const id of ['refine','reframe','save','plan','apply','edit-ai'])el(id).disabled=!active||busy;
   el('download').hidden=!active;
   if(active)el('download').href=active.image;
+  if(active)el('download').download='innerworld-artwork.'+(active.image.startsWith('data:image/png')?'png':active.image.startsWith('data:image/webp')?'webp':'jpg');
   el('history').replaceChildren(...session.versions.map(v=>{
     const li=document.createElement('li');
     const ctrl=button(v.label,()=>{
@@ -51,8 +52,9 @@ function renderArt(){
     ctrl.title=parent?'From '+parent.label:v.kind;
     li.append(ctrl);return li;
   }));
-  el('analyze').disabled=!session.refs.length||busy;
-  el('generate').disabled=busy;
+  el('analyze').disabled=!live||!session.refs.length||busy;
+  el('generate').disabled=!live||busy;
+  el('edit-ai').disabled=!live||!active||busy;
   el('import').disabled=busy;
   el('references').disabled=busy;
 }
@@ -104,6 +106,7 @@ el('import').onchange=e=>{
   work(async()=>{add('import','Imported artwork',await readImage(f,1536,.9),el('mj-version').value.trim()||'External · model unrecorded');message('Imported locally. Save to Folio to keep the session.');},'Importing…');
 };
 async function call(action){
+  if(!live)throw Error('Live AI is off in this preview.');
   const access=el('access').value;
   if(!access){el('access').closest('details').open=true;el('access').focus();throw Error('Enter your private pilot access code to use AI. Local crop and import still work.');}
   const body={action,refs:session.refs.map(({role,image})=>({role,image})),direction:session.direction,intent:session.intent,keep:session.keep,change:session.change,taste:el('taste').value,aspect:el('aspect').value,quality:el('quality').value};
@@ -166,3 +169,12 @@ busy=true;renderRefs();
 try{const old=await disk('readonly');if(old){session=restoreSession(old);saved=structuredClone(session);fill();message('Reopened your saved Folio session.');}}
 catch{message('Browser storage is unavailable. Export your session before closing this tab.');}
 finally{busy=false;renderRefs();}
+
+try{
+  const status=await fetch('/api/atelier',{cache:'no-store'});
+  if(status.ok)live=(await status.json()).live===true;
+}catch{}
+el('access-wrap').hidden=!live;
+el('offline-tip').hidden=live;
+if(live)el('ai-state').textContent='Private AI preview is available. Enter the pilot access code to use it.';
+renderRefs();
