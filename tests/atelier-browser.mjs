@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {chromium} from 'playwright';
+const files = new Set(['index.html','atelier.html','atelier.css','atelier.js','atelier-state.js']);
+const mime={html:'text/html',css:'text/css',js:'application/javascript'};
+const server=createServer(async(req,res) => {
+  const path=req.url.split('?')[0].slice(1)||'index.html';
+  if(!files.has(path)){res.writeHead(404).end();return;}
+  res.writeHead(200,{'content-type':mime[path.split('.').at(-1)]}).end(await readFile(new URL('../innerworlds-web/'+path,import.meta.url)));
+});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+const base='http://127.0.0.1:'+server.address().port;
+let browser;
+try{
+ browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
+ const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,deviceScaleFactor:1,hasTouch:true});
+ const errors=[]; page.on('pageerror',err=>errors.push(String(err)));
+ const requests=[];
+ page.on('request',r=>{if(r.method()==='POST')requests.push(r.postDataJSON());});
+ await page.route('**/api/atelier', route=>route.fulfill({json:{live:true,provider:'fixture'}}));
+ await page.goto(base+'/atelier.html');
+ const data=await page.evaluate(()=>{
+   const c=document.createElement('canvas');c.width=150;c.height=100;
+   const x=c.getContext('2d');x.fillStyle='#a73f29';x.fillRect(0,0,150,100);
+   x.fillStyle='#21314c';x.fillRect(25,0,50,100);
+   return c.toDataURL('image/jpeg');
+ });
+ const file={name:'fixture.jpg',mimeType:'image/jpeg',buffer:Buffer.from(data.split(',')[1],'base64')};
+ await page.locator('#references').setInputFiles(Array.from({length:7},(_,i)=>({...file,name:'study-'+i+'.jpg'})));
+ await page.getByText('7 references ready.',{exact:true}).waitFor();
+ await page.getByLabel('Role for reference 3').selectOption('texture');
+ await page.route('**/api/atelier',async route=>{
+   if(route.request().method()==='GET')return route.fulfill({json:{live:true,provider:'fixture'}});
+   const {action}=route.request().postDataJSON();
+   return route.fulfill({json:action==='analyze'?{direction:'Color: brick red; surface: dry brushed canvas.',model:'fixture'}:{image:data,model:'fixture'}});
+ });
+ await page.locator('#access').evaluate(e=>e.closest('details').open=true);
+ await page.locator('#access').fill('fixture');
+ await page.locator('#reflection').fill('PRIVATE REFLECTION');
+ await page.getByRole('button',{name:'Read references with AI'}).click();
+ await page.getByText('Read 7 references.',{exact:false}).waitFor();
+ await page.locator('#direction').fill('Red and indigo. Only use the third image for texture.');
+ await page.locator('#intent').fill('Paint an original horse in this visual language.');
+ await page.getByRole('button',{name:'Generate artwork'}).click();
+ await page.getByText('New artwork ready.',{exact:false}).waitFor();
+ await page.getByRole('button',{name:'Refine',exact:true}).click();
+ await page.locator('#change').fill('Zoom in and reposition the horse so it is framed in an abstract view');
+ await page.locator('#keep').fill('Horse, palette and marks');
+ await page.getByRole('button',{name:'Choose the right edit'}).click();
+ await page.getByRole('button',{name:'Save crop as a version'}).click();
+ await page.getByText('Crop saved as a child version.',{exact:false}).waitFor();
+ assert.equal(requests.length,2,'crop remains local');
+ await page.getByRole('button',{name:'Compare',exact:true}).click();
+ assert.equal(await page.locator('#before').isVisible(),true);
+ await page.getByRole('button',{name:'Compare',exact:true}).click();
+ await page.getByRole('button',{name:'Original',exact:true}).click();
+ await page.locator('#change').fill('Less pink');
+ await page.getByRole('button',{name:'Run AI edit',exact:true}).click();
+ await page.getByText('Edit added.',{exact:false}).waitFor();
+ assert.equal(requests.length,3);
+ assert.equal(requests[0].refs[2].role,'texture');
+ assert.equal(requests[1].direction,'Red and indigo. Only use the third image for texture.');
+ assert.equal(requests[2].parent,data);
+ assert(!JSON.stringify(requests).includes('PRIVATE REFLECTION'));
+ await page.getByRole('button',{name:'Save to Folio'}).click();
+ await page.getByText('Saved to Folio on this device.').waitFor();
+ await page.reload();
+ await page.getByText('Reopened your saved Folio session.').waitFor();
+ assert.equal(await page.locator('#history button').count(),3);
+ assert.equal(await page.locator('#refs li').count(),7);
+ assert.equal(await page.locator('#access').inputValue(),'');
+ assert.equal(await page.locator('#reflection').inputValue(),'PRIVATE REFLECTION');
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ assert.deepEqual(errors,[]);
+ console.log('Passed mobile Chromium: seven files, roles, mock analysis and generation, local crop, comparison, branching, saved reload, and reflection privacy.');
+}finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
