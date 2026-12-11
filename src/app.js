@@ -45,6 +45,7 @@ const state = {
   chapter: null,
   route: 'today',
   readSlide: 0,
+  studioVariant: 0,
   practiceKind: 'drift',
   portraitUrl: null,
   status: { configured: false, painter: 'local' },
@@ -272,7 +273,7 @@ Object.assign(ctx.actions, {
     const palette = derivePalette(state.content, state.draft.feelings);
     piece.palette = palette.pigments.map((p) => p.key);
     piece.mark = state.prefs.mark;
-    piece.variant = 0;
+    piece.variant = state.prefs.painter === 'local' ? state.studioVariant : 0;
     piece.title = piece.title || titleFor(state.content, palette);
     piece.line = state.content.question;
     piece.response = state.draft.response;
@@ -285,6 +286,7 @@ Object.assign(ctx.actions, {
       await paintOnDevice(piece, palette);
     }
 
+    store.releaseImageUrl(piece.id);
     piece.painting = true;
     await savePiece(piece);
     state.viewing = piece;
