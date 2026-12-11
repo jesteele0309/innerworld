@@ -59,6 +59,7 @@ export function html(ctx) {
           ? `<button type="button" id="keep" class="button primary">${
               piece.kept ? 'Kept in your chapter' : 'Keep in my chapter'
             }</button>
+             <a class="button ghost" href="#make">Return to portrait studio</a>
              <div class="two-up">
                <button type="button" id="repaint" class="button ghost">Repaint</button>
                <button type="button" id="share" class="button ghost">Share</button>
