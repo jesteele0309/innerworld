@@ -1,6 +1,8 @@
 import { esc, backLink, icon, screen } from '../ui.js';
 import { derivePalette, markStyles, readableInk } from '../core.js';
 
+import { CANVAS, paint as draw, planPainting } from '../painter.js';
+
 export function html(ctx) {
   const { state } = ctx;
   const palette = derivePalette(state.content, state.draft.feelings);
@@ -52,7 +54,19 @@ export function html(ctx) {
     </header>
 
     <div class="pane">
-      <h1 class="display-sm">Today's palette</h1>
+      <h1 class="display-sm">Portrait studio</h1>
+      ${state.prefs.painter === 'model' && state.status.configured ? '' : `
+        <fieldset class="studies">
+          <legend class="kicker muted">Choose a composition</legend>
+          <div class="study-grid">
+            ${[0, 1, 2, 3].map((variant) => `
+              <button type="button" class="study" data-variant="${variant}" aria-pressed="${variant === (state.studioVariant || 0)}">
+                <canvas width="224" height="280" aria-hidden="true"></canvas>
+                <span>Study ${variant + 1}</span>
+              </button>`).join('')}
+          </div>
+        </fieldset>`}
+      <h2 class="kicker muted">Today's palette</h2>
       <div class="swatches">${swatches}</div>
 
       <p class="muted-sm palette-why">${esc(palette.why)}</p>
@@ -92,6 +106,22 @@ function firstSentence(text) {
 export function mount(ctx) {
   const { state, actions, go } = ctx;
 
+  const studies = document.querySelectorAll('[data-variant]');
+  const palette = derivePalette(state.content, state.draft.feelings).pigments.map((p) => p.key);
+  for (const button of studies) {
+    const variant = Number(button.dataset.variant);
+    const canvas = button.querySelector('canvas');
+    const context = canvas.getContext('2d');
+    if (context) {
+      context.scale(canvas.width / CANVAS.width, canvas.height / CANVAS.height);
+      draw(context, planPainting({ day: state.day, mark: state.prefs.mark, variant, palette }));
+    }
+    button.onclick = () => {
+      state.studioVariant = variant;
+      for (const study of studies) study.setAttribute('aria-pressed', String(study === button));
+    };
+  }
+
   for (const button of document.querySelectorAll('[data-mark]')) {
     button.onclick = () => {
       actions.setPref('mark', button.dataset.mark);
@@ -108,7 +138,7 @@ export function mount(ctx) {
   const status = document.getElementById('paint-state');
 
   paint.onclick = async () => {
-    paint.disabled = true;
+    for (const control of document.querySelectorAll('#main button')) control.disabled = true;
     status.textContent =
       state.prefs.painter === 'model'
         ? 'Painting. This can take a few minutes — keep this tab open.'
@@ -118,7 +148,7 @@ export function mount(ctx) {
       go('portrait');
     } catch (error) {
       status.textContent = error.message;
-      paint.disabled = false;
+      for (const control of document.querySelectorAll('#main button')) control.disabled = false;
     }
   };
 }
