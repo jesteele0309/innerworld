@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Make · INNERWORLD</title>
+<link rel="stylesheet" href="./atelier.css">
+<script type="module" src="./atelier.js"></script>
+</head>
+<body>
+<header class="mast"><a href="./#make">← INNERWORLD</a><span>Private studio</span><button id="folio" type="button">Folio</button></header>
+<main>
+<section class="intro"><p class="index">01 / MAKE</p><h1>Keep making.</h1><p>Work from references, stay with one artwork, and keep the versions worth returning to.</p></section>
+<section id="folio-view" hidden aria-labelledby="folio-heading"><h2 id="folio-heading" tabindex="-1">Folio</h2><p id="folio-summary"></p><button id="return" type="button">Return to artwork</button><button id="export" type="button">Export session</button></section>
+<div id="studio" class="studio">
+<section class="wall" aria-label="Artwork">
+ <div id="stage" class="stage"><p id="empty">Your selected artwork will live here.</p><figure id="before" hidden><img id="before-img" alt=""><figcaption id="before-caption"></figcaption></figure><figure id="active" hidden><img id="active-img" alt=""><figcaption id="active-caption"></figcaption></figure></div>
+ <div class="actions" aria-label="Artwork controls"><button id="refine" type="button">Refine</button><button id="reframe" type="button">Reframe</button><button id="compare" type="button" aria-pressed="false">Compare</button><button id="save" type="button">Save to Folio</button><a id="download" hidden download="innerworld-artwork.jpg">Download image</a></div>
+ <details id="edit"><summary>Talk to the artwork</summary>
+ <label for="change">What would you like to change?</label><textarea id="change" maxlength="800" rows="2" placeholder="Zoom in and reposition the horse for a more abstract view."></textarea>
+ <label for="keep">Keep</label><textarea id="keep" maxlength="800" rows="2" placeholder="Horse, palette and surface texture."></textarea>
+ <button id="plan" type="button">Choose the right edit</button><p id="edit-mode"></p>
+ <div id="crop" hidden><label>Zoom <input id="zoom" type="range" min="1" max="3" value="1.5" step=".05"></label><label>Left / right <input id="x" type="range" min="0" max="100" value="50"></label><label>Top / bottom <input id="y" type="range" min="0" max="100" value="50"></label><p>A crop only uses the current image. It doesn’t send it anywhere.</p><button id="apply" type="button">Save crop as a version</button></div>
+ <button id="edit-ai" type="button">Run AI edit</button><p>AI may alter details outside your intent. Compare with the original; use Reframe when pixels must stay intact.</p>
+ </details>
+ <details id="versions" open><summary>Version history</summary><ol id="history"></ol></details>
+</section>
+<section class="work" aria-label="Art direction and edits">
+ <label for="intent">What would you like to make?</label><textarea id="intent" maxlength="1800" rows="3" placeholder="Paint a horse in this visual language."></textarea>
+ <details open><summary>1 · References</summary><p>Up to seven. Tell the studio what each one contributes.</p>
+ <label class="upload">Add reference images<input id="references" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
+ <ul id="refs" class="refs"></ul><button id="analyze" type="button">Read references with AI</button></details>
+ <details open><summary>2 · Art direction</summary>
+ <label for="direction">What the references share</label><textarea id="direction" maxlength="3200" rows="4" placeholder="Edit the reading: framing, warmth, light, surface and marks."></textarea>
+
+ <div class="pair"><label>Format<select id="aspect"><option value="portrait">Portrait</option><option value="square">Square</option><option value="landscape">Landscape</option></select></label><label>AI quality<select id="quality"><option value="medium">Study (medium)</option><option value="high">Finish (high)</option></select></label></div>
+ <button id="generate" class="primary" type="button">Generate artwork</button>
+ <details><summary>Remember taste or work in Midjourney</summary>
+ <label for="taste">Reusable taste, optional</label><textarea id="taste" maxlength="500" rows="2"></textarea><button id="taste-save" type="button">Remember on this device</button>
+ <label for="mj-version">Import provenance, optional</label><input id="mj-version" maxlength="60" placeholder="e.g. V9 generation / V8.2 edit">
+ <button id="copy" type="button">Copy brief for Midjourney</button><label class="upload">Import a chosen image<input id="import" type="file" accept="image/jpeg,image/png,image/webp"></label>
+ <p>Copy and run the brief yourself. This app never signs into or automates Midjourney.</p></details>
+ </details>
+ <details><summary>Reflection &amp; AI access</summary>
+ <label for="reflection">What feels true about this image?</label><textarea id="reflection" maxlength="1800" rows="3"></textarea>
+ <label for="access">Private pilot access</label><input id="access" type="password" autocomplete="off">
+ <p>AI actions send the chosen images and instructions to OpenAI and may incur usage. Access is only kept in this tab. References and Folio stay in this browser otherwise. Export to keep a separate copy.</p></details>
+</section></div>
+<p id="status" class="status" role="status" aria-live="polite"></p>
+</main>
+</body>
+</html>
