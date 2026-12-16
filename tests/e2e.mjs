@@ -197,7 +197,12 @@ await step('no screen scrolls sideways at 390px', async () => {
   }
 });
 
-await browser.close();
+try {
+  const { checkStudio } = await import('./studio-browser.mjs');
+  await checkStudio(browser);
+} finally {
+  await browser.close();
+}
 
 if (failures.length) {
   console.log(`\n${failures.length} problem(s):\n  ${failures.join('\n  ')}`);
