@@ -43,7 +43,7 @@ textarea::placeholder,input::placeholder{color:#777772}
 .thumbs button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:1px}
 .swatches{gap:3px}.swatches i{width:19px;height:19px;border-radius:50%;box-shadow:inset 0 0 0 1px #0001}
 .filter{gap:6px}.find{gap:8px;border-bottom:1px solid #d6d5cf;padding:5px 0;margin-right:15px;color:var(--muted)}
-.find input{border:0;font-size:.9rem;width:190px;padding:0;background:transparent;margin:0}
+.find input{min-width:0;border:0;font-size:.9rem;width:190px;padding:0;background:transparent;margin:0}
 select{background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23333' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 12px center;border-radius:24px;appearance:none;min-height:40px;font-size:.9rem;padding:6px 38px 6px 15px;border:1px solid var(--rule);max-width:100%}
 .filter select{width:fit-content;field-sizing:content;min-width:80px}
 .wall{columns:5;column-gap:16px;margin-top:22px}
@@ -68,7 +68,7 @@ figcaption{margin-top:10px;text-align:center;overflow-wrap:anywhere;display:-web
 .panel{padding-top:8px;display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
 .panel h2{overflow-wrap:anywhere}.panel .composer{padding:12px}.panel #prompt{height:96px;font-size:1rem}
 .panel .actions .plain{font-size:0;gap:0;padding:0 8px}.panel .actions .primary{padding:0 14px}
-.panel .actions .primary svg{display:none}.panel .actions .soft{padding:0 10px}
+.panel .actions .primary svg{display:none}.panel .actions .soft{padding:0 10px} .panel .actions .row{min-width:0}
 details{border-top:1px solid var(--rule);padding-top:15px}
 summary{cursor:pointer}details p,.note{margin:13px 0;white-space:pre-line;overflow-wrap:anywhere}
 .daily{max-width:1180px;margin:7vh auto;grid-template-columns:1.1fr 1fr;align-items:center}
@@ -87,7 +87,7 @@ dialog h2{font-size:2.15rem}.wide{max-width:92vw}dialog .row img{border-radius:7
 .feature,#frame{display:block;max-height:48dvh;max-width:100%;margin:auto;object-fit:contain;border-radius:6px}.wide .feature{max-height:72vh}
 #frame{touch-action:none;cursor:grab;max-height:40dvh}
 label{font-weight:500;display:block}
-label textarea,label input:not([type=range],[type=checkbox]),#brief,label:not(.find) select{display:block;border:1px solid #d8d7d2;border-radius:12px;min-height:45px;width:100%;background-color:white;font-weight:400;line-height:1.5;padding:10px 13px;margin-top:6px;font-size:1rem}
+label textarea,label:not(.find) input:not([type=range],[type=checkbox]),#brief,label:not(.find) select{display:block;border:1px solid #d8d7d2;border-radius:12px;min-height:45px;width:100%;background-color:white;font-weight:400;line-height:1.5;padding:10px 13px;margin-top:6px;font-size:1rem}
 label:not(.find) select{padding-right:36px}textarea{resize:vertical}label textarea{height:100px}
 [data-field=direction],#brief{height:190px}
 .range{display:flex;gap:13px;justify-content:space-between;align-items:center;font-size:.9rem}.range input{width:70%;accent-color:var(--ink)}
