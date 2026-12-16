@@ -189,7 +189,6 @@ async function make(analyze=false){
  if(!analyze&&data.local&&!parent)return local();
  const action=analyze?'analyze':parent?'edit':'generate',body=request(action);
  if(dialog.open)dialog.close();requestError='';working=analyze?'Reading…':parent?'Editing…':'Creating…';render();
- const target=s;
  try{
   body.refs=await Promise.all(body.refs.map(async r=>({...r,image:await resize(r.image,900,315000)})));
   if(parent)body.parent=await resize(parent.image,1536,1300000);
@@ -278,7 +277,8 @@ async function act(command,force=false){
  const [op,key]=command.split(':'),a=art[+key],v=active(),day=localDay();
  if(working&&op!=='close'){notice('Wait for the current request to finish.');return}
  if(op==='replace')return act(command.slice(8),true);
- if(['reset','open','paintday','edit','prior','import'].includes(op)&&!force&&confirmDiscard(command))return;
+ if(['reset','open','paintday','edit','prior'].includes(op)&&!force&&confirmDiscard(command))return;
+ if(op==='import'&&active()&&!force&&confirmDiscard(command))return;
  switch(op){
  case 'close':dialog.close();return;
  case 'reset':reset();go('studio');return;

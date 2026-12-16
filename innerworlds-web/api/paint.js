@@ -88,12 +88,15 @@ function legacy(body){
 
   return {action:'generate',refs:[],intent:prompt,aspect:'square'};
 }
-export function GET() {
-  return reply(200,{model,ready:Boolean(process.env.AI_GATEWAY_API_KEY||process.env.VERCEL_OIDC_TOKEN)});
+function credential(request) {
+  return process.env.AI_GATEWAY_API_KEY || request.headers.get('x-vercel-oidc-token') || process.env.VERCEL_OIDC_TOKEN;
+}
+export function GET(request) {
+  return reply(200,{model,ready:Boolean(credential(request))});
 }
 
 export async function POST(request) {
-  return handle(request, process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN || (process.env.VERCEL && request.headers.get('x-vercel-oidc-token')),fetch);
+  return handle(request,credential(request),fetch);
 }
 
 export async function handle(request,key,fetcher) {

@@ -1,0 +1,65 @@
+// Run against the Vercel directory, not the separate root application.
+// Uses repository artwork as input and an intercepted provider at the HTTP boundary.
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import assert from 'node:assert/strict';
+const path=name=>fileURLToPath(new URL('../innerworlds-web/'+name,import.meta.url));
+const mime={html:'text/html',svg:'image/svg+xml',css:'text/css',js:'text/javascript',webp:'image/webp'};
+export async function checkStudio(browser){
+ const server=createServer(async(req,res)=>{
+  const p=req.url==='/'?'index.html':req.url.slice(1);
+  try{
+   if(!/^(art\/)?[\w-]+\.(css|html|js|webp|svg)$/.test(p))throw Error();
+   const file=await readFile(path(p));res.writeHead(200,{'Content-Type':mime[p.split('.').at(-1)]}).end(file);
+  }catch{res.writeHead(404).end()}
+ });
+ await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
+ try{
+ for(const width of [390,1366]){
+  const page=await browser.newPage({viewport:{width,height:844},hasTouch:width===390});
+  const errors=[],calls=[];
+  page.on('pageerror',e=>{console.error(e);errors.push(e.message)});
+  page.setDefaultTimeout(6000);
+  const button=name=>page.getByRole('button',{name,exact:true});
+  const click=name=>button(name).click();
+  const fit=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'overflow on '+width);
+  const img='data:image/webp;base64,'+(await readFile(path('art/study-0.webp'))).toString('base64');
+  await page.route('**/api/paint',async route=>{
+    const body=route.request().postDataJSON();calls.push(body);
+    if(body.change==='fail edit')return route.fulfill({status:429,json:{error:'limit'}});
+    await route.fulfill({json:body.action==='analyze'?{direction:'AI sample reading',model:'fixture'}:{image:img,model:'fixture'}});
+  });
+  await page.goto('http://127.0.0.1:'+server.address().port+'/');
+  await button('Create').waitFor();await fit();
+  await page.locator('#upload').setInputFiles(Array.from({length:7},(_,i)=>path('art/study-'+i+'.webp')));
+  await page.getByLabel('Reference 1 role').selectOption('texture');
+  await click('Analyze with AI');
+  await page.getByLabel('Visual language').fill('Blue shadows; no flat white.');
+  await click('Done');
+  await page.locator('#prompt').fill('Paint an original horse');
+  await click('Create');await button('Reframe').waitFor();await fit();
+  assert.equal(calls[1].refs.length,7);assert.equal(calls[1].refs[0].role,'texture');
+  assert.match(calls[1].direction,/Blue shadows/);
+  await page.locator('#prompt').fill('Zoom in and reposition the horse so it is framed in an abstract view');
+  await click('Apply edit');await click('Keep crop');await click('Compare');await fit();
+  assert.equal(await page.locator('.stage img').count(),2);assert.equal(calls.length,2);
+  await click('Done');await click('Version 1');
+  await page.locator('#prompt').fill('fail edit');await click('Apply edit');
+  await page.getByRole('alert').waitFor();assert.equal(await page.locator('.easel .thumbs button').count(),2);
+  await page.locator('#prompt').fill('Change to afternoon light');await click('Apply edit');
+  await button('Version 3').waitFor();
+  assert.match(calls[3].parent,/^data:image\/jpeg/);
+  await click('Save to Folio');await page.locator('#name').fill('Equine study');await click('Save');
+  await page.getByText('Saved to Folio in this browser.').waitFor();
+  await page.reload();await button('Version 3').waitFor();await click('Compare');await fit();
+  await page.getByRole('link',{name:'Folio',exact:true}).click();await page.getByText('Equine study').waitFor();await fit();
+  await page.getByRole('link',{name:'Today',exact:true}).click();await page.locator('#journal').fill('unsent journal');
+  await click('Save in Folio');await click('Add a birth chart');await page.locator('#date').fill('1990-08-13');await click('Use in Today');
+  await button('Leo Sun').waitFor();await fit();
+  assert.equal(calls.length,4);assert.deepEqual(errors,[]);
+  console.log('Studio '+width+'px: 7 files, reading, direction correction, creation, crop, compare, failed edit, branch, reload, Folio, journal and optional chart passed');
+  await page.close();
+ }
+ }finally{server.close()}
+}
