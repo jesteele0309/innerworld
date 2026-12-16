@@ -65,14 +65,14 @@ function composer(){
  const v=active(),busy=working?'disabled':'';
  const prompt=v?'change':'draft';
  const local=data.local&&!v;
+ const format={square:'1:1',landscape:'3:2',portrait:'2:3'}[s.aspect];
  return `<section class="composer" aria-label="Create artwork">
  ${s.refs.length?`<div class="refbar"><div class="thumbs">${s.refs.map((r,i)=>`<button data-act="direction" title="Edit ${esc(r.role)} reference"><img alt="Reference ${i+1}, ${esc(r.role)}" src="${r.image}"></button>`).join('')}</div>
  ${btn('direction',s.refs.length+'/7 · Art direction','','plain')}${dots(palette(s.refs).slice(0,5))}</div>`:''}
  <textarea id="prompt" data-field="${prompt}" aria-label="${v?'What would you like to change?':'What would you like to make?'}" maxlength="${v?800:1650}" placeholder="${v?'What would you like to change?':local?'A feeling or phrase for a local abstract study…':'Describe an image, a feeling, or a question…'}" ${busy}>${esc(s[prompt])}</textarea>
  <div class="row between actions"><div class="row">
- ${btn('upload',s.refs.length?'Add':'References','plus','soft',busy)}
- ${btn('controls',v?'Direction':local?s.mark:({square:'1:1',landscape:'3:2',portrait:'2:3'}[s.aspect]),'prefs','plain',busy)}
- ${ib('tools','More creative tools','more')}
+ ${s.refs.length===7?btn('board','Save board','save','soft',busy):btn('upload',s.refs.length?'Add':'References','plus','soft',busy)}
+ ${v?'':btn('controls',local?s.mark:format,'prefs','plain',busy+' aria-label="Format and art direction"')+ib('tools','More creative tools','more')}
  </div>${btn('make',working|| (v?'Apply edit':local?'Paint studies':'Create'),working?'':'studio','primary',busy)}</div>
  ${requestError?`<div class="error" role="alert">${esc(requestError)} ${btn('local','Try local studies','','plain')}</div>`:''}
  </section>`;
@@ -105,16 +105,17 @@ function studio(){
 function proof(){
  const v=active(),others=s.versions.filter(a=>a.id!==s.active);
  const compare=others.find(a=>a.id===peer)||others.find(a=>a.id===v.parent)||others.at(-1);
- const show=a=>`<figure><button class="full" data-act="full:${a.id}" aria-label="Enlarge artwork"><img alt="${esc(a.label)}" src="${a.image}"></button><figcaption>${esc(a.model||a.kind)} · ${esc(a.label)}</figcaption></figure>`;
+ const caption=a=>'Version '+(s.versions.indexOf(a)+1)+' · '+({generate:'Original',edit:'AI edit',crop:'Reframed'}[a.kind]||a.kind);
+ const show=a=>`<figure><button class="full" data-act="full:${a.id}" aria-label="Enlarge artwork"><img alt="${esc(a.label)}" src="${a.image}"></button><figcaption>${esc(caption(a))}</figcaption></figure>`;
  main.innerHTML=`<div class="work"><div class="row between worktop">${btn('reset','New work','plus','plain')}
  <div class="row">${ib('download','Download image','image') }${btn('share','Share','','soft')}${btn('keep','Save to Folio','save','primary')}</div></div>
  <div class="workgrid ${comparing?'comparing':''}"><section class="easel">
  <div class="stage ${comparing?'double':''}">${comparing&&compare?show(compare):''}${show(v)}</div>
  <div class="row between"><div class="thumbs">${s.versions.map((a,i)=>`<button data-act="version:${a.id}" aria-label="Version ${i+1}" aria-pressed="${a.id===v.id}"><img alt="${esc(a.label)}" src="${a.image}"></button>`).join('')}</div>
  ${others.length?btn('compare',comparing?'Done':'Compare','compare','soft'):''}</div>
- ${comparing&&compare?`<label>Compare with<select id="peer">${others.map(a=>`<option value="${a.id}" ${a.id===compare.id?'selected':''}>${esc(a.label)}</option>`).join('')}</select></label>`:''}
+ ${comparing&&compare?`<label>Compare with<select id="peer">${others.map(a=>`<option value="${a.id}" ${a.id===compare.id?'selected':''}>${esc(caption(a))}</option>`).join('')}</select></label>`:''}
  </section><aside class="panel"><h2>${esc(s.title||'Untitled')}</h2>
- <div class="row wrap">${btn('crop','Reframe','frame')}${btn('direction','Art direction','prefs')}${ib('tools','More creative tools','more')}</div>
+ <div class="row wrap">${btn('crop','Reframe','frame')}${s.refs.length?'':btn('direction','Art direction','prefs')}${ib('tools','More creative tools','more')}</div>
  ${composer()}<p class="hint">Reframe works on this device. AI edits use this version and the attached references.</p>
  <details><summary>Why this image?</summary><p>${esc(v.prompt||v.label)}</p>
  ${v.parent?'Based on version '+(s.versions.findIndex(a=>a.id===v.parent)+1)+'. ':''}${esc(v.model||v.kind)} · ${new Date(v.created).toLocaleDateString()}</details>
@@ -152,9 +153,9 @@ function folio(){
 function render(){header();({studio,today,folio}[route()])()}
 function controls(){
  modal('Art direction',`<div class="fields">${s.refs.map((r,i)=>`<div class="row"><img width="50" height="50" alt="Reference ${i+1}" src="${r.image}"><select data-role="${i}" aria-label="Reference ${i+1} role">${options(roles,r.role)}</select>${dots(r.stats.palette)}${ib('drop:'+i,'Remove reference '+(i+1),'close')}</div>`).join('')}
- <div class="row wrap">${btn('upload','References','plus')}${s.refs.length?btn('analyze','Analyze with AI','image'):''}${s.refs.length?btn('board','Save board','save'):''}</div>
+ <div class="row wrap">${s.refs.length<7?btn('upload','References','plus'):''}${s.refs.length?btn('analyze','Analyze with AI','image'):''}${s.refs.length?btn('board','Save board','save'):''}</div>
  ${s.refs.length?`<p class="hint">${esc(s.source||'Measured on device')}. Analyze sends the references and roles to AI for a closer reading.</p>`:''}
- ${label('direction','Visual language','Light, color, surface, movement…',1800)}
+ ${label('direction','Visual language','Light, color, surface, movement…',3200)}
  ${active()?label('keep','What should stay?','Identity, palette, marks…',800):''}
  <div class="row wrap"><label>Format<select data-field="aspect">${options(['square','portrait','landscape'],s.aspect)}</select></label>
  <label>Medium<select data-field="medium">${options(['Automatic','Oil painting','Photography','Paper collage','Woodblock print','Watercolor','Ink drawing'],s.medium)}</select></label></div>
@@ -175,10 +176,15 @@ async function reference(image,i,role='visual language'){
  if(i!=null&&selected().includes(i))return;
  s.refs.push({image,role,art:i,stats:await measure(image)});updateDirection();
 }
+function studyTitle(name){
+ const phrase=name.split(/[.!?,;\n]/)[0].trim().replace(/^(?:please )?(?:create|make|paint|draw|generate|show me)\s+(?:(?:an?|the)\s+)?(?:new |original )?/i,'');
+ const subject=phrase.split(/\s+(?:turning|standing|looking|running|against|using|under|beside|wearing|with|while|in front of)\s+/i)[0];
+ return subject.length>0&&subject.length<=58?subject[0].toUpperCase()+subject.slice(1):'Untitled study';
+}
 function version(image,kind,name,model,extra={}){
  s=addVersion(s,{id:id(),image,kind,label:name,model});
- Object.assign(active(),{brief:s.direction,keep:s.keep,original:s.intent,refs:s.refs.map(r=>({...r})),...extra});
- s.change='';if(!s.title)s.title=name.slice(0,76);comparing=false;peer=null;requestError='';sync();
+ Object.assign(active(),{brief:s.direction,source:s.source,medium:s.medium,aspect:s.aspect,keep:s.keep,original:s.intent,refs:s.refs.map(r=>({...r})),...extra});
+ s.change='';if(!s.title)s.title=studyTitle(name);comparing=false;peer=null;requestError='';sync();
 }
 function request(action){
  return {action,aspect:s.aspect,direction:s.direction,keep:s.keep,change:s.change,
@@ -201,7 +207,7 @@ async function make(analyze=false){
   const result=await response.json();
   if(analyze){
    if(!result.direction)throw Error('No reading returned. The local reading is still available.');
-   s.direction=result.direction.slice(0,1800);s.source='Read by '+result.model;sync();
+   s.direction=result.direction.slice(0,3200).replace(/\s+([2-5]\) )/g,'\n$1');s.source='Read by '+result.model;sync();
   }else{
    await photo(result.image);
    if(!parent)s.intent=words;
@@ -234,7 +240,7 @@ async function crop(closeup=false){
 const sliders=()=>[...dialog.querySelectorAll('[type=range]')];
 function redraw(){frame($('#frame'),frameImage,...sliders().map(i=>+i.value))}
 function selectVersion(v){
- s.active=v.id;s.change='';s.direction=v.brief??s.direction;s.keep=v.keep??s.keep;s.intent=v.original??s.intent;
+ requestError='';s.source=v.source||'Saved direction';s.aspect=v.aspect||s.aspect;s.medium=v.medium||s.medium;s.active=v.id;s.change='';s.direction=v.brief??s.direction;s.keep=v.keep??s.keep;s.intent=v.original??s.intent;
  if(v.refs)s.refs=v.refs.map(r=>({...r}));s.base=reading(s.refs);peer=null;sync();render();
 }
 function boardList(){
