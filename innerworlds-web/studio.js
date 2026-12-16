@@ -1,0 +1,412 @@
+import {createSession,restoreSession,addVersion,roles,buildPrompt} from './atelier-state.js';
+import {art,localDay,todayArt,measure,palette,reading,photo,frame,studies,readImage,resize} from './engine.js';
+import {birthChart,skyForDay,skyRelation,PLACES} from './sky.js';
+import * as disk from './storage.js';
+const $=s=>document.querySelector(s),main=$('main'),dialog=$('dialog');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const iconPaths={
+ plus:'M12 5v14M5 12h14',close:'M6 6l12 12M18 6L6 18',
+ studio:'M12 3 3 8l9 5 9-5zM3 12l9 5 9-5M3 16l9 5 9-5',
+ today:'M2 17h20M5 21h14M6 14a6 6 0 0 1 12 0M12 2v3M3 6l2 2M21 6l-2 2M2 12h1M21 12h1',
+ folio:'M4 4v16M9 4v16M14 5l6 14',
+ prefs:'M4 7h8m4 0h4M4 17h4m4 0h8M12 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M8 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+ save:'M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4z',
+ image:'M3 4h18v16H3zM3 16l5-5 4 4 4-4 5 5M14 8a1 1 0 1 0 2 0 1 1 0 1 0-2 0',
+ edit:'M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4',
+ search:'M17 17l4 4M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0',
+ frame:'M2 6h16v16M6 2v16h16',compare:'M3 5h6v14H3zM15 5h6v14h-6zM12 2v20',
+ more:'M5 12v.1M12 12v.1M19 12v.1',expand:'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6',
+ done:'M4 13l5 5L20 6',mix:'M3 5h3c6 0 6 14 12 14h3M3 19h3c2 0 3-1 4-3m4-8q2-3 4-3h3',
+ person:'M4 21a8 8 0 0 1 16 0M8 8a4 4 0 1 0 8 0 4 4 0 1 0-8 0',
+};
+const icon=n=>n?`<svg viewBox="0 0 24 24" aria-hidden="true" class="ico ${n}"><path d="${iconPaths[n]}"/></svg>`:'';
+const btn=(action,label,symbol='',cls='soft',att='')=>`<button type="button" data-act="${esc(action)}" class="${cls}" ${att}>${icon(symbol)}${esc(label)}</button>`;
+const ib=(action,label,symbol,cls='')=>btn(action,'',symbol,'icon '+cls,`title="${esc(label)}" aria-label="${esc(label)}"`);
+const options=(list,val)=>list.map(x=>`<option ${val===x?'selected':''}>${esc(x)}</option>`).join('');
+const id=()=>crypto.randomUUID(),blank=()=>({...createSession(),id:id(),aspect:'square',mark:'wash',title:'',draft:'',revisions:{},medium:'Automatic'});
+let data={s:blank(),projects:[],pins:[],boards:[],days:{},taste:[],sky:{},defaults:'',local:false};
+let s=data.s,legacy=[],prior=null,filter='All',order=[0,9,3,2,1,5,7,8,4,11,6,10],showPins=false,search='',comparing=false,peer=null,frameImage,pan,inputs=[],saving,toastTimer,volatile=false,working=false,requestError='',readingOpen=false;
+const active=()=>s.versions.find(v=>v.id===s.active);
+const route=()=>({today:'today',folio:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
+const sync=()=>{data.s=s;clearTimeout(saving);if(!volatile)saving=setTimeout(flush,160)};
+async function flush(){
+ clearTimeout(saving);data.s=s;
+ try{await disk.save(data);return true}
+ catch{volatile=true;warning();return false}
+}
+function warning(){
+ if(!$('#warn'))$('header').insertAdjacentHTML('afterend','<p id="warn" role="alert">Storage unavailable or full. Changes are in this tab only. Download images before leaving.</p>');
+}
+function notice(str){
+ clearTimeout(toastTimer);$('#toast').textContent=str;$('#toast').hidden=false;
+ toastTimer=setTimeout(()=>$('#toast').hidden=true,3600);
+}
+function modal(title,body,wide=false){
+ dialog.className=wide?'wide':'';
+ dialog.innerHTML=`<div class="row between"><h2 id="dialogTitle">${esc(title)}</h2>${ib('close','Close','close')}</div>${body}`;
+ if(!dialog.open)dialog.showModal();dialog.scrollTop=0;
+}
+const link=(hash,title)=>`<a class="soft" href="classic.html#${hash}">${title}</a>`;
+function go(name){if(dialog.open)dialog.close();if(location.hash==='#'+name){render();window.scrollTo(0,0)}else location.hash=name}
+function header(){
+ const section=route();
+ document.title='INNERWORLD — '+({studio:'Studio',today:'Today',folio:'Folio'}[section]);
+ $('nav').innerHTML=['studio','today','folio'].map((n,i)=>`<a href="#${n}" ${section===n?'aria-current="page"':''}>${icon(n)}${['Studio','Today','Folio'][i]}</a>`).join('');
+ $('#utilities').innerHTML=ib('settings','Preferences','prefs')+ib('profile','Your space','person','profile');
+}
+const dots=colors=>`<span class="swatches">${colors.map(c=>`<i title="${esc(c)}" style="background:${/^#[a-f0-9]{6}$/i.test(c)?c:'#fff'}"></i>`).join('')}</span>`;
+const label=(n,txt,placeholder='',max=1600)=>`<label>${txt}<textarea data-field="${n}" maxlength="${max}" placeholder="${esc(placeholder)}">${esc(s[n])}</textarea></label>`;
+const selected=()=>s.refs.map(r=>r.art);
+function composer(){
+ const v=active(),busy=working?'disabled':'';
+ const prompt=v?'change':'draft';
+ const local=data.local&&!v;
+ return `<section class="composer" aria-label="Create artwork">
+ ${s.refs.length?`<div class="refbar"><div class="thumbs">${s.refs.map((r,i)=>`<button data-act="direction" title="Edit ${esc(r.role)} reference"><img alt="Reference ${i+1}, ${esc(r.role)}" src="${r.image}"></button>`).join('')}</div>
+ ${btn('direction',s.refs.length+'/7 · Art direction','','plain')}${dots(palette(s.refs).slice(0,5))}</div>`:''}
+ <textarea id="prompt" data-field="${prompt}" aria-label="${v?'What would you like to change?':'What would you like to make?'}" maxlength="${v?800:1650}" placeholder="${v?'What would you like to change?':local?'A feeling or phrase for a local abstract study…':'Describe an image, a feeling, or a question…'}" ${busy}>${esc(s[prompt])}</textarea>
+ <div class="row between actions"><div class="row">
+ ${btn('upload',s.refs.length?'Add':'References','plus','soft',busy)}
+ ${btn('controls',v?'Direction':local?s.mark:({square:'1:1',landscape:'3:2',portrait:'2:3'}[s.aspect]),'prefs','plain',busy)}
+ ${ib('tools','More creative tools','more')}
+ </div>${btn('make',working|| (v?'Apply edit':local?'Paint studies':'Create'),working?'':'studio','primary',busy)}</div>
+ ${requestError?`<div class="error" role="alert">${esc(requestError)} ${btn('local','Try local studies','','plain')}</div>`:''}
+ </section>`;
+}
+function gallery(list=art){
+ return `<div class="wall">${list.map((a,k)=>`<article class="tile" style="--ar:${[.85,1.08,.78,1.07,.83,1.1,.83,1,.87,1,.93,.95][k%12]}">
+ <button class="artwork" data-act="look:${a.i}" aria-label="Open ${esc(a.title)}"><img src="${a.image}" alt="${esc(a.desc)}" ${k>5?'loading="lazy"':''}></button>
+ ${ib('pin:'+a.i,data.pins.includes(a.i)?'Remove bookmark':'Bookmark '+a.title,'save','tilepin '+(data.pins.includes(a.i)?'marked':''))}
+ ${btn('ref:'+a.i,selected().includes(a.i)?'Added':'Reference',selected().includes(a.i)?'done':'plus','float')}
+ </article>`).join('')}</div>`;
+}
+function filtered(){
+ return order.map(i=>art[i]).filter(a=>(filter==='All'||filter===a.type||filter===a.color)&&(!showPins||data.pins.includes(a.i))&&[a.title,a.desc,a.theme,a.type,a.color].join(' ').toLowerCase().includes(search.toLowerCase().trim()));
+}
+function updateWall(){
+ const list=filtered();
+ $('#matches').innerHTML=list.length?gallery(list):`<div class="empty"><p>${showPins?'No matching bookmarks.':'No matching works. Try a color or subject.'}</p>${btn('clear','See all works')}</div>`;
+}
+function studio(){
+ if(active())return proof();
+ main.innerHTML=`<div class="intro"><h1>What would you like to make?</h1>${composer()}
+ <div class="quick row">${btn('day','Start with my day','today','plain')}<span></span>${btn('import','Edit an image','image','plain')}<span></span>${btn('boards','Moodboards','folio','plain')}</div></div>
+ <section class="discover"><div class="row between"><h2>Inspiration</h2><div class="row filter">
+ <label class="find">${icon('search')}<input id="find" type="search" value="${esc(search)}" aria-label="Search inspiration" placeholder="Search by color or subject"></label>
+ <select aria-label="Filter inspiration" id="filter">${options(['All','Painting','Photography','Collage','Print','Object','Architecture','Blue','Green','Pink','Warm','Neutral'],filter)}</select>
+ ${ib('pins','Show bookmarks','save',showPins?'marked':'')}${ib('shuffle','Shuffle studies','mix')}</div></div>
+ <div id="matches"></div><div class="bottom row">${link('explore','Explore the Met collection')}${btn('local','Paint four local studies','studio')}</div></section>`;
+ updateWall();
+}
+function proof(){
+ const v=active(),others=s.versions.filter(a=>a.id!==s.active);
+ const compare=others.find(a=>a.id===peer)||others.find(a=>a.id===v.parent)||others.at(-1);
+ const show=a=>`<figure><button class="full" data-act="full:${a.id}" aria-label="Enlarge artwork"><img alt="${esc(a.label)}" src="${a.image}"></button><figcaption>${esc(a.model||a.kind)} · ${esc(a.label)}</figcaption></figure>`;
+ main.innerHTML=`<div class="work"><div class="row between worktop">${btn('reset','New work','plus','plain')}
+ <div class="row">${ib('download','Download image','image') }${btn('share','Share','','soft')}${btn('keep','Save to Folio','save','primary')}</div></div>
+ <div class="workgrid ${comparing?'comparing':''}"><section class="easel">
+ <div class="stage ${comparing?'double':''}">${comparing&&compare?show(compare):''}${show(v)}</div>
+ <div class="row between"><div class="thumbs">${s.versions.map((a,i)=>`<button data-act="version:${a.id}" aria-label="Version ${i+1}" aria-pressed="${a.id===v.id}"><img alt="${esc(a.label)}" src="${a.image}"></button>`).join('')}</div>
+ ${others.length?btn('compare',comparing?'Done':'Compare','compare','soft'):''}</div>
+ ${comparing&&compare?`<label>Compare with<select id="peer">${others.map(a=>`<option value="${a.id}" ${a.id===compare.id?'selected':''}>${esc(a.label)}</option>`).join('')}</select></label>`:''}
+ </section><aside class="panel"><h2>${esc(s.title||'Untitled')}</h2>
+ <div class="row wrap">${btn('crop','Reframe','frame')}${btn('direction','Art direction','prefs')}${ib('tools','More creative tools','more')}</div>
+ ${composer()}<p class="hint">Reframe works on this device. AI edits use this version and the attached references.</p>
+ <details><summary>Why this image?</summary><p>${esc(v.prompt||v.label)}</p>
+ ${v.parent?'Based on version '+(s.versions.findIndex(a=>a.id===v.parent)+1)+'. ':''}${esc(v.model||v.kind)} · ${new Date(v.created).toLocaleDateString()}</details>
+ <details ${s.fit==='I see something different'?'open':''}><summary>Private reflection</summary>
+ <p>Does this fit today?</p><div class="row wrap">${choices('fit',['Yes','Not really','I see something different'],s.fit)}</div>
+ ${label('reflection','What do you see?','Only in this browser.',4000)}
+ <p>Do you like how this looks?</p><div class="row">${choices('lookvote',['Yes','Not for me'],s.look)}</div>
+ </details></aside></div></div>`;
+}
+function choices(action,opts,current){return opts.map(c=>btn(action+':'+c,c,'',current===c?'primary':'soft',`aria-pressed="${current===c}"`)).join('')}
+function today(){
+ const date=localDay(),entry=data.days[date]||{},a=todayArt(date,entry.theme,data.taste),sky=skyForDay(date),chart=data.sky.on?birthChart(data.sky):null;
+ main.innerHTML=`<div class="workgrid daily"><figure><img src="${a.image}" alt="${esc(a.desc)}"><figcaption>${esc(a.title)} · ${a.type}</figcaption></figure>
+ <section class="panel"><span class="meta">${new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</span>
+ <h1>Inner weather</h1><div class="row between"><select aria-label="Theme for today" id="theme">${options(['Daily pick',...art.map(a=>a.theme)],entry.theme||'Daily pick')}</select>${btn('sky',chart?chart.sun.name+' Sun':'Add a birth chart','today','plain')}</div>
+ ${sky&&chart?`<p>${esc(skyRelation(sky,chart))}</p>`:''}
+ <p class="line">${a.line}</p><label>${a.question}<textarea id="journal" maxlength="4000" placeholder="Write privately…">${esc(entry.note)}</textarea></label>
+ <div class="row wrap">${btn('paintday','Make from today','studio','primary')}${btn('saveDay','Save in Folio','save')}</div>
+ <p class="hint">Your words stay here. Only the visual theme and image move into the studio.</p>
+ <details><summary>Why this?</summary><p>${entry.theme?'You chose '+a.theme+'.':data.taste.includes(a.type)?'Today’s medium matches your preferred '+a.type.toLowerCase()+'.':'Today’s selection rotates with the date.'} ${a.desc}. Your journal and birth details stay on this device.</p></details>
+ <div class="row wrap">${link('journal','Journal archive')}${link('sky','Full sky chart')}</div></section></div>`;
+}
+function folio(){
+ const saved=data.projects.map(p=>({p,v:p.versions.find(v=>v.id===p.active)}));
+ const card=(img,title,action,detail,remove='')=>`<article><button class="card" data-act="${esc(action)}">${img?`<img src="${img}" alt="">`:''}<strong>${esc(title)}</strong><span>${esc(detail)}</span></button>${remove?btn(remove,'Remove','','plain'):''}</article>`;
+ main.innerHTML=`<section class="archive"><div class="row between"><h1>Folio</h1>${btn('reset','New work','plus','primary')}</div><p>Private to this browser. Download pieces you want to keep elsewhere.</p>
+ <div class="row wrap">${btn('boards','Moodboards','folio')}${btn('print','Print chapter')}${link('world','Earlier chapters')}${link('journal','Journal archive')}</div>
+ <h2>Saved work</h2><div class="shelf">${saved.filter(x=>x.v).map(({p,v})=>card(v.image,p.title,'open:'+p.id,p.versions.length+' versions · '+p.day,'remove:'+p.id)).join('')}
+ ${legacy.map(p=>card(p.image,p.title,'legacy:'+p.id,p.day)).join('')}
+ ${prior?.versions?.length?btn('prior','Import earlier reference session'):''}</div>
+ ${!saved.length&&!legacy.length?`<p>Save a piece from Studio to keep the image, its references and every revision together.</p>${btn('start','Open Studio')}`:''}
+ <h2>Journal</h2><div class="shelf">${Object.entries(data.days).filter(([,e])=>e.note||e.saved).reverse().map(([date,e])=>card('',date,'entry:'+date,e.note||e.theme||'Today’s work','forget:'+date)).join('')||btn('day','Write about today','today')}</div>
+ <h2>Bookmarks</h2>${data.pins.length?gallery(data.pins.map(i=>art[i])):btn('start','Browse inspiration')}</section>`;
+}
+function render(){header();({studio,today,folio}[route()])()}
+function controls(){
+ modal('Art direction',`<div class="fields">${s.refs.map((r,i)=>`<div class="row"><img width="50" height="50" alt="Reference ${i+1}" src="${r.image}"><select data-role="${i}" aria-label="Reference ${i+1} role">${options(roles,r.role)}</select>${dots(r.stats.palette)}${ib('drop:'+i,'Remove reference '+(i+1),'close')}</div>`).join('')}
+ <div class="row wrap">${btn('upload','References','plus')}${s.refs.length?btn('analyze','Analyze with AI','image'):''}${s.refs.length?btn('board','Save board','save'):''}</div>
+ ${s.refs.length?`<p class="hint">${esc(s.source||'Measured on device')}. Analyze sends the references and roles to AI for a closer reading.</p>`:''}
+ ${label('direction','Visual language','Light, color, surface, movement…',1800)}
+ ${active()?label('keep','What should stay?','Identity, palette, marks…',800):''}
+ <div class="row wrap"><label>Format<select data-field="aspect">${options(['square','portrait','landscape'],s.aspect)}</select></label>
+ <label>Medium<select data-field="medium">${options(['Automatic','Oil painting','Photography','Paper collage','Woodblock print','Watercolor','Ink drawing'],s.medium)}</select></label></div>
+ <p class="hint">AI uses the art brief and selected images. Your journal and chart are excluded.</p>
+ <div class="row between">${btn('brief','View brief')}${btn('close','Done','done','primary')}</div></div>`);
+}
+function reset(){
+ s=blank();comparing=false;peer=null;requestError='';sync();
+}
+function updateDirection(){
+ const old=s.base||'';const fresh=reading(s.refs);
+ if(!s.direction||s.direction===old){s.direction=fresh;s.source='Measured on device'}
+ else if(old!==fresh)s.source='Custom direction · review after changing references';
+ s.base=fresh;sync();
+}
+async function reference(image,i,role='visual language'){
+ if(s.refs.length>=7)throw Error('Seven references are attached. Remove one in Art direction first.');
+ if(i!=null&&selected().includes(i))return;
+ s.refs.push({image,role,art:i,stats:await measure(image)});updateDirection();
+}
+function version(image,kind,name,model,extra={}){
+ s=addVersion(s,{id:id(),image,kind,label:name,model});
+ Object.assign(active(),{brief:s.direction,keep:s.keep,original:s.intent,refs:s.refs.map(r=>({...r})),...extra});
+ s.change='';if(!s.title)s.title=name.slice(0,76);comparing=false;peer=null;requestError='';sync();
+}
+function request(action){
+ return {action,aspect:s.aspect,direction:s.direction,keep:s.keep,change:s.change,
+ intent:active()?s.intent:s.draft,taste:[s.medium!=='Automatic'?s.medium:'',data.defaults].filter(Boolean).join('. '),
+ refs:s.refs.map(({role,image})=>({role,image}))};
+}
+async function make(analyze=false){
+ if(working)return;
+ const parent=active(),words=(parent?s.change:s.draft).trim();
+ if(!analyze&&words.length<3){$('#prompt').focus();notice('Add a few words about your idea.');return}
+ if(!analyze&&parent&&/\b(zoom|crop|closer|reframe|reposition)\b/i.test(words)&&!/\b(recolor|replace|add|remove|repaint|redraw)\b/i.test(words))return crop(true);
+ if(!analyze&&data.local&&!parent)return local();
+ const action=analyze?'analyze':parent?'edit':'generate',body=request(action);
+ if(dialog.open)dialog.close();requestError='';working=analyze?'Reading…':parent?'Editing…':'Creating…';render();
+ const target=s;
+ try{
+  body.refs=await Promise.all(body.refs.map(async r=>({...r,image:await resize(r.image,900,315000)})));
+  if(parent)body.parent=await resize(parent.image,1536,1300000);
+  const response=await fetch('/api/paint',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(112000)});
+  if(!response.ok)throw Error(({402:'The provider has no image credit.',413:'These images are too large together.',429:'The hourly studio limit was reached. Try later.',422:'The provider could not use that request. Try different wording or a different image.'})[response.status]||'The image service is unavailable. Your work is still here.');
+  const result=await response.json();
+  if(analyze){
+   if(!result.direction)throw Error('No reading returned. The local reading is still available.');
+   s.direction=result.direction.slice(0,1800);s.source='Read by '+result.model;sync();
+  }else{
+   await photo(result.image);
+   if(!parent)s.intent=words;
+   version(result.image,action,words,result.model,{prompt:buildPrompt(body)});
+  }
+ }catch(e){requestError=e.name==='TimeoutError'?'Timed out. The provider may still finish. No automatic retry was sent.':e.name==='TypeError'?'Connection interrupted. Your work is still here.':e.message}
+ finally{working=false;render();if(analyze&&!requestError)controls();else if(!requestError)window.scrollTo(0,0);else if(route()!=='studio')notice(requestError)}
+}
+async function local(){
+ const colors=s.refs.length?palette(s.refs):active()?(await measure(active().image)).palette:(await measure(todayArt(localDay(),data.days[localDay()]?.theme,data.taste).image)).palette;
+ inputs=studies((active()?s.change:s.draft)||localDay(),colors,s.mark);
+ modal('Local studies',`<p>Four abstract compositions from your palette and phrase. Made on this device.</p>${dots(colors)}
+ <div class="row">${choices('mark',['wash','grain','line'],s.mark)}</div>
+ <div class="choices">${inputs.map((img,i)=>`<button data-act="study:${i}"><img src="${img}" alt="Study ${i+1}"></button>`).join('')}</div>`);
+}
+async function crop(closeup=false){
+ frameImage=await photo(active().image);
+ const position=closeup&&/left/i.test(s.change)?20:closeup&&/right/i.test(s.change)?80:50;
+ modal('Reframe',`<canvas id="frame" aria-label="Crop preview"></canvas><p class="hint">Drag the image to position it. This saves a new crop without repainting.</p>
+ ${[['Zoom',closeup?1.65:1.2,1,3,.01],['Horizontal',position,0,100,1],['Vertical',closeup?35:50,0,100,1]].map(([name,value,min,max,step])=>`<label class="range">${name}<input aria-label="${name}" type="range" min="${min}" max="${max}" step="${step}" value="${value}"></label>`).join('')}
+ <div class="row between">${btn('close','Cancel')}${btn('applycrop','Keep crop','done','primary')}</div>`);
+ redraw();
+ const c=$('#frame'),[z,x,y]=sliders();
+ c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);pan=[e.clientX,e.clientY,+x.value,+y.value]};
+ c.onlostpointercapture=()=>pan=null;
+ c.onpointermove=e=>{if(!pan||+z.value<=1)return;
+ x.value=pan[2]-(e.clientX-pan[0])*100/(c.clientWidth*(z.value-1));
+ y.value=pan[3]-(e.clientY-pan[1])*100/(c.clientHeight*(z.value-1));redraw()};
+}
+const sliders=()=>[...dialog.querySelectorAll('[type=range]')];
+function redraw(){frame($('#frame'),frameImage,...sliders().map(i=>+i.value))}
+function selectVersion(v){
+ s.active=v.id;s.change='';s.direction=v.brief??s.direction;s.keep=v.keep??s.keep;s.intent=v.original??s.intent;
+ if(v.refs)s.refs=v.refs.map(r=>({...r}));s.base=reading(s.refs);peer=null;sync();render();
+}
+function boardList(){
+ modal('Moodboards',`<p>Keep up to seven references and their roles together, ready for another piece.</p><div class="fields">${data.boards.map((b,i)=>`<div class="row between"><button class="board" data-act="useboard:${i}"><span class="thumbs">${b.refs.slice(0,3).map(r=>`<img alt="" src="${r.image}">`).join('')}</span>${esc(b.title)}</button>${btn('unboard:'+i,'Delete','','plain')}</div>`).join('')}
+ ${s.refs.length?btn('board','Save current references','save','primary'):btn('upload','Add references','plus','primary')}</div>`);
+}
+function namePrompt(title,initial,act){
+ modal(title,`<label>Name<input id="name" value="${esc(initial)}" maxlength="95" autofocus></label><div class="row between">${btn('close','Cancel')}${btn(act,'Save','done','primary')}</div>`);
+}
+function settings(){
+ modal('Preferences',`<label>Default creation mode<select id="mode"><option>AI image</option><option ${data.local?'selected':''}>Local abstract studies</option></select></label>
+ <p class="hint">Create and Apply edit send the visual brief and attached images to the model through Vercel. Local studies and reframing stay in this browser.</p>
+ <label>Recurring art direction<textarea id="taste" maxlength="400" placeholder="Soft grain, cobalt, afternoon light…">${esc(data.defaults)}</textarea></label>
+ <p>Pick the images you’d like to see more often in Today.</p>
+ <div class="picks">${[0,1,5,8,6,10].map(i=>`<button data-act="taste:${i}" aria-pressed="${data.taste.includes(art[i].type)}"><img src="${art[i].image}" alt="">${art[i].type}</button>`).join('')}</div><div class="row between">${btn('sky','Birth chart','today')}${btn('close','Done','done','primary')}</div>`);
+}
+function skySettings(){
+ const c=data.sky.on?birthChart(data.sky):null;
+ modal('Birth chart',`<p>Optional symbolism for Today. Calculated in this browser. With no time, we use noon. With no city, the time is UTC.</p>
+ <label>Birth date<input id="date" type="date" value="${esc(data.sky.date)}" max="${localDay()}" min="1900-01-01" required></label>
+ <label>Birth time (optional)<input type="time" id="time" value="${esc(data.sky.time)}"></label>
+ <label>City (optional)<select id="place"><option value="">UTC</option>${Object.entries(PLACES).map(([k,p])=>`<option value="${k}" ${data.sky.place===k?'selected':''}>${p[0]}</option>`).join('')}</select></label>
+ ${c?`<p>Sun in ${c.sun.name} · Moon in ${c.moon.name}${c.moonOther?' or '+c.moonOther.name:''}${c.rising?' · '+c.rising.name+' rising':''}</p>`:''}
+ <div class="row between">${c?btn('unsign','Remove data'):''}${btn('sign','Use in Today','today','primary')}</div>`);
+}
+async function output(share){
+ const image=active().image,blob=await (await fetch(image)).blob(),type=blob.type,filename='innerworld.'+type.split('/')[1];
+ const files=[new File([blob],filename,{type})];
+ if(share&&navigator.canShare?.({files})){await navigator.share({files});return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+ if(share)notice('Downloaded the image only, ready to share.');
+}
+function chapter(){
+ if(!data.projects.length){notice('Save some work to make a chapter.');return}
+ modal('Print a chapter',`<label>Chapter title<input id="name" maxlength="120" value="My inner world"></label><label>Introduction<textarea id="words" maxlength="1500"></textarea></label>
+ ${data.projects.map((p,i)=>`<label class="row"><input type="checkbox" value="${i}" checked>${esc(p.title)}</label>`).join('')}${btn('book','Print selected work','','primary')}`);
+}
+function confirmDiscard(next){
+ if(!s.versions.length&&!s.refs.length&&!s.draft&&!s.direction&&!s.reflection)return false;
+ modal('Leave this canvas?',`<p>Saved copies stay in Folio. Unsaved changes will be lost.</p><div class="row wrap">${active()?btn('keep','Save to Folio','save','primary'):btn('close','Cancel')}${btn('replace:'+next,'Continue without saving')}</div>`);
+ return true;
+}
+async function act(command,force=false){
+ const [op,key]=command.split(':'),a=art[+key],v=active(),day=localDay();
+ if(working&&op!=='close'){notice('Wait for the current request to finish.');return}
+ if(op==='replace')return act(command.slice(8),true);
+ if(['reset','open','paintday','edit','prior','import'].includes(op)&&!force&&confirmDiscard(command))return;
+ switch(op){
+ case 'close':dialog.close();return;
+ case 'reset':reset();go('studio');return;
+ case 'start':go('studio');return;
+ case 'day':go('today');return;
+ case 'make':return make();
+ case 'settings':return settings();
+ case 'profile':return modal('Your space',`<p>${data.projects.length} saved works · ${data.boards.length} moodboards</p><p>Saved on this browser, with no account sync. Sharing sends only the selected image.</p><div class="fields">${btn('archive','Open Folio','folio')}${btn('settings','Preferences','prefs')}${btn('sky','Birth chart','today')}${link('world','Earlier artwork & backups')}${link('explore','Museum collection')}</div>`);
+ case 'archive':go('folio');return;
+ case 'controls':case 'direction':return controls();
+ case 'brief':return modal('Visual brief',`<textarea id="brief" readonly>${esc(buildPrompt(request(v?'edit':'generate')))}</textarea><p class="hint">Copy this for Midjourney. Attach your images separately, then import a result to continue here.</p><div class="row">${btn('copy','Copy brief','','primary')}${btn('import','Import result','image')}</div>`);
+ case 'copy':$('#brief').select();try{await navigator.clipboard.writeText($('#brief').value);dialog.close();notice('Brief copied.')}catch{ $('#brief').select() }return;
+ case 'tools':return modal('Studio tools',`<div class="fields">${btn('direction','Art direction','prefs')}${btn('boards','Moodboards','folio')}${btn('local','Paint four local studies','studio')}${btn('brief','Midjourney brief','edit')}${btn('import','Import artwork','image')}${btn('settings','Preferences','prefs')}</div>`);
+ case 'upload':if(s.refs.length===7)return controls();$('#upload').click();return;
+ case 'import':$('#import').click();return;
+ case 'drop':s.refs.splice(+key,1);updateDirection();render();controls();return;
+ case 'analyze':return make(true);
+ case 'local':return local();
+ case 'mark':s.mark=key;return local();
+ case 'study':{
+  const parent=s.active;
+  s.intent=s.draft||s.intent||'Abstract study';
+  version(inputs[+key],'Local study',s.intent,'On device · '+s.mark,{parent});go('studio');return}
+ case 'look':return modal(a.title,`<img class="feature" alt="${esc(a.desc)}" src="${a.image}"><p>${a.desc}</p><div class="row wrap">${btn('ref:'+key,selected().includes(+key)?'View references':'Use as reference','plus','primary')}${btn('edit:'+key,'Edit image','frame')}${ib('pin:'+key,'Toggle bookmark','save',data.pins.includes(+key)?'marked':'')}</div>`);
+ case 'edit':reset();s.intent=a.desc;version(await resize(a.image),'Study',a.title,'Studio collection');go('studio');return;
+ case 'ref':if(selected().includes(+key))return controls();
+ await reference(a.image,+key);go('studio');notice('Reference added. Open Art direction to refine it.');return;
+ case 'pin':data.pins=data.pins.includes(+key)?data.pins.filter(i=>i!==+key):[+key,...data.pins];if(dialog.open)act('look:'+key);break;
+ case 'pins':showPins=!showPins;break;
+ case 'clear':showPins=false;filter='All';search='';break;
+ case 'shuffle':order=order.slice(5).concat(order.slice(0,5));break;
+ case 'taste':data.taste=data.taste.includes(a.type)?data.taste.filter(x=>x!==a.type):[...data.taste,a.type];settings();break;
+ case 'boards':return boardList();
+ case 'board':return namePrompt('Name this board','Untitled board','saveboard');
+ case 'saveboard':data.boards.unshift({title:$('#name').value.trim()||'Untitled board',refs:structuredClone(s.refs),direction:s.direction});boardList();break;
+ case 'useboard':{
+  const board=data.boards[+key];
+  s.refs=structuredClone(board.refs);s.direction=board.direction;s.base=reading(s.refs);s.source='Saved board';sync();go('studio');return}
+ case 'unboard':return modal('Delete board?',btn('delboard:'+key,'Delete board','','primary'));
+ case 'delboard':data.boards.splice(+key,1);boardList();break;
+ case 'crop':return crop();
+ case 'applycrop':{
+  const [z,x,y]=sliders().map(n=>+n.value);
+  version($('#frame').toDataURL('image/png'),'crop',s.change||'Reframed ×'+z,'Original pixels',{crop:{z,x,y}});dialog.close();break}
+ case 'compare':comparing=!comparing;break;
+ case 'version':selectVersion(s.versions.find(v=>v.id===key));return;
+ case 'full':return modal('Artwork',`<img class="feature" src="${s.versions.find(v=>v.id===key).image}" alt="Enlarged artwork">`,true);
+ case 'keep':return namePrompt('Save to Folio',s.title,'saved');
+ case 'saved':s.title=$('#name').value.trim()||'Untitled';s.day=day;
+ data.projects=[structuredClone(s),...data.projects.filter(p=>p.id!==s.id)];dialog.close();if(await flush())notice('Saved to Folio in this browser.');render();return;
+ case 'open':s=structuredClone(data.projects.find(p=>p.id===key));comparing=false;requestError='';sync();go('studio');return;
+ case 'remove':return modal('Remove saved work?',`<p>This removes the saved copy and its versions from Folio.</p>${btn('delete:'+key,'Remove work','','primary')}`);
+ case 'delete':data.projects=data.projects.filter(p=>p.id!==key);if(s.id===key)reset();dialog.close();break;
+ case 'legacy':location.href='classic.html#piece/'+encodeURIComponent(key);return;
+ case 'prior':reset();s={...s,...restoreSession(prior)};s.refs=await Promise.all(s.refs.map(async r=>({...r,stats:await measure(r.image)})));s.base=reading(s.refs);sync();go('studio');return;
+ case 'fit':case 'lookvote':s[op==='fit'?'fit':'look']=key;sync();render();$('aside details:last-child').open=true;return;
+ case 'download':case 'share':return output(op==='share');
+ case 'sky':return skySettings();
+ case 'sign':if(!$('#date').reportValidity())return;
+ data.sky={on:true,date:$('#date').value,time:$('#time').value,place:$('#place').value};sync();go('today');return;
+ case 'unsign':data.sky={};dialog.close();break;
+ case 'saveDay':(data.days[day]??={}).saved=true;if(await flush())notice('Saved privately in Folio.');return;
+ case 'paintday':{
+ const pick=todayArt(day,data.days[day]?.theme,data.taste);
+ reset();await reference(pick.image,pick.i);s.draft='A new scene about '+pick.theme.toLowerCase()+'. '+pick.desc+'.';sync();go('studio');return}
+ case 'entry':return modal(key,`<p class="note">${esc(data.days[key].note||data.days[key].theme||'Today’s work')}</p>`);
+ case 'forget':return modal('Delete journal entry?',btn('erase:'+key,'Delete entry','','primary'));
+ case 'erase':delete data.days[key];dialog.close();break;
+ case 'print':return chapter();
+ case 'book':{
+ const chosen=[...dialog.querySelectorAll('input:checked')].map(e=>data.projects[e.value]);if(!chosen.length)return;
+ const section=document.createElement('section');section.id='print';
+ section.innerHTML=`<h1>${esc($('#name').value)}</h1><p>${esc($('#words').value)}</p>`+chosen.map(p=>`<figure><img src="${p.versions.find(v=>v.id===p.active).image}"><figcaption>${esc(p.title)} · ${p.day}</figcaption></figure>`).join('');
+ document.body.append(section);dialog.close();await Promise.all([...section.querySelectorAll('img')].map(im=>im.decode()));window.onafterprint=()=>section.remove();window.print();return}
+ }
+ sync();render();
+}
+function fail(e){if(e.name==='AbortError')return;if(dialog.open)dialog.close();notice(e.message||'Unable to complete this action.');render()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)act(b.dataset.act).catch(fail)});
+document.addEventListener('keydown',e=>{
+ if(e.target.id==='prompt'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();make().catch(fail)}
+ if(e.target.id==='name'&&e.key==='Enter')dialog.querySelector('.primary')?.click();
+});
+document.addEventListener('input',({target:t})=>{
+ const field=t.dataset.field;
+ if(field){s[field]=t.value;if(field==='direction')s.source='Custom direction'}
+ else if(t.id==='find'){search=t.value;updateWall();return}
+ else if(t.id==='journal')(data.days[localDay()]??={}).note=t.value;
+ else if(t.id==='taste')data.defaults=t.value;
+ else if(t.type==='range'){redraw();return}
+ else return;
+ sync();
+});
+async function upload(files,importing=false){
+ if(!files.length||working)return;
+ if(!importing&&files.length+s.refs.length>7)throw Error('Choose up to '+(7-s.refs.length)+' more references.');
+ if(importing){
+  const img=await readImage(files[0]);
+  if(active())reset();
+  version(img,'Import','Imported artwork','Imported');
+ }else{
+  const results=await Promise.all(files.map(f=>readImage(f,1080)));
+  for(const image of results)await reference(image);
+ }
+ go('studio');if(!importing)controls();
+}
+document.addEventListener('change',({target:t})=>{
+ if(['upload','import'].includes(t.id)){upload([...t.files],t.id==='import').catch(fail);t.value='';return}
+ if(t.id==='filter'){filter=t.value;updateWall();return}
+ if(t.id==='theme')(data.days[localDay()]??={}).theme=t.value==='Daily pick'?'':t.value;
+ else if(t.id==='mode')data.local=t.value!=='AI image';
+ else if(t.id==='peer')peer=t.value;
+ else if(t.dataset.role!=null){s.refs[t.dataset.role].role=t.value;updateDirection();controls()}
+ else if(t.dataset.field&&t.tagName==='SELECT')s[t.dataset.field]=t.value;
+ else return;
+ sync();render();
+});
+document.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault()});
+document.addEventListener('drop',e=>{if(e.dataTransfer.files.length){e.preventDefault();upload([...e.dataTransfer.files]).catch(fail)}});
+document.addEventListener('paste',e=>{if(e.clipboardData.files.length){e.preventDefault();upload([...e.clipboardData.files]).catch(fail)}});
+window.addEventListener('hashchange',()=>{dialog.close();render();window.scrollTo(0,0)});
+window.addEventListener('pagehide',()=>{if(!volatile)flush()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!volatile)flush();else if(route()==='today')render()});
+async function start(){
+ try{const stored=await disk.load();if(stored){Object.assign(data,stored);s=data.s}}catch{volatile=true;warning()}
+ render();
+ if(location.hash==='#sky')skySettings();
+ const old=await disk.earlier();legacy=old.legacy;prior=old.prior;
+ if(route()==='folio')render();
+}
+start().catch(fail);

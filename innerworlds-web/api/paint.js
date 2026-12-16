@@ -1,13 +1,10 @@
-// Makes one painting from a person's prompt, palette and style.
-// The prompt passes through to the image model and is not stored or logged here.
-// The page asks four times, once per variation, so each answer stays small.
-
-export const config = { maxDuration: 60 };
+import {buildPrompt} from '../atelier-state.js';
+export const config = { maxDuration: 120 };
 
 const MODEL = 'bfl/flux-3-image-klein';
-const GATEWAY = 'https://ai-gateway.vercel.sh/v1/images/generations';
-const MAX_BODY = 6000;
-const PER_HOUR = 24; // six presses of four
+const API='https://ai-gateway.vercel.sh/v1', model=MODEL, vision='openai/gpt-5-mini';
+const MAX = 3_700_000;
+const PER_HOUR = 12;
 
 const STYLES = {
   painterly: 'An oil painting with visible, confident brushwork and layered colour',
@@ -36,35 +33,40 @@ function allowed(ip) {
 const reply = (status, body) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+    headers: { 'content-type':'application/json','cache-control':'no-store', 'cache-control': 'no-store' },
   });
 
 const text = (value, max) =>
   typeof value === 'string' ? value.replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '';
 
-export async function POST(request) {
-  const origin = request.headers.get('origin');
-  const host = request.headers.get('x-forwarded-host') || request.headers.get('host');
-  let sameSite = false;
-  try {
-    sameSite = Boolean(origin) && new URL(origin).host === host;
-  } catch {
-    sameSite = false;
+function picture(src) {
+  const m=typeof src==='string' && /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(src);
+  if(!m || m[2].length>2_900_000 || m[2].length%4!==0) return null;
+  const b=Buffer.from(m[2],'base64');
+  if((m[1]==='jpeg' && !(b[0]===0xff&&b[1]===0xd8&&b[2]===0xff)) ||
+     (m[1]==='png' && !b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) ||
+     (m[1]==='webp' && !(b.toString('ascii',0,4)==='RIFF'&&b.toString('ascii',8,12)==='WEBP'))) return null;
+  return {src,mime:'image/'+m[1],extension:m[1]==='jpeg'?'jpg':m[1],bytes:b};
+}
+async function boundedText(request) {
+  const reader=request.body?.getReader();
+  if(!reader) return '';
+  let length=0;
+  const decoder=new TextDecoder();
+  let body='';
+  while(true){
+    const {done,value}=await reader.read();
+    if(done) return body+decoder.decode();
+    length+=value.byteLength;
+    if(length>MAX){await reader.cancel();return null;}
+    body+=decoder.decode(value,{stream:true});
   }
-  if (!sameSite) return reply(403, { error: 'forbidden' });
-  if (!(request.headers.get('content-type') || '').startsWith('application/json')) return reply(415, { error: 'bad_type' });
+}
+const wording=(v,min)=>typeof v==='string'&&v.trim().length>=min;
 
-  const raw = await request.text();
-  if (raw.length > MAX_BODY) return reply(413, { error: 'too_large' });
-  let body;
-  try {
-    body = JSON.parse(raw);
-  } catch {
-    return reply(400, { error: 'bad_json' });
-  }
-
+function legacy(body){
   const words = text(body && body.prompt, 600);
-  if (!words) return reply(400, { error: 'no_prompt' });
+  if (!words) return null;
   const style = Object.hasOwn(STYLES, body.style) ? body.style : 'painterly';
   const colours = (Array.isArray(body.palette) ? body.palette : [])
     .slice(0, 5)
@@ -75,12 +77,6 @@ export async function POST(request) {
     })
     .filter(Boolean);
 
-  const ip = (request.headers.get('x-forwarded-for') || 'unknown').split(',')[0].trim();
-  if (!allowed(ip)) return reply(429, { error: 'rate_limited' });
-
-  const key = process.env.AI_GATEWAY_API_KEY || request.headers.get('x-vercel-oidc-token') || process.env.VERCEL_OIDC_TOKEN;
-  if (!key) return reply(503, { error: 'not_configured' });
-
   const prompt = [
     STYLES[style],
     words,
@@ -90,41 +86,67 @@ export async function POST(request) {
     .filter(Boolean)
     .join('. ');
 
-  let upstream;
-  try {
-    upstream = await fetch(GATEWAY, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-      body: JSON.stringify({
-        model: MODEL,
-        prompt,
-        n: 1,
-        size: '1024x1024',
-        response_format: 'b64_json',
-        providerOptions: { blackForestLabs: { outputFormat: 'jpeg' } },
-      }),
-      signal: AbortSignal.timeout(55000),
-    });
-  } catch {
-    return reply(502, { error: 'upstream' });
-  }
-  if (!upstream.ok) {
-    // The gateway's own error message, never the prompt.
-    const why = await upstream.text().catch(() => '');
-    console.error(`ai gateway image ${upstream.status}: ${why.slice(0, 300)}`);
-    if (upstream.status === 429) return reply(429, { error: 'rate_limited' });
-    if (upstream.status === 400 || upstream.status === 422) return reply(422, { error: 'refused' });
-    if (upstream.status === 402) return reply(503, { error: 'no_credit' });
-    return reply(502, { error: 'upstream', status: upstream.status });
-  }
+  return {action:'generate',refs:[],intent:prompt,aspect:'square'};
+}
+export function GET() {
+  return reply(200,{model,ready:Boolean(process.env.AI_GATEWAY_API_KEY||process.env.VERCEL_OIDC_TOKEN)});
+}
 
-  const data = await upstream.json().catch(() => null);
-  const image = data && Array.isArray(data.data) && data.data[0];
-  const b64 = image && typeof image.b64_json === 'string' ? image.b64_json : '';
-  if (!b64) {
-    console.error(`ai gateway image empty answer: keys=${Object.keys((image || data || {})).join(',').slice(0, 120)}`);
-    return reply(502, { error: 'empty' });
-  }
-  const type = b64.startsWith('/9j/') ? 'image/jpeg' : b64.startsWith('iVBOR') ? 'image/png' : b64.startsWith('UklGR') ? 'image/webp' : 'image/jpeg';
-  return reply(200, { image: `data:${type};base64,${b64}`, model: MODEL });
+export async function POST(request) {
+  return handle(request, process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN || (process.env.VERCEL && request.headers.get('x-vercel-oidc-token')),fetch);
+}
+
+export async function handle(request,key,fetcher) {
+    if(request.method!=='POST') return reply(405,{error:'method'});
+    const origin=request.headers.get('origin');
+    const host=request.headers.get('x-forwarded-host') || request.headers.get('host') || new URL(request.url).host;
+    if(!origin || origin!=='https://'+host && origin!==new URL(request.url).origin) return reply(403,{error:'origin'});
+    if(!key) return reply(503,{error:'not_configured'});
+    if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type')||''))return reply(415,{error:'type'});
+    let body;
+    try{const raw=await boundedText(request);if(raw===null)return reply(413,{error:'size'});body=JSON.parse(raw);}
+    catch{return reply(400,{error:'body'});}
+    if(body && !body.action) body=legacy(body);
+    if(!body || !['analyze','generate','edit'].includes(body.action) || !Array.isArray(body.refs) || body.refs.length>7) return reply(400,{error:'inputs'});
+    const refs=body.refs.map(r=>picture(r?.image));
+    const parent=picture(body.parent);
+    if(refs.some(x=>!x) || (body.action==='analyze' && !refs.length) ||
+       (body.action==='edit' && (!parent || !wording(body.change,3))) ||
+       (body.action==='generate' && !wording(body.intent,3))) return reply(400,{error:'inputs'});
+    const ip=(request.headers.get('x-vercel-forwarded-for')||request.headers.get('x-forwarded-for')||'unknown').split(',')[0].trim();
+    if(!allowed(ip))return reply(429,{error:'limit'});
+    const prompt=buildPrompt({...body,refs:body.refs});
+    const visual=body.action==='analyze';
+    const pics=body.action==='edit'?[parent,...refs]:refs;
+    const headers={authorization:'Bearer '+key};
+    let payload,path;
+    if(visual) {
+      path='/responses';
+      headers['content-type']='application/json';
+      payload=JSON.stringify({model:vision,store:false,reasoning:{effort:"minimal"},max_output_tokens:1100,input:[{role:'user',content:[
+        {type:'input_text',text:prompt},...pics.map(p=>({type:'input_image',image_url:p.src,detail:'low'}))
+      ]}]});
+    } else {
+      const aspect={portrait:'1024x1536',square:'1024x1024',landscape:'1536x1024'}[body.aspect]||'auto';
+      
+      path=pics.length?'/images/edits':'/images/generations';
+      headers['content-type']='application/json';
+      payload=JSON.stringify({
+        model,prompt,n:1,size:aspect,response_format:'b64_json',
+        ...(pics.length?{images:pics.map(p=>({image_url:p.src}))}:{}),
+        providerOptions:{blackForestLabs:{outputFormat:"jpeg"}}
+      });
+    }
+    try{
+      const upstream=await fetcher(API+path,{method:'POST',headers,body:payload,signal:AbortSignal.timeout(100000)});
+      if(!upstream.ok)return reply([402,400,422,429].includes(upstream.status)?upstream.status:502,{error:'provider',providerStatus:upstream.status});
+      const data=await upstream.json();
+      if(visual) {
+        const direction=data.output?.flatMap(x=>x.content||[]).filter(x=>x.type==='output_text').map(x=>x.text).join('\n');
+        return direction ?reply(200,{direction:direction.slice(0,3200),model:vision}):reply(502,{error:'empty'});
+      }
+      const image=data.data?.[0]?.b64_json;
+      const result=typeof image==='string' && ['jpeg','png','webp'].map(type=>picture('data:image/'+type+';base64,'+image)).find(Boolean);
+      return result ?reply(200,{image:result.src,model}):reply(502,{error:'empty'});
+    } catch {return reply(502,{error:'provider'});}
 }
