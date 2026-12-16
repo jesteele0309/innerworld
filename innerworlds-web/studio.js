@@ -47,7 +47,11 @@ function modal(title,body,wide=false){
  if(!dialog.open)dialog.showModal();dialog.scrollTop=0;
 }
 const link=(hash,title)=>`<a class="soft" href="classic.html#${hash}">${title}</a>`;
-function go(name){if(dialog.open)dialog.close();if(location.hash==='#'+name){render();window.scrollTo(0,0)}else location.hash=name}
+function go(name){
+ if(dialog.open)dialog.close();
+ if(location.hash!=='#'+name)history.pushState(null,'','#'+name);
+ render();window.scrollTo(0,0);
+}
 function header(){
  const section=route();
  document.title='INNERWORLD — '+({studio:'Studio',today:'Today',folio:'Folio'}[section]);
@@ -269,6 +273,8 @@ function chapter(){
  ${data.projects.map((p,i)=>`<label class="row"><input type="checkbox" value="${i}" checked>${esc(p.title)}</label>`).join('')}${btn('book','Print selected work','','primary')}`);
 }
 function confirmDiscard(next){
+ const saved=data.projects.find(p=>p.id===s.id);
+ if(saved&&JSON.stringify(saved)===JSON.stringify(s))return false;
  if(!s.versions.length&&!s.refs.length&&!s.draft&&!s.direction&&!s.reflection)return false;
  modal('Leave this canvas?',`<p>Saved copies stay in Folio. Unsaved changes will be lost.</p><div class="row wrap">${active()?btn('keep','Save to Folio','save','primary'):btn('close','Cancel')}${btn('replace:'+next,'Continue without saving')}</div>`);
  return true;
