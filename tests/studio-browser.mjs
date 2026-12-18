@@ -678,8 +678,9 @@ async function checkRetraining(browser,port){
  });
  await go('model');await upload([0,4,6,7]);await start();await el('#im-status').waitFor();await poll();
  await el('#im-use').check();
+ await el('.im-status').filter({hasText:/FLUX enabled for Studio/}).waitFor();
  for(const indices of [[5,9],[3,10]]){
-  await page.reload();await upload(indices);await el('#cu-use').check();await el('#cu-save').click();
+  await page.reload();assert.ok(await el('#im-use').isChecked(),'Studio preference survives reload');await upload(indices);await el('#cu-use').check();await el('#cu-save').click();
   await el('#cu-saved').filter({hasText:/Saved to your Atlas/}).waitFor();
  }
  await go('atlas');await el('.rt-card').filter({hasText:/Consider retraining/}).waitFor();
@@ -695,6 +696,7 @@ async function checkRetraining(browser,port){
  assert.ok(!await el('#rt-approve').isChecked());
  const count=await el('[data-include]:checked').count();
  assert.ok(count>=4&&count<=8);
+ assert.ok(await el('#im-use').isChecked(),'Studio preference after shortlist');
  await start();await el('.im-status').filter({hasText:/Approve the included/}).waitFor();
  assert.equal(calls.length,2);
  await el('#rt-approve').check();await el('#im-train').click();await el('#im-cancel').waitFor();

@@ -178,7 +178,14 @@ export function imageModelView({root,data,save,manager}){
   else if(t.id==='im-color'){a.usePigment=t.checked;if(t.checked)a.useAdapter=null}
   else if(t.id==='im-strength'){save();return}
   else return;
-  save();const other=view.querySelector(t.id==='im-use'?'#im-color':'#im-use');
+  if(t.id==='im-use'){
+   const enabled=t.checked;
+   state('Saving Studio preference…');
+   save().then(ok=>{
+    if(t.isConnected&&t.checked===enabled)state(ok?(enabled?'FLUX enabled for Studio.':'FLUX disabled for Studio.'):'Studio preference could not be saved.');
+   });
+  }else save();
+  const other=view.querySelector(t.id==='im-use'?'#im-color':'#im-use');
   if(t.checked&&other)other.checked=false;
  };
  view.oninput=e=>{
