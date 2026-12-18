@@ -1,3 +1,4 @@
+import {visionReview,parseReview} from '../curator-vision.js';
 import {buildPrompt} from '../atelier-state.js';
 export const config = { maxDuration: 120 };
 
@@ -133,7 +134,10 @@ export async function handle(request,key,fetcher) {
     try{const raw=await boundedText(request);if(raw===null)return reply(413,{error:'size'});body=JSON.parse(raw);}
     catch{return reply(400,{error:'body'});}
     if(body && !body.action) body=legacy(body);
-    if(!body || !['analyze','compare','generate','edit'].includes(body.action) || !Array.isArray(body.refs) || body.refs.length>7) return reply(400,{error:'inputs'});
+    const curating=body?.action==='curate';
+    if(!body || !['analyze','compare','generate','edit','curate'].includes(body.action) || !Array.isArray(body.refs) || body.refs.length>(curating?12:7)) return reply(400,{error:'inputs'});
+    if(curating&&(body.consent!==true||body.refs.length<2||!Number.isInteger(body.anchor)||body.anchor<0||body.anchor>body.refs.length||
+      body.refs.some(r=>typeof r?.image!=='string'||r.image.length>155000||!r.image.startsWith('data:image/jpeg;base64,'))))return reply(400,{error:'inputs'});
     const comparing=body.action==='compare';
     if(comparing && body.refs.length!==2)return reply(400,{error:'inputs'});
     const refs=body.refs.map(r=>picture(r?.image));
@@ -143,15 +147,15 @@ export async function handle(request,key,fetcher) {
        (body.action==='generate' && !wording(body.intent,3))) return reply(400,{error:'inputs'});
     const ip=(request.headers.get('x-vercel-forwarded-for')||request.headers.get('x-forwarded-for')||'unknown').split(',')[0].trim();
     if(!allowed(ip))return reply(429,{error:'limit'});
-    const prompt=comparing?comparisonPrompt:buildPrompt({...body,refs:body.refs});
-    const visual=comparing||body.action==='analyze';
+    const prompt=curating?'':comparing?comparisonPrompt:buildPrompt({...body,refs:body.refs});
+    const visual=curating||comparing||body.action==='analyze';
     const pics=body.action==='edit'?[parent,...refs]:refs;
     const headers={authorization:'Bearer '+key};
     let payload,path;
     if(visual) {
       path='/responses';
       headers['content-type']='application/json';
-      payload=JSON.stringify({model:vision,store:false,reasoning:{effort:"minimal"},max_output_tokens:1100,
+      payload=curating?JSON.stringify({model:vision,...visionReview(pics,body.anchor)}):JSON.stringify({model:vision,store:false,reasoning:{effort:"minimal"},max_output_tokens:1100,
         ...(comparing?{text:{format:comparisonFormat}}:{}),input:[{role:'user',content:[
         {type:'input_text',text:prompt},...pics.map(p=>({type:'input_image',image_url:p.src,detail:'low'}))
       ]}]});
@@ -172,6 +176,10 @@ export async function handle(request,key,fetcher) {
       const data=await upstream.json();
       if(visual) {
         const direction=data.output?.flatMap(x=>x.content||[]).filter(x=>x.type==='output_text').map(x=>x.text).join('\n');
+        if(curating){
+          const review=parseReview(direction,pics.length,body.anchor);
+          return review?reply(200,review):reply(502,{error:'invalid_review'});
+        }
         if(comparing){
           const qualities=readComparison(direction);
           return qualities?reply(200,{qualities}):reply(502,{error:'invalid_comparison'});

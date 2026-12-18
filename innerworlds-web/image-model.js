@@ -1,3 +1,5 @@
+import {collection} from './curator-view.js';
+import {capacity} from './curator.js';
 import {readImage,photo,resize,art} from './engine.js';
 import {adapterRecord,jobId,steps} from './adapter.js';
 import {fitArtwork,applyPigment} from './pigment.js';
@@ -24,7 +26,7 @@ export const activeAdapter=a=>a?.adapter?.state==='ready'&&a.useAdapter===a.adap
 export const amount=a=>Number.isInteger(a?.strength)?a.strength:65;
 export function imageModelView({root,data,save,manager}){
  const a=data.atlas??={keys:[],enabled:false,stretch:false};
- const samples=[];
+
  let busy=false,preview=0,timer,serial=0,lastJob;
  const here=()=>data.atlas===a&&root.querySelector('.im-page')===view;
  const state=msg=>{if(here())view.querySelector('.im-status').textContent=msg};
@@ -37,6 +39,7 @@ export function imageModelView({root,data,save,manager}){
  };
  view.ownerAtlas=a;view.className='dna learning im-page';
  root.replaceChildren(view);
+ const board=collection(view,here,task);
  function draw(message=''){
   if(!here())return;
   lastJob=JSON.stringify(a.adapter);
@@ -44,14 +47,13 @@ export function imageModelView({root,data,save,manager}){
   view.innerHTML=`<div class="dna-title"><a href="#atlas">← Artistic DNA Atlas</a><a href="#account">Artist account · <span data-sync-status></span></a></div>
    <small>Image models</small><h1>Learn from my artwork</h1>
    <p>Choose pieces that share a visual language across different subjects. Try a portrait, a landscape and a still life with similar marks and light.</p>
+   <section id="curator" aria-label="Training collection"></section>
+   <input type="file" id="im-files" multiple accept="image/jpeg,image/png,image/webp" hidden>
+   <div class="im-status" role="status"></div>
    <div class="im-grid"><section>
-    <div class="row between wrap"><h2>Your training set</h2><small>${samples.length} / 12 works</small></div>
-    <div class="im-set">${samples.map((src,i)=>`<button data-remove-work="${i}" aria-label="Remove work ${i+1}"><img alt="" src="${src}"><span>×</span></button>`).join('')}</div>
-    <button id="im-add" class="im-add" ${samples.length>=12?'disabled':''}>+ Add artwork</button>
-    <input type="file" id="im-files" multiple accept="image/jpeg,image/png,image/webp" hidden>
-    <p>Drop up to 12 JPEG, PNG or WebP images here. Aim for 512 pixels or more on the short side. Previews clear when you leave this page.</p>
+    <small>Training permission</small><h2>Use the included pieces</h2>
     <label><input type="checkbox" id="im-rights"> I created these works or have permission to train on them.</label>
-    <div class="im-status" role="status"></div>
+
     ${a.pigment?`<div class="row between wrap"><h2>Color proof</h2><button id="im-next" class="soft">Next subject</button></div>
      <div class="im-pair"><figure><img src="${art[preview].image}" alt="${art[preview].desc}"><figcaption>Original study</figcaption></figure>
      <figure><img id="im-proof" alt="Personal color model preview"><figcaption>With your color model</figcaption></figure></div>`:''}
@@ -71,7 +73,7 @@ export function imageModelView({root,data,save,manager}){
       <p>A job can finish after a cancellation request. Check fal before submitting again.</p>`:''}
     ${job?'<button class="soft" id="im-unlink">Unlink model</button>':`<p>1,000 steps · estimated $2 per run. Actual charges depend on fal pricing.</p>${pricing}
      <p>We send resized copies through INNERWORLDS to fal. We request restricted outputs and disabled request history. Provider storage policies apply. Anyone with a legacy public file link may access that model.</p>
-     <label><input type="checkbox" id="im-consent"> Send these works to fal and charge my fal account. Save the model link and job ID with my Atlas, encrypted when synced.</label>
+     <label><input type="checkbox" id="im-consent"> Send the included works to fal and charge my fal account. Save the model link and job ID with my Atlas, encrypted when synced.</label>
      <button class="primary" id="im-train">Start paid training</button>
      <details><summary>Resume a training job</summary><label>fal training request ID<input id="im-resume-id" autocomplete="off"></label><button class="soft" id="im-resume">Resume job</button></details>`}
     ${dash}<p>Unlinking or deleting an Atlas leaves provider files and jobs at fal. Remove them separately there.</p>
@@ -81,6 +83,7 @@ export function imageModelView({root,data,save,manager}){
     <div class="im-note" role="alert"></div>
    </aside></div>`;
   view.querySelector('[data-sync-status]').textContent=manager.statusText();
+  board.update();
   state(message);
   if(a.pigment)proof();
  }
@@ -94,7 +97,7 @@ export function imageModelView({root,data,save,manager}){
  function lock(on){
   busy=on;
   view.querySelectorAll('button,input').forEach(el=>el.disabled=on);
-  if(samples.length===12)view.querySelector('#im-add').disabled=true;
+  if(board.works.length>=capacity)view.querySelector('#im-add').disabled=true;
  }
  async function task(fn){
   if(busy||!here())return;
@@ -110,14 +113,14 @@ export function imageModelView({root,data,save,manager}){
   const errors=[];
   state('Preparing your work…');
   for(const file of files){
-   if(samples.length>=12){errors.push('12 works maximum.');break}
+   if(board.works.length>=capacity){errors.push('24 works maximum.');break}
    try{
     if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('Use JPEG, PNG or WebP.');
     const src=await readImage(file,1536);
-    if(samples.includes(src))throw Error('Duplicate skipped.');
+    if(board.works.some(w=>w.src===src))throw Error('Duplicate skipped.');
     const im=await photo(src);
     if(Math.min(im.width,im.height)<320)throw Error('Use at least 320 pixels on the short side.');
-    samples.push(src);
+    board.add(src,im);
    }catch(e){errors.push(e.message)}
   }
   draw([...new Set(errors)].join(' ')||'Ready for review.');
@@ -143,13 +146,14 @@ export function imageModelView({root,data,save,manager}){
   }
  }
  function requireSet(n){
-  if(samples.length<n)throw Error('Choose at least '+n+' distinct works.');
+  if(board.chosen().length<n)throw Error('Choose at least '+n+' distinct works.');
   if(!view.querySelector('#im-rights').checked)throw Error('Confirm your training rights first.');
  }
  view.ondragover=e=>e.preventDefault();
  view.ondrop=e=>{e.stopPropagation();e.preventDefault();task(()=>add([...e.dataTransfer.files]))};
  view.onchange=e=>{
   const t=e.target;
+  if(t.hasAttribute('data-include'))return board.include(t);
   if(t.id==='im-files')return task(()=>add([...t.files]));
   if(t.id==='im-use'){a.useAdapter=t.checked?a.adapter.id:null;if(t.checked)a.usePigment=false}
   else if(t.id==='im-color'){a.usePigment=t.checked;if(t.checked)a.useAdapter=null}
@@ -166,12 +170,14 @@ export function imageModelView({root,data,save,manager}){
  view.onclick=e=>{
   const b=e.target.closest('button');if(!b||busy)return;
   if(b.id==='im-add')return view.querySelector('#im-files').click();
-  if(b.hasAttribute('data-remove-work')){samples.splice(+b.dataset.removeWork,1);draw();return}
+  if(b.closest('#curator'))return board.click(b);
+  if(b.closest('.cu-lightbox'))return;
   if(b.id==='im-next'){
    preview=(preview+1)%art.length;
    const im=view.querySelector('figure img');im.src=art[preview].image;im.alt=art[preview].desc;proof();return;
   }
   task(async()=>{
+   const samples=board.chosen();
    const key=view.querySelector('.fal-key')?.value.trim();
    if(b.id==='im-clear'){
     if(!confirm('Delete this browser’s color model?'))return;
@@ -184,7 +190,7 @@ export function imageModelView({root,data,save,manager}){
    }else if(b.id==='im-train'){
     requireSet(4);
     if(!view.querySelector('#im-consent').checked)throw Error('Review and confirm the fal upload and charge.');
-    if(!key||!confirm('Send '+samples.length+' works to fal for one paid training run?')){
+    if(!key||!confirm('Send '+samples.length+' included works to fal for one paid training run?')){
      if(!key)throw Error('Enter a fal key.');return;
     }
     view.querySelector('#im-consent').checked=false;

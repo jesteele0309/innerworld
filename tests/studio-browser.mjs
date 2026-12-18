@@ -312,6 +312,7 @@ export async function checkStudio(browser){
  }
  await checkSync(browser,server.address().port);
  await checkImageTraining(browser,server.address().port);
+ await checkCurator(browser,server.address().port);
  }finally{server.close()}
 }
 
@@ -511,4 +512,58 @@ async function checkImageTraining(browser,port){
  await page.locator('#im-clear').click();await page.getByRole('button',{name:'Train color model',exact:true}).waitFor();
  assert.deepEqual(errors,[]);await page.close();
  console.log('Artwork review, on-device fitting, consent, simulated LoRA training, restore, generation and removal passed');
+}
+
+async function checkCurator(browser,port){
+ const page=await browser.newPage({viewport:{width:390,height:844}});
+ page.setDefaultTimeout(9000);
+ const calls=[],jobs=[],errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ page.on('dialog',d=>d.accept());
+ const el=s=>page.locator(s);
+ const fit=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await page.route('**/api/paint',route=>{
+  const body=route.request().postDataJSON();calls.push(body);
+  if(calls.length===2)return route.fulfill({status:503,json:{}});
+  return route.fulfill({json:{signature:'An ivory light against dark fields. <b>Test</b>',next:'Keep the lighting and vary scale.',
+   traits:[{name:'Cut shadows',works:[1,3]}],
+   pieces:[3,1,2,4,5].map(work=>({work,choice:work===4?'hold':'keep',reason:'Observation '+work}))}});
+ });
+ await page.route('**/api/finetune',route=>{
+  jobs.push(route.request().postDataJSON());return route.fulfill({json:{id:'sample-training-request',state:'pending'}});
+ });
+ await page.goto('http://127.0.0.1:'+port+'/#model');
+ await el('#im-files').setInputFiles([0,1,2,3,4,5].map(i=>path('art/study-'+i+'.webp')));
+ await page.getByText('6 of 6 included').waitFor();await fit();
+ await el('[data-zoom="0"]').click();await el('.cu-lightbox button').click();
+ await el('[data-include="1"]').uncheck();await el('[data-anchor="2"]').click();
+ await el('#curator-ai').click();await el('#curator-note').filter({hasText:/Confirm/}).waitFor();
+ assert.equal(calls.length+jobs.length,0);
+ await el('#curator-consent').check();await el('#curator-ai').click();
+ await page.getByText('Your emerging signature').waitFor();
+ assert.equal(calls.length,1);assert.equal(calls[0].action,'curate');
+ assert.equal(calls[0].anchor,2);assert.equal(calls[0].refs.length,5);
+ assert.deepEqual(Object.keys(calls[0]).sort(),['action','anchor','consent','refs']);
+ assert.ok(calls[0].refs.every(r=>Object.keys(r).length===1&&r.image.startsWith('data:image/jpeg;base64,')&&r.image.length<155000));
+ assert.equal(await el('.cu-report b').count(),1);
+ assert.equal(await el('.cu-piece').nth(4).getByText('Observation 4').count(),1);
+ await el('.cu-evidence').click();assert.equal(await el('.cu-highlight').count(),2);
+ assert.equal(await el('.cu-highlight [data-include="3"]').count(),1);
+ await el('#im-rights').check();await el('#im-consent').check();
+ await el('#curator-apply').click();await page.getByText('4 of 6 included').waitFor();
+ assert.equal(await el('[data-include="4"]').isChecked(),false);
+ assert.equal(await el('[data-include="1"]').isChecked(),false);
+ assert.equal(await el('#im-rights').isChecked(),false);assert.equal(await el('#im-consent').isChecked(),false);
+ await el('#curator-undo').click();await page.getByText('5 of 6 included').waitFor();
+ await el('#curator-consent').check();await el('#curator-ai').click();
+ await el('#curator-note').filter({hasText:/unavailable/}).waitFor();
+ await page.getByText('5 of 6 included').waitFor();await fit();
+ await page.setViewportSize({width:1366,height:900});await fit();
+ await el('#curator-apply').click();await el('#im-rights').check();await el('#im-fit').click();
+ await page.getByText('Trained on 4 works').waitFor();assert.equal(jobs.length,0);
+ await el('#im-rights').check();await el('.fal-key').fill('test-key:fixture');
+ await el('#im-consent').check();await el('#im-train').click();await el('#im-status').waitFor();
+ assert.equal(jobs.length,1);assert.equal(jobs[0].images.length,4);
+ assert.equal(calls.length,2);assert.deepEqual(errors,[]);await page.close();
+ console.log('Curator consent, anchor, numbered evidence, exclusion, undo, failure recovery and both training paths passed');
 }
