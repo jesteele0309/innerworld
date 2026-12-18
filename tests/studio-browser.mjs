@@ -659,7 +659,9 @@ async function checkRetraining(browser,port){
  const go=hash=>page.goto('http://127.0.0.1:'+port+'/#'+hash);
  const upload=async indices=>{
   await el('#im-files').setInputFiles(indices.map(i=>path('art/study-'+i+'.webp')));
-  await el('.im-status').filter({hasText:/Ready for review/}).waitFor();
+  await el('.im-status').filter({hasText:/Ready for review/}).waitFor().catch(async e=>{
+   throw Error(e.message+' '+await el('.im-status').innerText()+' '+errors.join(', '));
+  });
  };
  const start=async()=>{
   await el('#im-rights').check();await el('.fal-key').fill(key);await el('#im-consent').check();
@@ -683,6 +685,8 @@ async function checkRetraining(browser,port){
  await go('atlas');await el('.rt-card').filter({hasText:/Consider retraining/}).waitFor();
  await el('.rt-card a').click();await el('#rt-later').click();
  await el('#rt-change').filter({hasText:/Check again/}).waitFor();await el('#rt-later').click();
+ await el('#rt-change').filter({hasText:/Consider retraining/}).waitFor();
+ await el('#im-files:enabled').waitFor({state:'attached'});
  await upload([0,1,2,3,4,5,6,7,8,9,10,11]);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await el('#rt-apply').click();await el('#curator-undo').click();
