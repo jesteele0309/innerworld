@@ -55,7 +55,7 @@ let s=data.s,legacy=[],prior=null,filter='All',order=[0,9,3,2,1,5,7,8,4,11,6,10]
 const active=()=>s.versions.find(v=>v.id===s.active);
 const route=()=>({start:'start',evolution:'evolution',model:'model',train:'train',account:'account',atlas:'atlas',discover:'today',patterns:'signature',signature:'signature',today:'today',folio:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
 const sync=()=>{data.s=s;clearTimeout(saving);if(!volatile)saving=setTimeout(flush,160)};
-async function flush(){
+async function flush(internal=false){
  clearTimeout(saving);saving=undefined;data.s=s;
  // Discard an approved mapping when its underlying private source is removed.
  if(data.atlas?.keys?.length){
@@ -65,7 +65,7 @@ async function flush(){
    lastIdea=null;
   }
  }
- try{await disk.save(data);manager?.schedule();return true}
+ try{await disk.save(data);manager?.schedule(internal!==true);return true}
  catch(e){
   volatile=true;warning();
   if(e?.message==='stale')$('#warn').textContent='Your account changed in another tab. Reload this tab to resume saving and sync.';
@@ -660,7 +660,7 @@ function namePrompt(title,initial,act){
 }
 function settings(){
  modal('Preferences',`<button class="soft" data-act="comfort">Studio comfort &amp; accessibility →</button><label>Default creation mode<select id="mode"><option>AI image</option><option ${data.local?'selected':''}>Local abstract studies</option></select></label>
- <p class="hint">Create and Apply edit send the visual brief and attached images to the model through Vercel. Local studies and reframing stay in this browser.</p>
+ <p class="hint">Create and Apply edit send the visual brief and attached images to the model through Vercel. Local studies and reframing run here. Optional Studio sync backs up the results.</p>
  <label>Recurring art direction<textarea id="taste" maxlength="400" placeholder="Soft grain, cobalt, afternoon light…">${esc(data.defaults)}</textarea></label>
  <details><summary>Learned details (${data.elements?.length||0})</summary>
  <p class="hint">Used in suggestions and artwork when taste is enabled. Select a detail to forget it.</p>
@@ -784,7 +784,7 @@ async function act(command,force=false){
   s[previousDraft.field]=previousDraft.text;previousDraft=null;sync();render();$('#prompt').focus();return;
  case 'removeDetail':data.elements.splice(+key,1);lastIdea=null;sync();settings();return;
  case 'settings':return settings();
- case 'profile':return modal('Your space',`<p>${data.projects.length} saved works · ${data.boards.length} moodboards</p><p>Artwork stays in this browser. Sharing sends only the selected image.</p><button class="soft" data-act="membership">Membership &amp; credits</button><a class="soft" href="#account">Artist account &amp; Atlas sync</a><div class="fields">${btn('archive','Open Folio','folio')}${btn('settings','Preferences','prefs')}${btn('sky','Birth chart','today')}${link('world','Earlier artwork & backups')}${link('explore','Museum collection')}</div>`);
+ case 'profile':return modal('Your space',`<p>${data.projects.length} saved works · ${data.boards.length} moodboards</p><p>${data.link?.vault?'Encrypted Studio sync is on.':'Artwork stays here until you enable Studio sync.'} Sharing sends only the selected image.</p><button class="soft" data-act="membership">Membership &amp; credits</button><a class="soft" href="#account">Artist account &amp; sync</a><div class="fields">${btn('archive','Open Folio','folio')}${btn('settings','Preferences','prefs')}${btn('sky','Birth chart','today')}${link('world','Earlier artwork & backups')}${link('explore','Museum collection')}</div>`);
  case 'archive':go('folio');return;
  case 'controls':case 'direction':return controls();
  case 'brief':return modal('Visual brief',`<textarea id="brief" readonly>${esc(buildPrompt(request(v?'edit':'generate')))}</textarea><p class="hint">Copy this for Midjourney. Attach your images separately, then import a result to continue here.</p><div class="row">${btn('copy','Copy brief','','primary')}${btn('import','Import result','image')}</div>`);
@@ -970,7 +970,18 @@ async function start(){
  try{const stored=await disk.load();if(stored){Object.assign(data,stored);s=data.s}
  else if(!location.hash)history.replaceState(null,'','#start');}catch{volatile=true;warning()}
  if(active())source='canvas';
- manager=accountManager({data,persist:flush,available:()=>!volatile,currentTab:disk.current,refresh:()=>{
+ manager=accountManager({data,persist:()=>flush(true),
+  empty:()=>!data.projects.length&&!data.pins.length&&!data.boards.length&&!data.taste.length&&!data.defaults&&
+   !data.elements?.length&&!data.variations&&!data.signature&&!data.vocabulary?.length&&
+   JSON.stringify({...blank(),id:s.id,reflection:s.reflection})===JSON.stringify(s),
+  canInstall:()=>!working&&!document.querySelector('dialog[open]')&&!document.activeElement.closest('textarea,input,select'),
+  installed:leaving=>{
+   s=data.s;source=active()?'canvas':'explore';previousDraft=null;lastIdea=null;
+   comparing=false;peer=null;inputs=[];frameImage=null;requestError='';readingOpen=false;
+   if(leaving){dialog.close();dialog.replaceChildren()}
+   render();
+  },
+  available:()=>!volatile,currentTab:disk.current,refresh:()=>{
   lastIdea=null;atlasOffset=0;
   if(route()==='evolution'){
    const current=main.querySelector('.ev-page');

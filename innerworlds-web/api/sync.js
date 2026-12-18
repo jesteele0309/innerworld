@@ -47,7 +47,9 @@ export async function handleSync(request,storage,space){
    return reply(200,{etag:result.blob.etag,body:await new Response(result.stream).text()});
   }
   if(action==='delete'){
-   await storage.del(path,{ifMatch:etag});return reply(200,{removed:true});
+   await storage.del(path,{ifMatch:etag});
+   if(storage.list)await (await import('./cloud.js')).purge(storage,space,id);
+   return reply(200,{removed:true});
   }
   const result=await storage.put(path,body,{access:'private',addRandomSuffix:false,contentType:'application/octet-stream',
    ...(action==='write'?{allowOverwrite:true,ifMatch:etag}:{allowOverwrite:false})});

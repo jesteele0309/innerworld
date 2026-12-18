@@ -5,10 +5,15 @@ import {adapterRecord} from './adapter.js';
 import {pairs} from './learner.js';
 const encoding=new TextEncoder();
 function encode(bytes){
- return btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+ const input=new Uint8Array(bytes);
+ let text='';
+ for(let i=0;i<input.length;i+=16384)text+=String.fromCharCode(...input.subarray(i,i+16384));
+ return btoa(text).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
 }
 function decode(s){
- return Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),x=>x.charCodeAt(0));
+ const text=atob(s.replaceAll('-','+').replaceAll('_','/')),out=new Uint8Array(text.length);
+ for(let i=0;i<text.length;i++)out[i]=text.charCodeAt(i);
+ return out;
 }
 export const newKey=()=>'iw1_'+encode(crypto.getRandomValues(new Uint8Array(32)));
 export async function credentials(code){
@@ -19,22 +24,26 @@ export async function credentials(code){
  const derive=purpose=>crypto.subtle.deriveBits({name:'HKDF',hash:'SHA-256',salt:encoding.encode('innerworld.account.v1'),info:encoding.encode(purpose)},root,256);
  const token=encode(await derive('authenticate'));
  const key=await crypto.subtle.importKey('raw',await derive('encrypt'),'AES-GCM',false,['encrypt','decrypt']);
- return {token,key};
+ const studio=await crypto.subtle.importKey('raw',await derive('studio-v1'),'AES-GCM',false,['encrypt','decrypt']);
+ return {token,key,studio};
 }
 export async function seal(key,profile){
  const iv=crypto.getRandomValues(new Uint8Array(12));
  const ciphertext=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,encoding.encode(JSON.stringify(profile)));
  return encode(iv)+'.'+encode(ciphertext);
 }
-export async function openProfile(key,blob){
+export async function unseal(key,blob){
  const [iv,body]=blob.split('.');
  const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(iv)},key,decode(body));
- const raw=JSON.parse(new TextDecoder().decode(clear));
+ return JSON.parse(new TextDecoder().decode(clear));
+}
+export async function openProfile(key,blob){
+ const raw=await unseal(key,blob);
  if(raw.v!==1)throw Error('Update INNERWORLD to open this account.');
  return snapshot(raw);
 }
 const valid=/^(?:art(?:[0-9]|1[01])|#[a-f0-9]{6}|birth(?:[0-9]|1[01])|feeling(?:[0-9]|1[01])|practice-(?:light|composition|texture|palette)|medium-(?:Painting|Photography|Print|Collage|Architecture|Object))$/i;
-// The complete cloud allowlist. Refit the model from these decisions on each device.
+// The Atlas allowlist. Refit the model from these decisions on each device.
 export function snapshot(atlas={}){
  const keys=Array.isArray(atlas.keys)?atlas.keys.filter(k=>typeof k==='string'&&valid.test(k)):[];
  const votes={};
