@@ -10,7 +10,7 @@ function allowed(req,create){
  if(seen.size>4096)seen.delete(seen.keys().next().value);
  seen.set(key,[...recent,now]);return true;
 }
-const encrypted=/^[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{22,4096}$/;
+const encrypted=/^[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{22,8192}$/;
 const version=/^"?[0-9a-zA-Z._:-]{1,128}"?$/;
 export function GET(){return reply(200,{ready:!!process.env.BLOB_READ_WRITE_TOKEN})}
 export async function POST(request){
@@ -30,7 +30,7 @@ export async function handleSync(request,storage,space){
  try{
   let text='';
   for await(const chunk of request.body){
-   if(text.length+chunk.byteLength>4608)return reply(413);
+   if(text.length+chunk.byteLength>8704)return reply(413);
    text+=Buffer.from(chunk).toString('ascii');
   }
   input=JSON.parse(text);

@@ -312,6 +312,7 @@ export async function checkStudio(browser){
  }
  await checkSync(browser,server.address().port);
  await checkImageTraining(browser,server.address().port);
+ await checkRetraining(browser,server.address().port);
  await checkCurator(browser,server.address().port);
  await checkCollectionMemory(browser,server.address().port);
  }finally{server.close()}
@@ -646,4 +647,69 @@ async function checkCollectionMemory(browser,port){
  await page.reload();await el('#dna-live').waitFor();assert.equal(await el('.cu-history').count(),0);
  assert.deepEqual(errors,[]);await page.close();
  console.log('Curator to Atlas, overrides, exemptions, repeated save, discovery, AI guidance, pause and forget passed');
+}
+
+async function checkRetraining(browser,port){
+ const page=await browser.newPage({viewport:{width:390,height:844}});
+ const calls=[],errors=[],key='test-key:fixture';
+ page.setDefaultTimeout(9000);
+ page.on('pageerror',e=>errors.push(e.message));
+ page.on('dialog',d=>d.accept());
+ const el=s=>page.locator(s);
+ const go=hash=>page.goto('http://127.0.0.1:'+port+'/#'+hash);
+ const upload=async indices=>{
+  await el('#im-files').setInputFiles(indices.map(i=>path('art/study-'+i+'.webp')));
+  await el('.im-status').filter({hasText:/Ready for review/}).waitFor().catch(async e=>{
+   throw Error(e.message+' '+await el('.im-status').innerText()+' '+errors.join(', '));
+  });
+ };
+ const start=async()=>{
+  await el('#im-rights').check();await el('.fal-key').fill(key);await el('#im-consent').check();
+  await el('#im-train').click();
+ };
+ const poll=async()=>{await el('.fal-key').fill(key);await el('#im-status').click()};
+ let run=0;
+ await page.route('**/api/finetune',route=>{
+  const body=route.request().postDataJSON();calls.push(body);
+  if(body.action==='train')return route.fulfill({json:{id:'training-request-'+(++run),state:'pending'}});
+  if(body.action==='cancel')return route.fulfill({json:{id:body.id,state:'canceling'}});
+  if(run===2)return route.fulfill({json:{id:body.id,state:'failed'}});
+  return route.fulfill({json:{id:body.id,state:'ready',path:'https://fal.media/files/b/style'+run+'.safetensors'}});
+ });
+ await go('model');await upload([0,4,6,7]);await start();await el('#im-status').waitFor();await poll();
+ await el('#im-use').check();
+ await el('.im-status').filter({hasText:/FLUX enabled for Studio/}).waitFor();
+ for(const indices of [[5,9],[3,10]]){
+  await page.reload();assert.ok(await el('#im-use').isChecked(),'Studio preference survives reload');await upload(indices);await el('#cu-use').check();await el('#cu-save').click();
+  await el('#cu-saved').filter({hasText:/Saved to your Atlas/}).waitFor();
+ }
+ await go('atlas');await el('.rt-card').filter({hasText:/Consider retraining/}).waitFor();
+ await el('.rt-card a').click();await el('#rt-later').click();
+ await el('#rt-change').filter({hasText:/Check again/}).waitFor();await el('#rt-later').click();
+ await el('#rt-change').filter({hasText:/Consider retraining/}).waitFor();
+ await el('#im-files:enabled').waitFor({state:'attached'});
+ await upload([0,1,2,3,4,5,6,7,8,9,10,11]);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await el('#rt-apply').click();await el('#curator-undo').click();
+ assert.equal(await el('[data-include]:checked').count(),12);
+ await el('#rt-approve').check();await el('#rt-apply').click();
+ assert.ok(!await el('#rt-approve').isChecked());
+ const count=await el('[data-include]:checked').count();
+ assert.ok(count>=4&&count<=8);
+ assert.ok(await el('#im-use').isChecked(),'Studio preference after shortlist');
+ await start();await el('.im-status').filter({hasText:/Approve the included/}).waitFor();
+ assert.equal(calls.length,2);
+ await el('#rt-approve').check();await el('#im-train').click();await el('#im-cancel').waitFor();
+ assert.equal(calls.at(-1).images.length,count);assert.ok(await el('#im-use').isChecked());
+ await el('.fal-key').fill(key);await el('#im-cancel').click();
+ await el('#rt-change').filter({hasText:/Cancellation requested/}).waitFor();await poll();
+ await el('#rt-change').filter({hasText:/Training stopped/}).waitFor();
+ await el('#rt-discard').click();await el('#rt-approve').check();await start();await el('#im-status').waitFor();
+ await page.reload();await poll();await el('#rt-switch').waitFor();
+ assert.ok(await el('#im-use').isChecked());
+ assert.match(await el('.im-job').first().innerText(),/training-request-1/);
+ await el('#rt-switch').click();await el('#rt-change').filter({hasText:/0 of 2/}).waitFor();
+ assert.ok(!await el('#im-use').isChecked());assert.match(await el('.im-job').innerText(),/training-request-3/);
+ assert.deepEqual(errors,[]);await page.close();
+ console.log('Signature shift, shortlist, approval, cancellation and explicit model switch passed');
 }

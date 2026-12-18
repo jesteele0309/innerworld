@@ -1,3 +1,5 @@
+import {assessChange,trainingPoint} from './retraining.js';
+import {folioPicker,folioSources} from './retraining-view.js';
 import {collection} from './curator-view.js';
 import {capacity} from './curator.js';
 import {readImage,photo,resize,art} from './engine.js';
@@ -27,13 +29,16 @@ export const amount=a=>Number.isInteger(a?.strength)?a.strength:65;
 export function imageModelView({root,data,save,manager}){
  const a=data.atlas??={keys:[],enabled:false,stretch:false};
 
+ const jobs=()=>JSON.stringify([a.adapter,a.replacement]);
+ const current=()=>a.replacement||a.adapter;
+ const sources=folioSources(data);
  let busy=false,preview=0,timer,serial=0,lastJob;
  const here=()=>data.atlas===a&&root.querySelector('.im-page')===view;
  const state=msg=>{if(here())view.querySelector('.im-status').textContent=msg};
  const view=document.createElement('section');
  view.refreshAdapter=()=>{
   if(!busy&&here())board.refresh();
-  if(!busy&&here()&&lastJob!==JSON.stringify(a.adapter)){
+  if(!busy&&here()&&lastJob!==jobs()){
    clearTimeout(timer);
    draw('Your account model changed. Review it before continuing.');
   }
@@ -43,12 +48,15 @@ export function imageModelView({root,data,save,manager}){
  const board=collection(view,here,task,data,save);
  function draw(message=''){
   if(!here())return;
-  lastJob=JSON.stringify(a.adapter);
-  const job=a.adapter,ready=job?.state==='ready',running=job&&['pending','canceling'].includes(job.state);
+  lastJob=jobs();
+  const job=a.adapter,ready=job?.state==='ready',next=a.replacement;
+  const running=['pending','canceling'].includes(current()?.state),canTrain=!job||ready&&!next;
   view.innerHTML=`<div class="dna-title"><a href="#atlas">← Artistic DNA Atlas</a><a href="#account">Artist account · <span data-sync-status></span></a></div>
    <small>Image models</small><h1>Learn from my artwork</h1>
    <p>Choose pieces that share a visual language across different subjects. Try a portrait, a landscape and a still life with similar marks and light.</p>
-   <section id="curator" aria-label="Training collection"></section>
+   <div id="rt-change"></div>
+   ${ready&&!next?folioPicker(sources):''}
+   <section id="curator"  aria-label="Training collection"></section>
    <input type="file" id="im-files" multiple accept="image/jpeg,image/png,image/webp" hidden>
    <div class="im-status" role="status"></div>
    <div class="im-grid"><section>
@@ -65,18 +73,24 @@ export function imageModelView({root,data,save,manager}){
     <button class="soft" id="im-fit">${a.pigment?'Retrain color model':'Train color model'}</button>
     ${a.pigment?`<p>Trained on ${a.pigment.count} ${a.pigment.count===1?'work':'works'}</p><label><input id="im-color" type="checkbox" ${a.usePigment?'checked':''}> Apply to new images and local studies</label>
      <button class="soft" id="im-clear">Delete color model</button>`:''}
-    <hr><small>02 · fal · Paid</small><h2>Fine-tune FLUX</h2>
+    <hr><small>02 · fal · Paid</small><h2 id="rt-job" tabindex="-1">${ready?'Your FLUX model':'Fine-tune FLUX'}</h2>
     <p>Train a style LoRA on 4–12 works to guide how FLUX renders shapes, lighting, color and marks. Results vary. New text-to-image generations only.</p>
     ${job?`<div class="im-job"><b>${({pending:'Queued or training',canceling:'Cancellation requested',failed:'Failed or canceled',ready:'Model ready'})[job.state]}</b><p>Job ${job.id}</p>
      ${ready?`<label><input type="checkbox" id="im-use" ${activeAdapter(a)?'checked':''}> Use for new Studio images</label><p>Each generation requires a fal key and separate confirmation. Edits and image references use the regular Studio model.</p>`:''}</div>`:''}
-    ${!job||running?`<p>Use an inference key with a spending limit. Your key passes through the INNERWORLDS server to fal for this operation. We don’t save it.</p>${keyHelp}${keyField}`:''}
+    ${next?`<div class="im-job"><b>Replacement · ${({pending:'Queued or training',canceling:'Cancellation requested',failed:'Failed or canceled',ready:'Ready to switch'})[next.state]}</b>
+     <p>Job ${next.id}</p>
+     ${next.state==='ready'?'<button class="primary" id="rt-switch">Replace current model</button><p>Enable the new model for Studio separately on each device.</p>':''}
+     <button id="rt-discard" class="soft">Keep original and unlink replacement</button></div>`:''}
+    ${job&&!next?'<button class="soft" id="im-unlink">Unlink model</button>':''}
+    ${canTrain||running?`<p>Use an inference key with a spending limit. Your key passes through the INNERWORLDS server to fal for this operation. We don’t save it.</p>${keyHelp}${keyField}`:''}
     ${running?`<div class="row wrap"><button class="primary" id="im-status">Check status</button><button class="soft" id="im-cancel">Request cancellation</button></div>
       <p>A job can finish after a cancellation request. Check fal before submitting again.</p>`:''}
-    ${job?'<button class="soft" id="im-unlink">Unlink model</button>':`<p>1,000 steps · estimated $2 per run. Actual charges depend on fal pricing.</p>${pricing}
+    ${canTrain?`${ready?'<h2>Train a replacement</h2><p>Re-add originals and recent pieces to the board. You decide when to switch.</p><label><input type="checkbox" id="rt-approve"> I approve the included collection for retraining.</label>':''}
+     <p>1,000 steps · estimated $2 per run. Actual charges depend on fal pricing.</p>${pricing}
      <p>We send resized copies through INNERWORLDS to fal. We request restricted outputs and disabled request history. Provider storage policies apply. Anyone with a legacy public file link may access that model.</p>
-     <label><input type="checkbox" id="im-consent"> Send the included works to fal and charge my fal account. Save the model link and job ID with my Atlas, encrypted when synced.</label>
-     <button class="primary" id="im-train">Start paid training</button>
-     <details><summary>Resume a training job</summary><label>fal training request ID<input id="im-resume-id" autocomplete="off"></label><button class="soft" id="im-resume">Resume job</button></details>`}
+     <label><input type="checkbox" id="im-consent"> Send the included works to fal and charge my fal account. Save the six visual averages of the included set, model link and job ID with my Atlas, encrypted when synced.</label>
+     <button class="primary" id="im-train">${ready?'Start paid retraining':'Start paid training'}</button>
+     <details><summary>Resume a training job</summary><label>fal training request ID<input id="im-resume-id" autocomplete="off"></label><button class="soft" id="im-resume">Resume job</button></details>`:''}
     ${dash}<p>Unlinking or deleting an Atlas leaves provider files and jobs at fal. Remove them separately there.</p>
     ${a.pigment||ready?`<hr><label for="im-strength">Model strength · <output>${amount(a)}%</output></label>
       <input id="im-strength" type="range" min="10" max="100" step="5" value="${amount(a)}">
@@ -116,8 +130,8 @@ export function imageModelView({root,data,save,manager}){
   for(const file of files){
    if(board.works.length>=capacity){errors.push('24 works maximum.');break}
    try{
-    if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('Use JPEG, PNG or WebP.');
-    const src=await readImage(file,1536);
+    if(typeof file!=='string'&&!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('Use JPEG, PNG or WebP.');
+    const src=typeof file==='string'?await resize(file,1536,1600000):await readImage(file,1536);
     if(board.works.some(w=>w.src===src))throw Error('Duplicate skipped.');
     const im=await photo(src);
     if(Math.min(im.width,im.height)<320)throw Error('Use at least 320 pixels on the short side.');
@@ -133,17 +147,21 @@ export function imageModelView({root,data,save,manager}){
  }
  async function watch(key,id,action='status'){
   clearTimeout(timer);
-  const before=JSON.stringify(a.adapter);
+  const before=jobs(),previous=current(),stage=a.adapter?.state==='ready';
+  if(stage&&a.adapter.id===id)throw Error('This is already your current model.');
   const result=await fal(key,{action,id});
-  if(data.atlas!==a||before!==JSON.stringify(a.adapter))return;
+  if(data.atlas!==a||before!==jobs())return;
   const record=adapterRecord(result);
   if(!record||record.id!==id)throw Error('Check the training job in fal.');
-  if(a.adapter?.state==='canceling'&&record.state==='pending')record.state='canceling';
-  a.adapter=record;
+  if(previous?.state==='canceling'&&record.state==='pending')record.state='canceling';
+  delete record.baseline;
+  if(previous?.id===id&&previous.baseline)record.baseline=previous.baseline;
+  if(stage)a.replacement={...record,parent:a.adapter.id};
+  else a.adapter=record;
   const saved=await save();
   draw(!saved?'Copy your job ID before leaving. Storage failed.':result.running?'Training in progress…':'Training status updated.');
   if(here()&&['pending','canceling'].includes(record.state)){
-   timer=setTimeout(()=>{if(here()&&a.adapter?.id===id)task(()=>watch(key,id))},15000);
+   timer=setTimeout(()=>{if(here()&&current()?.id===id)task(()=>watch(key,id))},15000);
   }
  }
  function requireSet(n){
@@ -160,7 +178,14 @@ export function imageModelView({root,data,save,manager}){
   else if(t.id==='im-color'){a.usePigment=t.checked;if(t.checked)a.useAdapter=null}
   else if(t.id==='im-strength'){save();return}
   else return;
-  save();const other=view.querySelector(t.id==='im-use'?'#im-color':'#im-use');
+  if(t.id==='im-use'){
+   const enabled=t.checked;
+   state('Saving Studio preference…');
+   save().then(ok=>{
+    if(t.isConnected&&t.checked===enabled)state(ok?(enabled?'FLUX enabled for Studio.':'FLUX disabled for Studio.'):'Studio preference could not be saved.');
+   });
+  }else save();
+  const other=view.querySelector(t.id==='im-use'?'#im-color':'#im-use');
   if(t.checked&&other)other.checked=false;
  };
  view.oninput=e=>{
@@ -170,6 +195,8 @@ export function imageModelView({root,data,save,manager}){
  };
  view.onclick=e=>{
   const b=e.target.closest('button');if(!b||busy)return;
+  if(b.dataset.folio!=null)return task(()=>add([sources[+b.dataset.folio]]));
+  if(b.id==='rt-jump')return view.querySelector('#rt-job').focus();
   if(b.id==='im-add')return view.querySelector('#im-files').click();
   if(b.closest('#curator'))return board.click(b);
   if(b.closest('.cu-lightbox'))return;
@@ -180,7 +207,24 @@ export function imageModelView({root,data,save,manager}){
   task(async()=>{
    const samples=board.chosen();
    const key=view.querySelector('.fal-key')?.value.trim();
-   if(b.id==='im-clear'){
+   if(lastJob!==jobs())return;
+   if(b.id==='rt-later'){
+    const change=assessChange(data);
+    a.revisit=change.state==='later'?null:change.token;
+   }else if(b.id==='rt-point'){
+    const point=trainingPoint(board.works);
+    if(!confirm('Are these the original '+point.count+' training pieces? Save six visual averages and the date with your model. No images will be sent.'))return;
+    a.adapter={...a.adapter,baseline:point};
+   }else if(b.id==='rt-switch'){
+    const next=a.replacement;
+    if(next?.state!=='ready'||next.parent!==a.adapter?.id)return;
+    if(manager.busy||manager.conflict)throw Error('Finish account sync first.');
+    if(!confirm('Replace the current model across your Atlas devices? Save the old ID '+a.adapter.id+' to resume it later at fal. Studio use will switch off until enabled.'))return;
+    a.adapter=adapterRecord(next);delete a.replacement;a.useAdapter=null;
+   }else if(b.id==='rt-discard'){
+    if(!confirm('Unlink this replacement across your Atlas devices? This does not cancel training or delete files at fal. Charges may still apply.'))return;
+    clearTimeout(timer);delete a.replacement;
+   }else if(b.id==='im-clear'){
     if(!confirm('Delete this browser’s color model?'))return;
     delete a.pigment;a.usePigment=false;
    }else if(b.id==='im-fit'){
@@ -190,6 +234,10 @@ export function imageModelView({root,data,save,manager}){
     a.pigment=await fitArtwork(samples);a.usePigment=false;
    }else if(b.id==='im-train'){
     requireSet(4);
+    const parent=a.adapter?.id;
+    if(a.replacement||parent&&a.adapter.state!=='ready')return;
+    if(parent&&!view.querySelector('#rt-approve').checked)throw Error('Approve the included collection for retraining first.');
+    const baseline=trainingPoint(board.works);
     if(!view.querySelector('#im-consent').checked)throw Error('Review and confirm the fal upload and charge.');
     if(!key||!confirm('Send '+samples.length+' included works to fal for one paid training run?')){
      if(!key)throw Error('Enter a fal key.');return;
@@ -199,21 +247,23 @@ export function imageModelView({root,data,save,manager}){
     state('Preparing the paid training request…');
     const images=[];
     for(const src of samples)images.push(await resize(src,1200,Math.floor(3750000/samples.length)));
-    if(!here()||a.adapter)return;
+    if(!here()||lastJob!==jobs())return;
     if(manager.busy||manager.conflict)throw Error('Finish account sync and resolve any conflicting changes first.');
     const record=adapterRecord(await fal(key,{action:'train',rights:true,confirmSteps:steps,images}));
     if(!record)throw Error('Check the training history in fal before retrying.');
-    if(data.atlas!==a||a.adapter){alert('Save your fal training ID to resume this job: '+record.id);return}
-    a.adapter=record;a.useAdapter=null;
+    if(data.atlas!==a||lastJob!==jobs()||record.id===parent){alert('Save your fal training ID to resume this job: '+record.id);return}
+    record.baseline=baseline;
+    if(parent)a.replacement={...record,parent};
+    else{a.adapter=record;a.useAdapter=null}
     const saved=await save();
     draw(saved?'Submitted to fal. Status refreshes every 15 seconds.':'Copy your job ID before leaving. Storage failed.');
-    timer=setTimeout(()=>{if(here()&&a.adapter?.id===record.id)task(()=>watch(key,record.id))},15000);
+    timer=setTimeout(()=>{if(here()&&current()?.id===record.id)task(()=>watch(key,record.id))},15000);
     return;
    }else if(b.id==='im-unlink'){
     if(!confirm('Remove this model link across your Atlas devices? This does not cancel the job or delete files at fal.'))return;
     clearTimeout(timer);delete a.adapter;a.useAdapter=null;
    }else if(b.id==='im-status'||b.id==='im-cancel'||b.id==='im-resume'){
-    const id=a.adapter?.id||view.querySelector('#im-resume-id').value.trim();
+    const id=b.id==='im-resume'?view.querySelector('#im-resume-id').value.trim():current().id;
     if(!jobId(id))throw Error('Check the fal training request ID.');
     if(b.id==='im-cancel'&&!confirm('Request cancellation at fal? Charges may still apply.'))return;
     return watch(key,id,b.id==='im-cancel'?'cancel':'status');

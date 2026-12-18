@@ -1,4 +1,6 @@
 import {collectionFor,historyOf,describeWeights,personalize,recordBoard,summarize} from './collection-memory.js';
+import {assessChange,shortlist,visualMean} from './retraining.js';
+import {changeCard,reviewSet} from './retraining-view.js';
 import {resize} from './engine.js';
 import {assess,capacity,describeImage,limit,proposal,signature} from './curator.js';
 import {parseReview} from './curator-vision.js';
@@ -21,7 +23,7 @@ export function collection(view,here,task,data,save){
  }
  function refresh(){
   if(profileKey!==fingerprint()){
-   recalculate();review=null;previous=null;focus=[];
+   resetConsent();recalculate();review=null;previous=null;focus=[];
    update('Atlas guidance changed. Review the updated suggestions.');
   }
  }
@@ -35,7 +37,7 @@ export function collection(view,here,task,data,save){
   if(!summary||!here())return;
   const choice=byId('cu-use');
   const backup={collections:a.collections,enabled:a.enabled,useCollections:a.useCollections};
-  recordBoard(a,id,summary);
+  recordBoard(a,id,{...summary,visual:visualMean(works)});
   if(choice){
    a.useCollections=choice.checked;
    if(choice.checked)a.enabled=true;
@@ -61,14 +63,14 @@ export function collection(view,here,task,data,save){
    <p id="cu-counts">${summary.kept} included · ${summary.aside} set aside for style · ${summary.overrides} ${summary.overrides===1?'override':'overrides'}</p>
    <strong>${terms.join(' · ')||'No clear direction yet'}</strong>
    <p>Saving confirms the included works. Overrides count more than accepted picks. Duplicate and overflow exclusions don’t count against your style.</p>
-   <p>Only visual tendencies and counts are remembered. Your last ten summaries sync when linked. Use “Ignore for style” if a piece was set aside for another reason.</p>
+   <p>We remember visual tendencies, counts and six visual averages for FLUX comparisons. Your last ten summaries sync when linked. Use “Ignore for style” if a piece was set aside for another reason.</p>
    ${blocked?'<p>Atlas guidance is paused in Prompt Variations.</p>':`<label><input type="checkbox" id="cu-use" ${a.useCollections&&a.enabled?'checked':''}> Activate Atlas guidance with my collection choices for discovery, AI suggestions and future images on this device when I save.</label>`}
    <div class="row wrap"><button class="primary" id="cu-save">${saved?'Update Atlas':'Remember in Atlas'}</button>
     <span id="cu-saved" role="status"></span></div>
   </section>`;
  }
  const works=[];
- let anchor=-1,review=null,previous=null,rows=[],selected=[],focus=[],batch=null;
+ let anchor=-1,review=null,previous=null,rows=[],selected=[],focus=[],batch=null,picks=null;
  const byId=id=>view.querySelector('#'+id);
  const chosen=()=>works.filter(w=>w.included).map(w=>w.src);
  const notify=text=>{if(here()&&byId('curator-note'))byId('curator-note').textContent=text};
@@ -86,11 +88,14 @@ export function collection(view,here,task,data,save){
   changed();
  }
  function resetConsent(){
-  for(const id of ['im-rights','im-consent','curator-consent'])if(byId(id))byId(id).checked=false;
+  for(const id of ['im-rights','im-consent','curator-consent','rt-approve'])if(byId(id))byId(id).checked=false;
  }
  function update(message='',target=''){
   if(!here())return;
   const area=byId('curator');
+  if(byId('rt-change'))byId('rt-change').innerHTML=changeCard(data,true);
+  picks=a.adapter?.state==='ready'&&!a.replacement&&works.length?
+   shortlist(works,rows,anchor,review,a.adapter.baseline,assessChange(data)):null;
   const old=target&&area.querySelector(target);
   const top=old?.getBoundingClientRect?.().top;
   selected=rows.filter(r=>works[r.index].included);
@@ -125,6 +130,7 @@ export function collection(view,here,task,data,save){
      <p>Review is separate from training. This board and its notes clear when you leave.</p>
     </section>
    </div>
+   ${picks?'<button class="soft" id="rt-see">Review retraining shortlist ↓</button>':''}
    ${profile?`<p class="cu-prior">From your Atlas · ${profile.terms.join(' · ')}. Set an anchor to focus on this board alone.</p>`:''}
    <div class="cu-toolbar row wrap between">
     ${count?'<button class="soft" id="cu-learn-jump">Remember choices ↓</button>':''}
@@ -156,7 +162,7 @@ export function collection(view,here,task,data,save){
     </article>`;
    }).join('')}</div>
    <div class="cu-final"><strong>Training set · ${count} / ${limit}</strong>
-   <p>${count?'Works '+numbers(selected.map(r=>r.index))+' included.':'Choose at least one work for the color model.'} ${count<4?'FLUX needs '+(4-count)+' more.':'Enough for FLUX training.'}</p></div>${lesson()}`}`;
+   <p>${count?'Works '+numbers(selected.map(r=>r.index))+' included.':'Choose at least one work for the color model.'} ${count<4?'FLUX needs '+(4-count)+' more.':'Enough for FLUX training.'}</p></div>${picks?reviewSet(works,picks):''}${lesson()}`}`;
   byId('im-add').disabled=works.length>=capacity;
   if(byId('im-add').disabled)byId('im-add').textContent='Board full';
   const restore=target&&area.querySelector(target);
@@ -250,7 +256,15 @@ export function collection(view,here,task,data,save){
    return update('Local suggestions updated.','[data-anchor="'+i+'"]');
   }
   if(b.id==='curator-local'){changed();return update('Showing local suggestions.')}
-  if(b.id==='curator-apply'){
+  if(b.id==='rt-see'){view.querySelector('.rt-review').scrollIntoView({block:'start'});return}
+  if(b.id==='rt-apply'){
+   if(profileKey!==fingerprint())return refresh();
+   previous=works.map(({included,decision,ignore})=>({included,decision,ignore}));
+   works.forEach((w,i)=>{
+    if(w.included===picks.has(i))return;
+    w.included=picks.has(i);w.decision=w.included?'batch':'neutral';w.ignore=false;
+   });
+  }else if(b.id==='curator-apply'){
    previous=works.map(({included,decision,ignore})=>({included,decision,ignore}));
    works.forEach((w,i)=>{
     if(review&&!review.ids.includes(i))return;

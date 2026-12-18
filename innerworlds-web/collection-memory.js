@@ -1,3 +1,4 @@
+import {visualRecord} from './adapter.js';
 // Order matches describePixels.vector, in curator.js. No user-supplied text
 // or image fingerprints belong in these records or generation instructions.
 export const dimensions=[
@@ -17,7 +18,7 @@ export function historyOf(a){
    !integer(row.aside,0,24-row.kept)||!integer(row.overrides,0,row.kept+row.aside)||
    !Array.isArray(row.weights)||row.weights.length!==6||!row.weights.every(x=>integer(x,-100,100)))continue;
   const {id,at,kept,aside,overrides,weights}=row;
-  records.set(id,{id,at,kept,aside,overrides,weights:[...weights]});
+  records.set(id,{id,at,kept,aside,overrides,weights:[...weights],...(visualRecord(row.visual)?{visual:[...row.visual]}:{})});
  }
  return [...records.values()].sort((a,b)=>b.at-a.at||(a.id<b.id?-1:1)).slice(0,historyLimit);
 }
@@ -68,8 +69,8 @@ export function summarize(works,rows,anchor=-1){
 }
 export function recordBoard(a,id,summary,at=Date.now()){
  const existing=historyOf(a),last=existing.find(r=>r.id===id);
- if(last&&JSON.stringify([last.weights,last.kept,last.aside,last.overrides])===
-  JSON.stringify([summary.weights,summary.kept,summary.aside,summary.overrides]))return;
+ if(last&&JSON.stringify([last.visual,last.weights,last.kept,last.aside,last.overrides])===
+  JSON.stringify([summary.visual,summary.weights,summary.kept,summary.aside,summary.overrides]))return;
  a.collections=historyOf({collections:[{id,at,...summary},...existing.filter(r=>r.id!==id)]});
 }
 
