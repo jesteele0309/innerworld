@@ -36,3 +36,22 @@
 @media(min-width:711px) and (max-width:1050px){header nav a{min-width:0;padding:0 7px}header nav a svg{display:none}}
 @media(max-width:900px){.sig-layout{grid-template-columns:minmax(0,1fr);gap:15px}.signature{max-width:650px}.sig-top{margin-bottom:15px}.sig-images figcaption{font-size:1.25rem}.signature .sig-caption{margin:4px 0}.signature h1{font-size:2.65rem}}
 @media(max-width:710px){header nav{gap:0}header nav a{flex-direction:column;gap:3px;font-size:.77rem;padding:0 2px}.sig-images{gap:8px}.sig-images select{font-size:.9rem;padding:8px}.sig-top>span{letter-spacing:.04em;font-size:.66rem}.sig-top{gap:6px;margin-bottom:12px;padding-bottom:12px}.sig-top .soft{font-size:.82rem;padding:0 10px}.signature{padding-top:16px}.signature input:not([type=checkbox]){font-size:16px}.sig-layout{align-items:start}}
+
+.signature select{appearance:auto;background-color:#fff}
+div.sig-art{cursor:default}
+.sig-size{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:0 0 8px;font-size:.85rem;font-variant-numeric:tabular-nums}
+.sig-size .soft{padding:0;width:42px;font-size:1.2rem}
+.sig-size span{min-width:3em;text-align:center}
+.sig-lookup{border-block:1px solid var(--rule);padding:16px 0;margin:0 0 18px}
+.sig-lookup .sig-caption,.sig-lookup [role=status]:not(:empty){display:block;margin:9px 0 0;font-size:.87rem;line-height:1.42}
+.sig-lookup .soft{background:#f0ede5;border-color:transparent;color:#773820}
+.sig-lookup .soft:hover{background:#eae1d1}
+.sig-evidence,.sig-finding{display:grid;gap:6px;text-align:left;line-height:1.4;margin:10px 0 0;justify-content:stretch}
+.sig-finding{width:100%;padding:14px 16px;border:1px solid var(--rule);border-radius:12px}
+.sig-finding:hover{background:#f0ede5}
+.sig-finding strong{font:500 1.36rem/1.14 var(--book)}
+.sig-evidence span,.sig-finding span{display:grid;grid-template-columns:1em 1fr;gap:5px}
+.sig-evidence b,.sig-finding b{font-size:.8em;align-self:baseline;color:#904026}
+.sig-finding[aria-pressed=true]{background:#253144;color:#fff}
+.sig-finding[aria-pressed=true] b{color:#f8cca3}
+.sig-finding[aria-pressed=true] strong::after{content:' ✓'}
