@@ -231,7 +231,7 @@ function today(){
  const date=localDay(),entry=data.days[date]||{};
  const {pick:a,profile,chart,sky,anniversary,reasons,work}=dailyContext(date);
  if(location.hash==='#discover'){
-  emotionView({root:main,data,start:a.i,save:sync,esc,compare:pair=>signaturePage(pair)});
+  emotionView({root:main,data,start:a.i,save:flush,esc,compare:pair=>signaturePage(pair)});
   return;
  }
  main.innerHTML=`<div class="workgrid daily bd-daily"><div>
@@ -276,7 +276,7 @@ async function sampleReference(input,info){
 function signaturePage(startPair){
  const parent=active(),session=s;
  signature({root:main,data,art,readImage,startPair,personal:data.variations?.enabled!==false,
-  editing:!!parent,save:()=>{lastIdea=null;sync()},
+  editing:!!parent,save:()=>{lastIdea=null;sync()},commit:()=>{lastIdea=null;return flush()},
   compareImages:async(inputs,signal)=>{
    const refs=await Promise.all(inputs.map(async input=>({image:await resize(await detailImage(input),900,315000)})));
    const response=await fetch('/api/paint',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -544,8 +544,8 @@ async function act(command,force=false){
  case 'download':case 'share':return output(op==='share');
  case 'sky':return skySettings();
  case 'sign':if(!$('#date').reportValidity())return;
- data.sky={on:true,discovery:$('#bd-discovery').checked,date:$('#date').value,time:$('#time').value,place:$('#place').value};sync();go('today');return;
- case 'unsign':data.sky={};dialog.close();break;
+ data.sky={on:true,discovery:$('#bd-discovery').checked,date:$('#date').value,time:$('#time').value,place:$('#place').value};await flush();go('today');return;
+ case 'unsign':data.sky={};await flush();dialog.close();break;
  case 'saveDay':(data.days[day]??={}).saved=true;if(await flush())notice('Saved privately in Folio.');return;
  case 'birthdayStudy':case 'paintday':{
  const {pick,profile}=dailyContext(day);

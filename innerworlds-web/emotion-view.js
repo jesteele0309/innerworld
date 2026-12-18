@@ -44,7 +44,12 @@ export function emotionView({root,data,start,save,compare,esc}){
   const next=focus&&area.querySelector('[data-feel="'+focus+'"]');
   if(next)next.focus({preventScroll:true});
   else{area.querySelector('h1').focus({preventScroll:true});window.scrollTo(0,0)}
-  area.onclick=e=>{
+  const persist=async focus=>{
+   area.inert=true;
+   await save();
+   if(area.isConnected)draw(focus);
+  };
+  area.onclick=async e=>{
    const b=e.target.closest('[data-feel]');if(!b)return;
    const [op,k]=b.dataset.feel.split(':'),i=+k;
    if(op==='tag'){
@@ -53,12 +58,12 @@ export function emotionView({root,data,start,save,compare,esc}){
     return draw(b.dataset.feel);
    }
    if(op==='compare')return compare([index,i]);
-   if(op==='save'){memory[index]=[...chosen];save();return draw('forget')}
-   if(op==='forget'){delete memory[index];save();chosen=[];return draw('tag:0')}
+   if(op==='save'){memory[index]=[...chosen];return persist('forget')}
+   if(op==='forget'){delete memory[index];chosen=[];return persist('tag:0')}
    if(op==='erase'){
     if(!confirm('Clear all saved feelings from this browser? Your studies and journal will stay.'))return;
     for(const key of Object.keys(memory))delete memory[key];
-    save();chosen=[];trail.length=0;return draw();
+    chosen=[];trail.length=0;return persist();
    }
    if(op==='go'&&i!==index){trail.push(index);index=i}
    if(op==='back')index=trail.pop();

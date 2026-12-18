@@ -64,7 +64,7 @@ export function sigTaste(cards=[]){
 }
 const esc=v=>String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const btn=(key,label,css='soft',attrs='')=>`<button class="${css}" type="button" data-sig="${key}" ${attrs}>${esc(label)}</button>`;
-export function signature({root,data,art,startPair,save,readImage,send,request,compareImages,personal,editing}){
+export function signature({root,data,art,startPair,save,commit,readImage,send,request,compareImages,personal,editing}){
  let s=data.signature??=freshStudy(),pending=null;
  const cards=data.vocabulary??=[];
  const set=state=>{s=data.signature=state;save();draw(true)};
@@ -161,12 +161,14 @@ export function signature({root,data,art,startPair,save,readImage,send,request,c
    <div class="sig-row">${btn('confirm','Save to vocabulary','primary')}${btn('cancel','Cancel','plain')}</div>`;
   document.body.append(dlg);dlg.onclose=()=>dlg.remove();dlg.showModal();
   dlg.querySelector('[data-sig=cancel]').onclick=()=>dlg.close();
-  dlg.querySelector('[data-sig=confirm]').onclick=()=>{
+  dlg.querySelector('[data-sig=confirm]').onclick=async e=>{
    const name=dlg.querySelector('input').value.trim();if(!name)return dlg.querySelector('input').focus();
    if(name!==u.name)s.words=name;
    s.note=dlg.querySelector('textarea').value;s.influence=personal&&dlg.querySelector('[type=checkbox]').checked;
    s.id??=crypto.randomUUID();const next=remember(cards,s,s.id);cards.splice(0,cards.length,...next);s.firstSaved=next[0].firstSaved;
-   save();dlg.close();vocabulary();
+   e.currentTarget.disabled=true;
+   await commit();
+   if(dlg.open){dlg.close();vocabulary()}
   };
  }
  function vocabulary(){
@@ -267,7 +269,7 @@ export function signature({root,data,art,startPair,save,readImage,send,request,c
     case 'remove':{
      if(!confirm('Remove this saved study and its influence?'))return;
      if(cards[i].id===s.id){s=data.signature=freshStudy()}
-     cards.splice(i,1);save();return vocabulary();
+     cards.splice(i,1);await commit();if(area.isConnected)vocabulary();return;
     }
     case 'open':return replace(structuredClone(cards[i]));
     case 'new':case 'another':
