@@ -84,7 +84,7 @@ export function accountView({root,data,manager}){
  const display=`<label for="artist-key">Your private artist key</label><input id="artist-key" readonly spellcheck="false"><button class="soft" id="copy-key">Copy key</button>`;
  root.innerHTML=`<section class="dna learning account">
   <div class="dna-title">${back}<a href="#train">Train my model →</a></div>
-  <h1>Artist account</h1><div class="learn-state">${status}</div>
+  <h1>Artist account</h1><button class="soft" data-act="membership">Membership &amp; credits</button><div class="learn-state">${status}</div>
   <p>Your visual choices, Atlas selections, exploration setting, comparison choices, saved curator summaries, chosen comparison traits and colors, and FLUX training averages, job IDs and model links sync in encrypted form. Selected motifs can reveal a birthday month or feeling. Your model rebuilds on each device.</p>
   <p>Sync excludes images, journals, birth details, local color models and provider keys. Paid training sends only the works you approve to fal. Deleting your account leaves fal jobs and files intact. Only link a trusted browser. It remembers your key until you sign out.</p>
   ${link?`<section>

@@ -19,13 +19,13 @@ test('selections are associated with the correct input after the edit parent',()
 });
 function mock(load){
  const field=Object.assign(new EventTarget(),{value:'',isConnected:true,placeholder:'',style:{},focus(){}});
- const bar={children:[{},{},{}]};
+ const bar={children:[{},{},{},{}]};
  ghost(field,bar,load);
  return [field,...bar.children];
 }
 test('placeholder stays unsubmitted until accepted and cycles without an extra call',async()=>{
- const [field,use,next]=mock(async()=>['first','second','third']);
- await next.onclick();assert.equal(field.placeholder,'first');assert.equal(field.value,'');
+ const [field,use,next,cost]=mock(async()=>['first','second','third']);
+ await next.onclick();assert.equal(field.placeholder,'first');assert.match(cost.textContent,/Free/);assert.equal(field.value,'');
  await next.onclick();assert.equal(field.placeholder,'second');
  use.onclick();assert.equal(field.value,'second');
 });

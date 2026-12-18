@@ -1,3 +1,4 @@
+import {studioRequest,limitMessage} from './membership.js';
 import {tasteOf,requestFor} from './variations.js';
 
 export function learn(history=[],choices){
@@ -15,9 +16,9 @@ export function fragments(text){
  return [...new Set(text.split(/[,;•\n]|\.\s+/).map(x=>x.trim()).filter(x=>x.length>1&&x.length<=100))].slice(0,10);
 }
 export async function recommend(prompt,keep,profile,edit,signal){
- const response=await fetch('/api/rewrites',{method:'POST',headers:{'Content-Type':'application/json'},
+ const response=await studioRequest('/api/rewrites',{method:'POST',headers:{'Content-Type':'application/json'},
   body:JSON.stringify({...requestFor(prompt,keep,profile,edit),recommend:true}),signal});
- if(!response.ok)throw Error('Suggestion unavailable. You can still write your own.');
+ if(!response.ok)throw Object.assign(Error('Suggestion unavailable. You can still write your own.'),{limit:limitMessage(response)});
  const {ideas}=await response.json();
  if(!Array.isArray(ideas)||ideas.length!==3||ideas.some(x=>typeof x!=='string'||!x.trim()||!x.includes(keep)||x.length>800))throw Error('Try another suggestion.');
  return ideas;
@@ -26,8 +27,8 @@ export async function recommend(prompt,keep,profile,edit,signal){
 // Suggestions never enter a draft through focus, blur, or submission.
 export function ghost(field,bar,load,initial=''){
  const original=field.placeholder;
- bar.innerHTML='<button type="button" hidden>Use suggestion</button><button type="button">Suggest with AI</button><span role="status"></span>';
- const [use,next,status]=bar.children;
+ bar.innerHTML='<button type="button" hidden>Use suggestion</button><button type="button">Suggest with AI</button><span class="mb-cost">1 credit per AI request</span><span role="status"></span>';
+ const [use,next,cost,status]=bar.children;
  let pool=[],controller,current='';
  function show(text){
   current=text;field.placeholder=text||original;
@@ -56,8 +57,8 @@ export function ghost(field,bar,load,initial=''){
     pool=ideas.filter(x=>x!==current);
    }
    if(!pool.length)throw Error('No fresh idea yet.');
-   show(pool.shift());status.textContent='Suggestion ready';
-  }catch(e){if(job===controller)status.textContent='Try again or write your own.'}
+   show(pool.shift());cost.textContent=pool.length?'Next suggestion · Free':'1 credit per AI request';status.textContent='Suggestion ready';
+  }catch(e){if(job===controller)status.textContent=e.limit||'Try again or write your own.'}
   finally{clearTimeout(timer);if(job===controller){next.disabled=false;if(job.signal.aborted)status.textContent=''}}
  };
  show(initial);changed();
@@ -97,7 +98,7 @@ export function blend({items,initial='',keep='',limit,load,apply,history=[],forg
  memory();
  document.body.append(d);d.showModal();
  const reset=ghost(field,q('.iw-ghost'),signal=>load(picks(),signal),initial);
- if(offline)q('.iw-ghost button:nth-child(2)').textContent='Another suggestion';
+ if(offline){q('.mb-cost').hidden=true;q('.iw-ghost button:nth-child(2)').textContent='Another suggestion'}
  function refresh(){
   q('.blend-review').textContent=[keep,...picks()].filter(Boolean).join('  ·  ')||'Choose at least one detail';
   reset(offline?initial:picks().length?'':initial);
