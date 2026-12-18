@@ -1,3 +1,4 @@
+import {describeChoices} from './evolution.js';
 import {changeCard} from './retraining-view.js';
 import {historyOf,collectionProfile,describeWeights,dimensions} from './collection-memory.js';
 import {modelFor} from './learner.js';
@@ -47,7 +48,8 @@ export function atlasView({root,data,save}){
   const blocked=data.variations?.enabled===false||data.variations?.exclude?.includes('atlas');
   const memories=historyOf(state),learned=collectionProfile(state);
   const usesHistory=!!learned&&!!state.useCollections;
-  const model=modelFor(data),hasDirection=!!active.size||!!model||usesHistory;
+  const direction=describeChoices(state.evolution),using=!!direction&&state.useEvolution;
+  const model=modelFor(data),hasDirection=using||!!active.size||!!model||usesHistory;
   const live=atlasEnabled(data)&&hasDirection;
   const items=choices.filter(c=>c.lane===lane);
   const button=(id,label,cls,attrs='')=>`<button type="button" class="${cls}" data-dna="${esc(id)}" ${attrs}>${label}</button>`;
@@ -94,6 +96,7 @@ export function atlasView({root,data,save}){
      </details>
     </div>
    </section></div>
+   <div class="ev-entry"><a href="#evolution">Model Evolution Studio →</a><p>${direction?(using&&live?'In your prompts · ':'Saved · ')+direction:'Compare two studies and carry your favorite qualities into future briefs.'}</p></div>
    ${changeCard(data)}
    ${memories.length?`<section class="cu-history">
     <section><small>Collection curator · ${memories.length} saved</small>
@@ -144,7 +147,7 @@ export function atlasView({root,data,save}){
   if(past)past.ontoggle=()=>{if(past.isConnected)historyOpen=past.open};
   if(use)use.onchange=()=>{
    state.useCollections=use.checked;
-   if(!keys.length&&!model)state.enabled=use.checked&&!!learned;
+   if(!keys.length&&!model&&!using)state.enabled=use.checked&&!!learned;
    save();draw('dna-collections');
   };
   view.querySelector('#dna-live').onchange=e=>{
@@ -162,7 +165,7 @@ export function atlasView({root,data,save}){
     state.collections=op==='forget'?memories.filter(r=>r.id!==k):[];
     if(!state.collections.length){
      state.collectionEpoch=crypto.randomUUID();state.useCollections=false;
-     if(!keys.length&&!model)state.enabled=false;
+     if(!keys.length&&!model&&!using)state.enabled=false;
     }
     const saved=await save();
     if(!saved)Object.assign(state,before);
@@ -181,7 +184,7 @@ export function atlasView({root,data,save}){
     if(!remove&&keys.length>=maxCues){view.querySelector('[role=status]').textContent='Remove an influence to make room for another.';return}
     state.keys=remove?keys.filter(key=>key!==k):[...keys,k];
     if(remove&&state.imported)state.imported=state.imported.filter(key=>key!==k);
-    if(!state.keys.length&&!model&&!usesHistory)state.enabled=false;
+    if(!state.keys.length&&!model&&!usesHistory&&!using)state.enabled=false;
     if(!remove&&lane===0){featured=0;studyIndex=-1}
     message=remove?'Influence removed.':'Influence added.';
    }

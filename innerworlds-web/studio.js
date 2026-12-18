@@ -2,6 +2,7 @@ import {imageModelView,activeAdapter,fal,amount,keyField,priceLink} from './imag
 import {applyPigment} from './pigment.js';
 import {accountManager} from './account.js';
 import {accountView,trainerView} from './learning-view.js';
+import {evolutionView} from './evolution-view.js';
 import {atlasView} from './atlas-view.js';
 import {atlasPicks,atlasDirection,activeCues,savedCues,atlasEnabled} from './atlas.js';
 import {dailySelection} from './discovery.js';
@@ -41,7 +42,7 @@ const id=()=>crypto.randomUUID(),blank=()=>({...createSession(),id:id(),aspect:'
 let data={s:blank(),projects:[],pins:[],boards:[],days:{},taste:[],sky:{},defaults:'',local:false};
 let s=data.s,legacy=[],prior=null,filter='All',order=[0,9,3,2,1,5,7,8,4,11,6,10],showPins=false,search='',comparing=false,peer=null,frameImage,pan,inputs=[],saving,toastTimer,volatile=false,working=false,requestError='',readingOpen=false;
 const active=()=>s.versions.find(v=>v.id===s.active);
-const route=()=>({model:'model',train:'train',account:'account',atlas:'atlas',discover:'today',patterns:'signature',signature:'signature',today:'today',folio:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
+const route=()=>({evolution:'evolution',model:'model',train:'train',account:'account',atlas:'atlas',discover:'today',patterns:'signature',signature:'signature',today:'today',folio:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
 const sync=()=>{data.s=s;clearTimeout(saving);if(!volatile)saving=setTimeout(flush,160)};
 async function flush(){
  clearTimeout(saving);data.s=s;
@@ -49,7 +50,7 @@ async function flush(){
  if(data.atlas?.keys?.length){
   const current=savedCues(data,art).map(c=>c.key);
   if(current.length!==data.atlas.keys.length){
-   data.atlas.keys=current;if(!current.length&&!data.atlas.useModel&&!data.atlas.useCollections)data.atlas.enabled=false;
+   data.atlas.keys=current;if(!current.length&&!data.atlas.useModel&&!data.atlas.useCollections&&!data.atlas.useEvolution)data.atlas.enabled=false;
    lastIdea=null;
   }
  }
@@ -80,8 +81,8 @@ function go(name){
 }
 function header(){
  const section=route();
- document.title='INNERWORLD — '+({model:'Image models',train:'Train my model',account:'Artist account',atlas:'Artistic DNA Atlas',signature:'Signature',studio:'Studio',today:'Today',folio:'Folio'}[section]);
- $('nav').innerHTML=['studio','signature','atlas','today','folio'].map((n,i)=>`<a href="#${n}" ${(section===n||n==='atlas'&&['account','train','model'].includes(section))?'aria-current="page"':''}>${icon(n==='signature'?'mix':n)}${['Studio','Signature','Atlas','Today','Folio'][i]}</a>`).join('');
+ document.title='INNERWORLD — '+({evolution:'Model Evolution Studio',model:'Image models',train:'Train my model',account:'Artist account',atlas:'Artistic DNA Atlas',signature:'Signature',studio:'Studio',today:'Today',folio:'Folio'}[section]);
+ $('nav').innerHTML=['studio','signature','atlas','today','folio'].map((n,i)=>`<a href="#${n}" ${(section===n||n==='atlas'&&['account','train','model','evolution'].includes(section))?'aria-current="page"':''}>${icon(n==='signature'?'mix':n)}${['Studio','Signature','Atlas','Today','Folio'][i]}</a>`).join('');
  $('#utilities').innerHTML=ib('settings','Preferences','prefs')+ib('profile','Your space','person','profile');
 }
 const dots=colors=>`<span class="swatches">${colors.map(c=>`<i title="${esc(c)}" style="background:${/^#[a-f0-9]{6}$/i.test(c)?c:'#fff'}"></i>`).join('')}</span>`;
@@ -328,7 +329,7 @@ function signaturePage(startPair){
 let lastIdea,manager;
 function render(){
  const props={root:main,data,manager,save:()=>{lastIdea=null;atlasOffset=0;return flush()}};
- header();({studio,model:()=>imageModelView(props),account:()=>accountView(props),train:()=>trainerView(props),atlas:()=>atlasView(props),signature:signaturePage,today,folio}[route()])();
+ header();({studio,evolution:()=>evolutionView(props),model:()=>imageModelView(props),account:()=>accountView(props),train:()=>trainerView(props),atlas:()=>atlasView(props),signature:signaturePage,today,folio}[route()])();
  const bar=main.querySelector('.iw-ghost'),field=$('#prompt');
  if(!bar||!field)return;
  const v=active(),key=s.id+':'+s.active;
@@ -665,8 +666,8 @@ document.addEventListener('change',({target:t})=>{
  sync();render();
 });
 document.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault()});
-document.addEventListener('drop',e=>{if(e.dataTransfer.files.length){e.preventDefault();if(route()==='model')return;if(route()==='signature'){notice('Use Upload below a reference.');return}upload([...e.dataTransfer.files]).catch(fail)}});
-document.addEventListener('paste',e=>{if(e.clipboardData.files.length){e.preventDefault();if(route()==='model')return;if(route()==='signature'){notice('Use Upload below a reference.');return}upload([...e.clipboardData.files]).catch(fail)}});
+document.addEventListener('drop',e=>{if(e.dataTransfer.files.length){e.preventDefault();if(['model','evolution'].includes(route()))return;if(route()==='signature'){notice('Use Upload below a reference.');return}upload([...e.dataTransfer.files]).catch(fail)}});
+document.addEventListener('paste',e=>{if(e.clipboardData.files.length){e.preventDefault();if(['model','evolution'].includes(route()))return;if(route()==='signature'){notice('Use Upload below a reference.');return}upload([...e.clipboardData.files]).catch(fail)}});
 window.addEventListener('hashchange',()=>{dialog.close();$('.iw-blend')?.close();$('.pv-panel')?.close();render();window.scrollTo(0,0)});
 window.addEventListener('pagehide',()=>{if(!volatile)flush()});
 document.addEventListener('visibilitychange',()=>{
@@ -678,6 +679,11 @@ async function start(){
  try{const stored=await disk.load();if(stored){Object.assign(data,stored);s=data.s}}catch{volatile=true;warning()}
  manager=accountManager({data,persist:flush,available:()=>!volatile,currentTab:disk.current,refresh:()=>{
   lastIdea=null;atlasOffset=0;
+  if(route()==='evolution'){
+   const current=main.querySelector('.ev-page');
+   if(current?.ownerAtlas!==data.atlas)render();else current.refreshEvolution();
+   return;
+  }
   if(route()==='model'){
    const current=main.querySelector('.im-page');
    if(current?.ownerAtlas!==data.atlas)render();else current.refreshAdapter();

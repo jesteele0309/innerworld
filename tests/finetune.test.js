@@ -84,3 +84,21 @@ test('generation signs private weights, applies trigger and strength, and never 
  assert.deepEqual(input.loras,[{path:path+'?identity=short',scale:.65}]);assert.match(input.prompt,/IWRKSTYLE.*pearl/);
  assert.equal(input.enable_safety_checker,true);assert.doesNotMatch(await result.text(),/identity|user:test|temp/);
 });
+test('comparison uses fixed dimensions and a verified seed, rejects invalid inputs before spending',async()=>{
+ const params={...generate,aspect:'study',path:'https://fal.media/files/b/current',seed:426};
+ let calls=0;
+ const send=async(url,options)=>{
+  calls++;
+  const request=JSON.parse(options.body);
+  assert.deepEqual(request.image_size,{width:960,height:960});
+  assert.equal(request.seed,426);
+  return Response.json({images:[{url:jpg(1)}],seed:calls===1?426:90});
+ };
+ for(const seed of [undefined,0,'12',22.23,2147483648]){
+  assert.equal((await run({...params,seed},send)).status,400);
+ }
+ assert.equal(calls,0);
+ assert.equal((await run(params,send)).status,200);
+ assert.equal((await run(params,send)).status,502);
+ assert.equal(calls,2);
+});
