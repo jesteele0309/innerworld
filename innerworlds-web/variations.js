@@ -6,7 +6,7 @@ export const influences = {
   atlas:'Artistic DNA Atlas', elements:'Chosen details', direction: 'Art direction', preferred: 'Favorite media', bookmarked: 'Bookmarks',
   liked: 'Liked work', disliked: 'Less liked', interests: 'Draw from', avoid: 'Avoid'
 };
-export const limits = {atlas:520,elements:220,direction:400, preferred:120, bookmarked:120, liked:120, disliked:120, interests:140, avoid:140};
+export const limits = {atlas:660,elements:220,direction:400, preferred:120, bookmarked:120, liked:120, disliked:120, interests:140, avoid:140};
 export const paths = ['refine', 'shift', 'surprise'];
 export const appearanceVotes = {liked:'Yes', disliked:'Not for me'};
 

@@ -1,3 +1,4 @@
+import {historyOf,collectionProfile,describeWeights,dimensions} from './collection-memory.js';
 import {modelFor} from './learner.js';
 import {activeCues,savedCues,atlasEnabled,atlasOptions,atlasDirection,atlasPicks,portraitImages,lanes,hexColor,maxCues} from './atlas.js';
 import {art,measure} from './engine.js';
@@ -30,6 +31,7 @@ export function atlasView({root,data,save}){
  const history=[...(data.vocabulary||[])].sort((a,b)=>(b.firstSaved||0)-(a.firstSaved||0));
  const studyLabel=c=>(c.firstSaved?new Date(c.firstSaved).toLocaleDateString():'Undated')+' · '+c.medium+' · '+describe(c).name;
  const samples=new Map();
+ let historyOpen=false;
  const localColors=async picture=>{
   if(!samples.has(picture))samples.set(picture,measure(picture).then(x=>x.palette.filter(hexColor).slice(0,4)).catch(()=>[]));
   return samples.get(picture);
@@ -42,7 +44,9 @@ export function atlasView({root,data,save}){
   const images=portraits.slice(featured).concat(portraits.slice(0,featured));
   const preview=atlasPicks(data,art,true).slice(0,3);
   const blocked=data.variations?.enabled===false||data.variations?.exclude?.includes('atlas');
-  const model=modelFor(data),hasDirection=!!active.size||!!model;
+  const memories=historyOf(state),learned=collectionProfile(state);
+  const usesHistory=!!learned&&!!state.useCollections;
+  const model=modelFor(data),hasDirection=!!active.size||!!model||usesHistory;
   const live=atlasEnabled(data)&&hasDirection;
   const items=choices.filter(c=>c.lane===lane);
   const button=(id,label,cls,attrs='')=>`<button type="button" class="${cls}" data-dna="${esc(id)}" ${attrs}>${label}</button>`;
@@ -82,13 +86,39 @@ export function atlasView({root,data,save}){
      <label><input type="checkbox" id="dna-live" ${state.enabled?'checked':''} ${!state.enabled&&(!hasDirection||blocked)?'disabled':''}> Guide discovery and AI with my Atlas</label>
      <p>${blocked||chosen.length&&!hasDirection?'Personalization is paused in Prompt Variations.':live?'Active for Today, inspiration, AI suggestions and future artwork.':'Preview only. Your existing Studio preferences still apply.'}</p>
      ${model?`<a href="#train">Model · ${model.terms.join(', ')}</a>`:''}
-     ${chosen.length||model?`<div class="dna-modes" role="group" aria-label="Creative direction">${button('mode:close','Stay close','soft',pressed(!state.stretch))}${button('mode:stretch','Stretch','soft',pressed(!!state.stretch))}</div>`:''}
+     ${chosen.length||model||usesHistory?`<div class="dna-modes" role="group" aria-label="Creative direction">${button('mode:close','Stay close','soft',pressed(!state.stretch))}${button('mode:stretch','Stretch','soft',pressed(!!state.stretch))}</div>`:''}
      <details><summary>What does the AI receive?</summary>
       <p>${esc(atlasDirection(data,art))||'No Atlas instructions are active.'}</p>
       <p>Active Atlas instructions join your usual prompt and enabled preferences. The portrait, birth details, feelings and private notes stay in this browser. Your instructions take priority.</p>
      </details>
     </div>
    </section></div>
+   ${memories.length?`<section class="cu-history">
+    <section><small>Collection curator · ${memories.length} saved</small>
+     <h2>Your collection choices</h2>
+     <p>${learned?learned.terms.join(' · '):'Your choices point in several directions. No strong signal yet.'}</p>
+     <label><input type="checkbox" id="dna-collections" ${state.useCollections?'checked':''} ${blocked&&!state.useCollections?'disabled':''}> Use collection choices on this device</label>
+     <p>${blocked?'Personalization is paused in Prompt Variations.':!state.enabled?'Atlas guidance is paused. Turn it on above to use saved choices.':usesHistory?'Active in future reviews, Today, Studio and AI prompts.':'Saved for review only.'}</p>
+     <details id="cu-past" ${historyOpen?'open':''}><summary>Review or forget saved boards</summary>
+      <p>The latest ten summaries carry forward. Recent boards and deliberate overrides have more influence. Forgetting a board also removes it from linked devices after sync.</p>
+      ${memories.map((r,i)=>`<div class="cu-entry">
+        <b>${esc(new Date(r.at).toLocaleString())}</b>
+        <p>${r.kept} included · ${r.aside} set aside · ${r.overrides} ${r.overrides===1?'override':'overrides'}</p>
+        <p>${describeWeights(r.weights).map(x=>x.term).join(' · ')||'Mixed signals'}</p>
+        ${button('forget:'+r.id,'Forget board','soft',`aria-label="Forget board ${i+1}"`)}
+      </div>`).join('')}
+      ${button('clear-collections','Forget all boards','soft')}
+     </details>
+    </section>
+    <section class="cu-chart"><small>Visual tendencies</small>
+     ${dimensions.map(([left,right],i)=>{
+      const w=learned?.weights[i]||0;
+      return `<div class="cu-axis"><span>${left}</span><span>${right}</span>
+       <div role="img" aria-label="${Math.abs(w)<10?'Balanced':'Leans toward '+(w>0?right:left)}"><i style="left:${50+Math.min(0,w/2)}%;width:${Math.abs(w/2)}%"></i></div></div>`
+     }).join('')}
+     <p>Each bar shows a preference relative to the center. Longer bars mean a stronger tendency.</p>
+    </section>
+   </section>`:''}
    ${preview.length?`<section class="dna-trail"><small>${live?'Picked for you':'Recommendation preview'}</small>
     <h2>Where to look next</h2>
     <div>${preview.map(r=>`<article>${button('view:'+r.index,`<img src="${art[r.index].image}" alt="${esc(art[r.index].desc)}"><small>${r.change?'A change of direction':'Shared quality'}</small><strong>${esc(art[r.index].title)}</strong><span>${esc(r.why)}</span>`,'dna-next',`data-act="look:${r.index}"`)}</article>`).join('')}</div>
@@ -99,7 +129,7 @@ export function atlasView({root,data,save}){
    </details>
   </section>`;
   const view=root.querySelector('.dna');
-  const restore=()=>{if(focus)[...view.querySelectorAll('[data-dna],#dna-live')].find(el=>(el.dataset.dna||el.id)===focus)?.focus({preventScroll:true})};
+  const restore=()=>{if(focus)[...view.querySelectorAll('[data-dna],#dna-live,#dna-collections')].find(el=>(el.dataset.dna||el.id)===focus)?.focus({preventScroll:true})};
   restore();
   if(lane===2)Promise.all(images.map(p=>localColors(p.image))).then(rows=>{
    if(!view.isConnected)return;
@@ -108,6 +138,13 @@ export function atlasView({root,data,save}){
   });
   const when=view.querySelector('#dna-when');
   if(when)when.onchange=()=>{studyIndex=+when.value;featured=0;draw();root.querySelector('#dna-when').focus({preventScroll:true})};
+  const use=view.querySelector('#dna-collections'),past=view.querySelector('#cu-past');
+  if(past)past.ontoggle=()=>{if(past.isConnected)historyOpen=past.open};
+  if(use)use.onchange=()=>{
+   state.useCollections=use.checked;
+   if(!use.checked&&!keys.length&&!model)state.enabled=false;
+   save();draw('dna-collections');
+  };
   view.querySelector('#dna-live').onchange=e=>{
    state.enabled=e.target.checked;save();draw('dna-live',state.enabled?'Atlas is active.':'Atlas paused.');
   };
@@ -115,6 +152,15 @@ export function atlasView({root,data,save}){
    const b=e.target.closest('[data-dna]');if(!b)return;
    const [op,k]=b.dataset.dna.split(':');
    if(op==='view')return;
+   if(op==='forget'||op==='clear-collections'){
+    if(!confirm(op==='forget'?'Forget this board across linked devices?':'Forget all saved curator boards across linked devices?'))return;
+    state.collections=op==='forget'?memories.filter(r=>r.id!==k):[];
+    if(!state.collections.length){
+     state.collectionEpoch=crypto.randomUUID();state.useCollections=false;
+     if(!keys.length&&!model)state.enabled=false;
+    }
+    historyOpen=true;save();draw('dna-collections','Collection memory updated.');return;
+   }
    if(op==='lane'){lane=+k;return draw(b.dataset.dna)}
    if(op==='feature'){featured=+k;return draw(b.dataset.dna)}
    let message='';
@@ -124,7 +170,7 @@ export function atlasView({root,data,save}){
     if(!remove&&keys.length>=maxCues){view.querySelector('[role=status]').textContent='Remove an influence to make room for another.';return}
     state.keys=remove?keys.filter(key=>key!==k):[...keys,k];
     if(remove&&state.imported)state.imported=state.imported.filter(key=>key!==k);
-    if(!state.keys.length&&!model)state.enabled=false;
+    if(!state.keys.length&&!model&&!usesHistory)state.enabled=false;
     if(!remove&&lane===0){featured=0;studyIndex=-1}
     message=remove?'Influence removed.':'Influence added.';
    }

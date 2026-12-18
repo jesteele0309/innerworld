@@ -1,3 +1,4 @@
+import {collectionFor,historyOf,describeWeights,personalize,recordBoard,summarize} from './collection-memory.js';
 import {resize} from './engine.js';
 import {assess,capacity,describeImage,limit,proposal,signature} from './curator.js';
 import {parseReview} from './curator-vision.js';
@@ -7,14 +8,71 @@ const num=i=>String(i+1).padStart(2,'0');
 const tag={keep:'Include',hold:'Set aside',review:'Review'};
 const numbers=ids=>ids.map(num).join(', ');
 
-export function collection(view,here,task){
+export function collection(view,here,task,data,save){
+ const a=data.atlas;
+ let id=crypto.randomUUID(),profile=null,profileKey='',dirty=true;
+ const decision=i=>review?.pieces.find(p=>p.index===i)?.choice||rows[i].choice;
+ const prior=()=>collectionFor(data,id);
+ const fingerprint=()=>JSON.stringify([a.collections,a.collectionEpoch,a.useCollections,a.enabled,data.variations?.enabled,data.variations?.exclude]);
+ function recalculate(){
+  profileKey=fingerprint();
+  profile=anchor<0?prior():null;
+  rows=personalize(assess(works,anchor),profile,anchor);
+ }
+ function refresh(){
+  if(profileKey!==fingerprint()){
+   recalculate();review=null;previous=null;focus=[];
+   update('Atlas guidance changed. Review the updated suggestions.');
+  }
+ }
+ function mark(i,include){
+  const w=works[i],choice=decision(i);
+  w.decision=(include&&choice==='hold'||!include&&choice==='keep')?'override':'manual';
+  w.included=include;w.ignore=false;
+ }
+ async function remember(){
+  const summary=summarize(works,rows,anchor);
+  if(!summary||!here())return;
+  const choice=byId('cu-use');
+  const backup={collections:a.collections,enabled:a.enabled,useCollections:a.useCollections};
+  recordBoard(a,id,summary);
+  if(choice){
+   a.useCollections=choice.checked;
+   if(choice.checked)a.enabled=true;
+   else if(!a.useModel&&!a.keys?.length)a.enabled=false;
+  }
+  const ok=await save();
+  if(!here())return;
+  if(!ok)Object.assign(a,backup);
+  dirty=!ok;recalculate();
+  update('','#cu-save');
+  if(byId('cu-saved'))byId('cu-saved').textContent=ok?'Saved to your Atlas. No images were saved.':'Could not save. Check browser storage.';
+ }
+ function lesson(){
+  const summary=summarize(works,rows,anchor);
+  if(!summary)return '';
+  const saved=historyOf(a).some(r=>r.id===id);
+  const terms=describeWeights(summary.weights).map(x=>x.term);
+  const blocked=data.variations?.enabled===false||data.variations?.exclude?.includes('atlas');
+  return `<section class="cu-learn"><small>Artistic DNA Atlas · ${saved?(dirty?'Unsaved changes':'Saved'):'Optional'}</small>
+   <h2>What should carry forward?</h2>
+   <p id="cu-counts">${summary.kept} included · ${summary.aside} set aside for style · ${summary.overrides} ${summary.overrides===1?'override':'overrides'}</p>
+   <strong>${terms.join(' · ')||'No clear direction yet'}</strong>
+   <p>Overrides count more than accepted picks. Duplicate and overflow exclusions don’t count against your style. Save only the visual tendencies and counts from this board. Your last ten summaries sync when linked.</p>
+   ${blocked?'<p>Atlas guidance is paused in Prompt Variations.</p>':`<label><input type="checkbox" id="cu-use" ${a.useCollections&&a.enabled?'checked':''}> Activate Atlas guidance with my collection choices for discovery, AI suggestions and future images on this device when I save.</label>`}
+   <div class="row wrap"><button class="primary" id="cu-save">${saved?'Update Atlas':'Remember in Atlas'}</button>
+    <span id="cu-saved" role="status"></span></div>
+  </section>`;
+ }
  const works=[];
  let anchor=-1,review=null,previous=null,rows=[],selected=[],focus=[],batch=null;
  const byId=id=>view.querySelector('#'+id);
  const chosen=()=>works.filter(w=>w.included).map(w=>w.src);
  const notify=text=>{if(here()&&byId('curator-note'))byId('curator-note').textContent=text};
  function changed(){
-  review=null;focus=[];previous=null;rows=assess(works,anchor);
+  review=null;focus=[];previous=null;dirty=true;
+  if(!works.length)id=crypto.randomUUID();
+  recalculate();
  }
  function add(src,im){
   const canvas=document.createElement('canvas');
@@ -58,13 +116,15 @@ export function collection(view,here,task){
     </section>
     <section><small>Optional · Studio vision</small><h2>${review?'Revisit the set':'Ask the AI curator'}</h2>
      <p>Study brushwork, framing and light across different subjects. Choose an anchor below to guide the review.</p>
-     ${count>=2?`<label><input id="curator-consent" type="checkbox">Send only the ${count} included previews to Studio AI for this review. I have permission to share them.</label>
+     ${count>=2?`<label><input id="curator-consent" type="checkbox">Send only the ${count} included previews${profile?' and the three or fewer Atlas qualities shown below':''} to Studio AI for this review. I have permission to share them.</label>
       <button class="primary" id="curator-ai">${review?'Review again':'Review with AI'}</button>`:'<p>Include at least two works to use AI review.</p>'}
      ${review?'<button class="soft" id="curator-local">Return to local review</button>':''}
      <p>Review is separate from training. This board and its notes clear when you leave.</p>
     </section>
    </div>
+   ${profile?`<p class="cu-prior">From your Atlas · ${profile.terms.join(' · ')}. Set an anchor to focus on this board alone.</p>`:''}
    <div class="cu-toolbar row wrap between">
+    ${count?'<button class="soft" id="cu-learn-jump">Remember choices ↓</button>':''}
     <button id="cu-jump" class="soft">Go to training ↓</button>
     <strong id="cu-count"  aria-live="polite">${count} of ${works.length} included</strong>
     ${!hasNew&&changes&&batch.size?`<button class="soft" id="curator-apply">Use ${review?'AI':'local'} picks (${batch.size})</button>`:''}
@@ -82,6 +142,9 @@ export function collection(view,here,task){
       <button class="cu-remove" data-remove-work="${i}" aria-label="Remove work ${i+1} from board">×</button>
      </div>
      <label><input type="checkbox" data-include="${i}" ${w.included?'checked':''} aria-label="Include work ${i+1}">${num(i)} · ${w.included?'Included':'Set aside'}</label>
+     ${w.decision==='override'&&!w.ignore&&(w.included||r.twin==null)?'<small class="cu-override">Your override</small>':''}
+     ${!w.included&&w.decision&&w.decision!=='neutral'&&r.twin==null?`<button class="cu-ignore" data-exempt="${i}" aria-pressed="${!!w.ignore}">${w.ignore?'Ignored for style · Undo':'Ignore for style'}</button>`:''}
+     ${w.included&&choice==='hold'&&w.decision!=='override'?`<button class="cu-ignore" data-override="${i}">Keep anyway</button>`:''}
      <small class="cu-${choice}">${ai?'AI':'Local'} · ${tag[choice]}</small>
      <p>${esc(ai?.reason||r.reason)}</p>
      ${ai&&r.twin!=null?`<p>Possible duplicate of work ${r.twin+1}.</p>`:''}
@@ -90,7 +153,8 @@ export function collection(view,here,task){
     </article>`;
    }).join('')}</div>
    <div class="cu-final"><strong>Training set · ${count} / ${limit}</strong>
-   <p>${count?'Works '+numbers(selected.map(r=>r.index))+' included.':'Choose at least one work for the color model.'} ${count<4?'FLUX needs '+(4-count)+' more.':'Enough for FLUX training.'}</p></div>`}`;
+   <p>${count?'Works '+numbers(selected.map(r=>r.index))+' included.':'Choose at least one work for the color model.'} ${count<4?'FLUX needs '+(4-count)+' more.':'Enough for FLUX training.'}</p></div>${lesson()}`}`;
+  profileKey=fingerprint();
   byId('im-add').disabled=works.length>=capacity;
   if(byId('im-add').disabled)byId('im-add').textContent='Board full';
   const restore=target&&area.querySelector(target);
@@ -102,7 +166,7 @@ export function collection(view,here,task){
  }
  async function analyze(){
   if(!byId('curator-consent')?.checked){notify('Confirm which previews to send first.');return}
-  const ids=selected.map(r=>r.index);
+  const ids=selected.map(r=>r.index),guidance=profile?.codes;
   if(ids.length<2||ids.length>limit)return;
   byId('curator-consent').checked=false;
   const button=byId('curator-ai'),label=button.textContent;
@@ -117,7 +181,7 @@ export function collection(view,here,task){
    if(!here())return;
    const pin=ids.indexOf(anchor)+1;
    const response=await fetch('/api/paint',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',redirect:'error',
-    body:JSON.stringify({action:'curate',refs,anchor:pin,consent:true}),signal:AbortSignal.timeout(110000)});
+    body:JSON.stringify({action:'curate',refs,anchor:pin,consent:true,...(guidance?{guidance}:{})}),signal:AbortSignal.timeout(110000)});
    if(!here())return;
    if(!response.ok){notify(response.status===429?'Studio limit reached. Review locally or try later.':'AI review unavailable. Your selection is unchanged.');return}
    const result=parseReview(JSON.stringify(await response.json()),ids.length,pin);
@@ -133,12 +197,23 @@ export function collection(view,here,task){
   const index=+t.dataset.include;
   if(!t.checked&&index===anchor){t.checked=true;notify('Unpin your anchor before setting it aside.');return}
   if(t.checked&&selected.length>=limit){t.checked=false;notify('Set aside another work first. Training uses up to 12.');return}
-  works[index].included=t.checked;
+  mark(index,t.checked);dirty=true;
   resetConsent();previous=null;focus=[];
   update('Training selection updated.','[data-include="'+index+'"]');
  }
  function click(b){
   const d=b.dataset;
+  if(b.id==='cu-save')return task(remember);
+  if(b.id==='cu-learn-jump'){
+   byId('cu-save').scrollIntoView({block:'center'});byId('cu-save').focus({preventScroll:true});return;
+  }
+  if('exempt' in d||'override' in d){
+   const w=works[+(d.exempt??d.override)];
+   if('exempt' in d)w.ignore=!w.ignore;
+   else mark(+d.override,true);
+   dirty=true;previous=null;
+   return update('Atlas preview updated.', 'exempt' in d?'[data-exempt="'+d.exempt+'"]':'[data-include="'+d.override+'"]');
+  }
   if(b.id==='cu-jump'){
    byId('im-rights').scrollIntoView({block:'center'});byId('im-rights').focus({preventScroll:true});return;
   }
@@ -162,17 +237,22 @@ export function collection(view,here,task){
   if('anchor' in d){
    const i=+d.anchor;
    if(!works[i].included&&selected.length>=limit)return notify('Set aside another piece before adding this anchor.');
-   anchor=anchor===i?-1:i;works[i].included=true;changed();resetConsent();
+   if(anchor!==i)mark(i,true);anchor=anchor===i?-1:i;changed();resetConsent();
    return update('Local suggestions updated.','[data-anchor="'+i+'"]');
   }
   if(b.id==='curator-local'){changed();return update('Showing local suggestions.')}
   if(b.id==='curator-apply'){
-   previous=works.map(w=>w.included);
-   works.forEach((w,i)=>w.included=batch.has(i));
+   previous=works.map(({included,decision,ignore})=>({included,decision,ignore}));
+   works.forEach((w,i)=>{
+    if(review&&!review.ids.includes(i))return;
+    const next=batch.has(i);
+    if(w.included===next&&w.decision)return;
+    w.decision=next||decision(i)==='hold'?'batch':'neutral';w.included=next;w.ignore=false;
+   });
   }else if(b.id==='curator-undo'){
-   works.forEach((w,i)=>w.included=previous[i]);previous=null;
+   works.forEach((w,i)=>Object.assign(w,previous[i]));previous=null;
   }else return;
-  resetConsent();focus=[];update('Training set updated. No originals were removed.');
+  dirty=true;resetConsent();focus=[];update('Training set updated. No originals were removed.');
  }
- return {works,add,chosen,update,include,click};
+ return {works,add,chosen,update,include,click,refresh};
 }

@@ -47,3 +47,26 @@
  .cu-top h2{width:100%}
 }
 @media(max-width:355px){.cu-board{grid-template-columns:minmax(0,1fr)}}
+
+.cu-learn,.cu-history{padding:clamp(17px,3vw,36px);margin:24px 0;background:#efede5;border-block:1px solid #d9d3c5}
+.cu-learn h2,.cu-history h2{margin:6px 0 14px}
+.cu-learn strong{display:block;font:500 clamp(1.45rem,2.7vw,2.15rem)/1.15 var(--book);margin:14px 0}
+.cu-learn p{max-width:75ch}
+.cu-learn .row{margin-top:16px}
+.cu-history{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,72px)}
+.cu-history label{display:flex;align-items:center;gap:9px;margin:20px 0 6px}
+.cu-history input{width:19px;height:19px;accent-color:#813e25;flex:none}
+.cu-history details{margin-top:22px}
+.cu-history summary{cursor:pointer}
+.cu-entry{padding:14px 0;margin:10px 0;border-bottom:1px solid #d5cec2}
+.cu-entry .soft{margin-top:8px}
+.cu-axis{display:grid;grid-template-columns:1fr 1fr;font-size:.8rem;gap:6px 10px;margin:14px 0;align-items:end}
+.cu-axis span:nth-child(2){text-align:right}
+.cu-axis div{grid-column:1/-1;height:7px;background:#dbd7ca;position:relative}
+.cu-axis div:after{position:absolute;content:'';left:50%;width:1px;background:#6d6450;top:-3px;bottom:-3px}
+.cu-axis i{position:absolute;top:0;bottom:0;background:#994728}
+.cu-piece .cu-override,.cu-prior{color:#315755}
+.cu-piece .cu-ignore{min-height:34px;color:#763b20;text-align:left;justify-content:flex-start;text-decoration:underline;text-underline-offset:3px}
+.cu-prior{padding:12px 0}
+#cu-saved{font-size:.9rem;color:#324e43}
+@media(max-width:760px){.cu-history{grid-template-columns:minmax(0,1fr)}}

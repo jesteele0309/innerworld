@@ -1,3 +1,4 @@
+import {collectionSnapshot,mergeCollections} from './collection-memory.js';
 import {adapterRecord} from './adapter.js';
 import {pairs} from './learner.js';
 const encoding=new TextEncoder();
@@ -37,12 +38,15 @@ export function snapshot(atlas={}){
  const votes={};
  for(const [id,pair] of pairs.entries())if(pair.includes(atlas.votes?.[id]))votes[id]=atlas.votes[id];
  const adapter=adapterRecord(atlas.adapter);
- return {v:1,...(adapter?{adapter}:{}),keys:[...new Set(keys)].slice(0,5),stretch:atlas.stretch===true,
+ return {v:1,...collectionSnapshot(atlas),...(adapter?{adapter}:{}),keys:[...new Set(keys)].slice(0,5),stretch:atlas.stretch===true,
   epoch:typeof atlas.epoch==='string'&&/^[0-9a-f-]{36}$/.test(atlas.epoch)?atlas.epoch:'',votes};
 }
 export const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export function merge(base,local,remote){
  const out=snapshot(remote);
+ const collections=mergeCollections(base,local,remote);
+ if(!collections)return null;
+ delete out.collections;delete out.collectionEpoch;Object.assign(out,collections);
  if(!same(local.adapter,base.adapter)){
   if(!same(remote.adapter,base.adapter)&&!same(local.adapter,remote.adapter))return null;
   out.adapter=local.adapter;

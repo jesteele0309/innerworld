@@ -1,3 +1,4 @@
+import {termsForCodes} from '../collection-memory.js';
 import {visionReview,parseReview} from '../curator-vision.js';
 import {buildPrompt} from '../atelier-state.js';
 export const config = { maxDuration: 120 };
@@ -136,7 +137,8 @@ export async function handle(request,key,fetcher) {
     if(body && !body.action) body=legacy(body);
     const curating=body?.action==='curate';
     if(!body || !['analyze','compare','generate','edit','curate'].includes(body.action) || !Array.isArray(body.refs) || body.refs.length>(curating?12:7)) return reply(400,{error:'inputs'});
-    if(curating&&(body.consent!==true||body.refs.length<2||!Number.isInteger(body.anchor)||body.anchor<0||body.anchor>body.refs.length||
+    const guidance=curating?termsForCodes(body.guidance??[]):[];
+    if(curating&&(!guidance||body.consent!==true||body.refs.length<2||!Number.isInteger(body.anchor)||body.anchor<0||body.anchor>body.refs.length||
       body.refs.some(r=>typeof r?.image!=='string'||r.image.length>155000||!r.image.startsWith('data:image/jpeg;base64,'))))return reply(400,{error:'inputs'});
     const comparing=body.action==='compare';
     if(comparing && body.refs.length!==2)return reply(400,{error:'inputs'});
@@ -155,7 +157,7 @@ export async function handle(request,key,fetcher) {
     if(visual) {
       path='/responses';
       headers['content-type']='application/json';
-      payload=curating?JSON.stringify({model:vision,...visionReview(pics,body.anchor)}):JSON.stringify({model:vision,store:false,reasoning:{effort:"minimal"},max_output_tokens:1100,
+      payload=curating?JSON.stringify({model:vision,...visionReview(pics,body.anchor,guidance)}):JSON.stringify({model:vision,store:false,reasoning:{effort:"minimal"},max_output_tokens:1100,
         ...(comparing?{text:{format:comparisonFormat}}:{}),input:[{role:'user',content:[
         {type:'input_text',text:prompt},...pics.map(p=>({type:'input_image',image_url:p.src,detail:'low'}))
       ]}]});
