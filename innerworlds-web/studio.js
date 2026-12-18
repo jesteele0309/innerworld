@@ -1,3 +1,4 @@
+import {openCompanion} from './companion-view.js';
 import {imageModelView,activeAdapter,fal,amount,keyField,priceLink} from './image-model.js';
 import {applyPigment} from './pigment.js';
 import {accountManager} from './account.js';
@@ -20,6 +21,7 @@ import {openVariations} from './prompt-panel.js';
 const $=s=>document.querySelector(s),main=$('main'),dialog=$('dialog');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const iconPaths={
+ companion:'M12 2c0 6-4 10-10 10 6 0 10 4 10 10 0-6 4-10 10-10-6 0-10-4-10-10M19 2v5m-2.5-2.5h5',
  atlas:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 3c-6 5-6 13 0 18 6-5 6-13 0-18M3 12h18',
  plus:'M12 5v14M5 12h14',close:'M6 6l12 12M18 6L6 18',
  studio:'M12 3 3 8l9 5 9-5zM3 12l9 5 9-5M3 16l9 5 9-5',
@@ -89,7 +91,7 @@ function header(){
 
  document.title='INNERWORLD — '+({evolution:'Model Evolution Studio',model:'Image models',train:'Train my model',account:'Artist account',atlas:'Artistic DNA Atlas',signature:'Signature',studio:'Studio',today:'Today',folio:'Folio'}[section]);
  $('nav').innerHTML=['studio','signature','atlas','today','folio'].map((n,i)=>`<a href="#${n}" ${(section===n||n==='atlas'&&['account','train','model','evolution'].includes(section))?'aria-current="page"':''}>${icon(n==='signature'?'mix':n)}${['Studio','Signature','Atlas','Today','Folio'][i]}</a>`).join('');
- $('#utilities').innerHTML=ib('settings','Preferences','prefs')+ib('profile','Your space','person','profile');
+ $('#utilities').innerHTML=`<button class="cp-open" data-act="companion" aria-label="Open Creative Companion" title="Creative Companion">${icon('companion')}<span>Companion</span></button>`+ib('settings','Preferences','prefs')+ib('profile','Your space','person','profile');
 }
 const dots=colors=>`<span class="swatches">${colors.map(c=>`<i title="${esc(c)}" style="background:${/^#[a-f0-9]{6}$/i.test(c)?c:'#fff'}"></i>`).join('')}</span>`;
 const label=(n,txt,placeholder='',max=1600)=>`<label>${txt}<textarea data-field="${n}" maxlength="${max}" placeholder="${esc(placeholder)}">${esc(s[n])}</textarea></label>`;
@@ -179,6 +181,7 @@ function composer(){
  ${previousDraft?.session===s&&previousDraft.version===s.active?`<div class="pv-undo">Prompt replaced ${btn('undoPrompt','Restore draft','','')}</div>`:''}
  ${requestError?`<div class="error" role="alert">${esc(requestError)} ${btn('local','Try local studies','','plain')}</div>`:''}
  </section>
+ ${!working?`<div class="cp-anchor">${btn('companion','Ask Creative Companion','companion','plain')}${s.keep?btn('direction','Protected details','done','plain'):''}</div>`:''}
  ${tray()}
  <div class="ws-controls">
  ${btn('brief','View brief','edit','plain')}
@@ -420,12 +423,37 @@ function render(){
   lastIdea={key,text:''};bar.querySelectorAll('button')[1].click();
  }
 }
+function companion(){
+ if(working||document.querySelector('.cp-dialog[open]'))return;
+ const session=s,v=active(),field=v?'change':'draft',atlas=data.atlas;
+ const valid=()=>s===session&&active()===v&&data.atlas===atlas&&!working;
+ openCompanion({data,session,version:v,valid,esc,
+  remember:async quality=>{
+   if(!valid())return false;
+   const before=data.elements;
+   data.elements=learn(before,[quality]);lastIdea=null;
+   const ok=await flush();
+   if(!ok)data.elements=before;
+   return ok;
+  },
+  apply:(text,keep,replace)=>{
+   if(!valid())throw Error('Your canvas changed. Reopen your companion.');
+   const updated=replace?text:appendPhrase(s[field],text,!!v);
+   if(['model','evolution'].includes(route())&&!confirm('Open Studio? Temporary images and unsaved choices on this page will clear.'))return false;
+   previousDraft={session,version:s.active,field,text:s[field],keep:s.keep,pending:s.pendingDetails};
+   if(replace)s.pendingDetails=[];
+   s[field]=updated;s.keep=keep;lastIdea=null;requestError='';
+   if(v)source='canvas';
+   sync();go('studio');requestAnimationFrame(()=>$('#prompt')?.focus());return true;
+  }
+ });
+}
 function controls(){
  modal('Art direction',`<div class="fields">${s.refs.map((r,i)=>`<div class="row"><img width="50" height="50" alt="Reference ${i+1}" src="${r.image}"><select data-role="${i}" aria-label="Reference ${i+1} role">${options(roles,r.role)}</select>${dots(r.stats.palette)}${ib('drop:'+i,'Remove reference '+(i+1),'close')}</div>`).join('')}
  <div class="row wrap">${s.refs.length<7?btn('upload','References','plus'):''}${s.refs.length?btn('analyze','Analyze with AI','image'):''}${s.refs.length?btn('board','Save board','save'):''}</div>
  ${s.refs.length?`<p class="hint">${esc(s.source||'Measured on device')}. Analyze sends the references and roles to AI for a closer reading.</p>`:''}
  ${label('direction','Visual language','Light, color, surface, movement…',3200)}
- ${active()?label('keep','What should stay?','Identity, palette, marks…',800):''}
+ ${label('keep','What should stay?','Identity, palette, marks…',800)}
  <div class="row wrap"><label>Format<select data-field="aspect">${options(['square','portrait','landscape'],s.aspect)}</select></label>
  <label>Medium<select data-field="medium">${options(['Automatic','Oil painting','Photography','Paper collage','Woodblock print','Watercolor','Ink drawing'],s.medium)}</select></label></div>
  <p class="hint">AI uses the art brief and selected images. Your journal and chart are excluded.</p>
@@ -656,6 +684,7 @@ async function act(command,force=false){
  case 'close':dialog.close();return;
  case 'reset':reset();go('studio');return;
  case 'start':go('studio');return;
+ case 'companion':return companion();
  case 'day':go('today');return;
  case 'rememberDetail':{
   const choice=v.reviewDetails.splice(+key,1)[0];if(choice)data.elements=learn(data.elements,[choice]);lastIdea=null;break}
@@ -670,6 +699,7 @@ async function act(command,force=false){
  case 'prompt':return inspectPrompt(a);
  case 'undoPrompt':
   if(previousDraft?.session!==s||previousDraft.version!==s.active)return;
+  if('keep' in previousDraft){s.keep=previousDraft.keep;s.pendingDetails=previousDraft.pending||[]}
   if(previousDraft.refs){s.refs=previousDraft.refs;s.pendingDetails=previousDraft.pending||[];}
   s[previousDraft.field]=previousDraft.text;previousDraft=null;sync();render();$('#prompt').focus();return;
  case 'removeDetail':data.elements.splice(+key,1);lastIdea=null;sync();settings();return;
@@ -836,7 +866,8 @@ main.addEventListener('drop',e=>{
 document.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault()});
 document.addEventListener('drop',e=>{if(e.dataTransfer.files.length){e.preventDefault();if(['model','evolution'].includes(route()))return;if(route()==='signature'){notice('Use Upload below a reference.');return}upload([...e.dataTransfer.files]).catch(fail)}});
 document.addEventListener('paste',e=>{if(e.clipboardData.files.length){e.preventDefault();if(['model','evolution'].includes(route()))return;if(route()==='signature'){notice('Use Upload below a reference.');return}upload([...e.clipboardData.files]).catch(fail)}});
-window.addEventListener('hashchange',()=>{dialog.close();$('.iw-blend')?.close();$('.pv-panel')?.close();render();window.scrollTo(0,0)});
+window.addEventListener('hashchange',()=>{dialog.close();$('.iw-blend')?.close();$('.pv-panel')?.close();render();window.scrollTo(0,0);
+ if(location.hash==='#companion'){history.replaceState(null,'','#studio');companion()}});
 window.addEventListener('pagehide',()=>{if(!volatile)flush()});
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){if(!volatile)flush();return}
@@ -862,6 +893,7 @@ async function start(){
    !document.activeElement.closest('textarea,input,select')&&['studio','today'].includes(route())&&location.hash!=='#discover'))render();
  }});
  render();manager.check();
+ if(location.hash==='#companion'){history.replaceState(null,'','#studio');companion()}
  if(location.hash==='#sky')skySettings();
  const old=await disk.earlier();legacy=old.legacy;prior=old.prior;
  if(route()==='folio')render();
