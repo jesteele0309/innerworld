@@ -641,6 +641,7 @@ async function checkCollectionMemory(browser,port){
  await click('Apply edit');await page.getByRole('button',{name:'Version 2',exact:true}).waitFor();
  assert.equal(paint[1].atlas,undefined);
  await go('atlas');await el('#cu-past summary').click();await click('Forget board 1');
+ // The board must stay gone even when navigation follows the UI change immediately.
  await el('.cu-history').waitFor({state:'detached'});
  await page.reload();await el('#dna-live').waitFor();assert.equal(await el('.cu-history').count(),0);
  assert.deepEqual(errors,[]);await page.close();
