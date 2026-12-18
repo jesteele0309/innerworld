@@ -612,7 +612,11 @@ document.addEventListener('drop',e=>{if(e.dataTransfer.files.length){e.preventDe
 document.addEventListener('paste',e=>{if(e.clipboardData.files.length){e.preventDefault();if(route()==='signature'){notice('Use Upload below a reference.');return}upload([...e.clipboardData.files]).catch(fail)}});
 window.addEventListener('hashchange',()=>{dialog.close();$('.iw-blend')?.close();$('.pv-panel')?.close();render();window.scrollTo(0,0)});
 window.addEventListener('pagehide',()=>{if(!volatile)flush()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&!volatile)flush();else if(route()==='today')render()});
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){if(!volatile)flush();return}
+ // Discovery is a live exploration. Only refresh date-dependent Today on return.
+ if(route()==='today'&&location.hash!=='#discover')render();
+});
 async function start(){
  try{const stored=await disk.load();if(stored){Object.assign(data,stored);s=data.s}}catch{volatile=true;warning()}
  render();
