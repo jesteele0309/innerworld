@@ -17,7 +17,7 @@ export function addVersion(s,{id,image,label,kind,model=null}) {
 }
 export function draftEdit(change) {
   const crop=/\b(crop|zoom|reframe|reposition|closer|framing)\b/i.test(change);
-  const visual=/\b(add|remove|replace|turn|paint|recolor|colour|color|less|more|change|outpaint)\b/i.test(change);
+  const visual=/\b(add|remove|replace|turn|paint|repaint|redraw|recolor|colour|color|less|more|change|outpaint)\b/i.test(change);
   return {mode:crop&&!visual?'crop':'edit'};
 }
 export function cropRect(width,height,zoom,x,y) {

@@ -2,11 +2,19 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {handle} from '../innerworlds-web/api/paint.js';
-import {createSession,addVersion,selectVersion,cropRect} from '../innerworlds-web/atelier-state.js';
+import {createSession,addVersion,selectVersion,cropRect,draftEdit} from '../innerworlds-web/atelier-state.js';
 import {sample,reading,todayArt} from '../innerworlds-web/engine.js';
 const request=body=>new Request('https://studio.test/api/paint',{method:'POST',headers:{origin:'https://studio.test','content-type':'application/json'},body:JSON.stringify(body)});
 const img=async n=>'data:image/webp;base64,'+(await readFile(new URL('../innerworlds-web/art/study-'+n+'.webp',import.meta.url))).toString('base64');
 const refs=await Promise.all(Array.from({length:7},async(_,i)=>({role:i===0?'texture':'palette',image:await img(i)})));
+test('mixed framing and visual changes stay on the AI editing path',()=>{
+ for(const change of ['zoom in and change the background to blue','crop closer and repaint the sky','reframe and redraw the horse','zoom in and recolor the background','crop and add a tree']){
+  assert.equal(draftEdit(change).mode,'edit',change);
+ }
+ for(const change of ['zoom in','crop closer','reframe the horse','reposition to the left']){
+  assert.equal(draftEdit(change).mode,'crop',change);
+ }
+});
 test('7 references, generation, and parent-first editing exclude private fields',async()=>{
  const calls=[];
  const fetcher=async(url,{body})=>{calls.push([url,JSON.parse(body)]);return Response.json(url.endsWith('responses')?{output:[{content:[{type:'output_text',text:'Seven textures'}]}]}:{data:[{b64_json:refs[1].image.split(',')[1]}]})};

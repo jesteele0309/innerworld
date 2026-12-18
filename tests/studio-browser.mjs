@@ -58,6 +58,21 @@ export async function checkStudio(browser){
   await click('Save in Folio');await click('Add a birth chart');await page.locator('#date').fill('1990-08-13');await click('Use in Today');
   await button('Leo Sun').waitFor();await fit();
   assert.equal(calls.length,4);assert.deepEqual(errors,[]);
+  await page.goto('http://127.0.0.1:'+server.address().port+'/#studio');
+  await button('Version 3').waitFor();
+  const parentImage=await page.locator('.stage img').first().getAttribute('src');
+  const expectedParent=await page.evaluate(async image=>{
+   const {resize}=await import('/engine.js');return resize(image,1536,1300000);
+  },parentImage);
+  const mixed='zoom in and change the background to blue';
+  await page.locator('#prompt').fill(mixed);await click('Apply edit');
+  await button('Version 4').waitFor();
+  assert.equal(calls.length,5,'mixed request must reach AI editing');
+  assert.equal(calls[4].action,'edit');
+  assert.equal(calls[4].change,mixed,'preserve the complete edit request');
+  assert.equal(calls[4].parent===expectedParent,true,'edit the selected artwork after upload resizing');
+  assert.equal(await button('Keep crop').count(),0,'mixed request must not open local crop');
+  assert.deepEqual(errors,[]);
   console.log('Studio '+width+'px: 7 files, reading, direction correction, creation, crop, compare, failed edit, branch, reload, Folio, journal and optional chart passed');
   await page.close();
  }
