@@ -1,3 +1,5 @@
+import {readComfort,saveComfort} from './comfort.js';
+import {applyReading,updateGuide,openComfort} from './comfort-view.js';
 import {visualView} from './visual-view.js';
 import {visualChoices} from './visual.js';
 import {openCompanion} from './companion-view.js';
@@ -22,7 +24,10 @@ import {blend,ghost,learn,profileFor,recommend} from './blend.js';
 import {openVariations} from './prompt-panel.js';
 const $=s=>document.querySelector(s),main=$('main'),dialog=$('dialog');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let comfort=readComfort(),extras=false;
+applyReading(comfort);
 const iconPaths={
+ comfort:'M3 12a9 9 0 1 1 18 0 9 9 0 0 1-18 0M8 10l4 1 4-1M12 11v3m-2 3 2-3 2 3M11 7.5a1 1 0 1 0 2 0 1 1 0 1 0-2 0',
  companion:'M12 2c0 6-4 10-10 10 6 0 10 4 10 10 0-6 4-10 10-10-6 0-10-4-10-10M19 2v5m-2.5-2.5h5',
  atlas:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 3c-6 5-6 13 0 18 6-5 6-13 0-18M3 12h18',
  plus:'M12 5v14M5 12h14',close:'M6 6l12 12M18 6L6 18',
@@ -50,7 +55,7 @@ const active=()=>s.versions.find(v=>v.id===s.active);
 const route=()=>({start:'start',evolution:'evolution',model:'model',train:'train',account:'account',atlas:'atlas',discover:'today',patterns:'signature',signature:'signature',today:'today',folio:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
 const sync=()=>{data.s=s;clearTimeout(saving);if(!volatile)saving=setTimeout(flush,160)};
 async function flush(){
- clearTimeout(saving);data.s=s;
+ clearTimeout(saving);saving=undefined;data.s=s;
  // Discard an approved mapping when its underlying private source is removed.
  if(data.atlas?.keys?.length){
   const current=savedCues(data,art).map(c=>c.key);
@@ -93,7 +98,7 @@ function header(){
 
  document.title='INNERWORLD — '+({start:'Visual choices',evolution:'Model Evolution Studio',model:'Image models',train:'Train my model',account:'Artist account',atlas:'Artistic DNA Atlas',signature:'Signature',studio:'Studio',today:'Today',folio:'Folio'}[section]);
  $('nav').innerHTML=['studio','signature','atlas','today','folio'].map((n,i)=>`<a href="#${n}" ${(section===n||n==='atlas'&&['account','train','model','evolution'].includes(section))?'aria-current="page"':''}>${icon(n==='signature'?'mix':n)}${['Studio','Signature','Atlas','Today','Folio'][i]}</a>`).join('');
- $('#utilities').innerHTML=`<button class="cp-open" data-act="companion" aria-label="Open Creative Companion" title="Creative Companion">${icon('companion')}<span>Companion</span></button>`+ib('settings','Preferences','prefs')+ib('profile','Your space','person','profile');
+ $('#utilities').innerHTML=`<button class="cp-open" data-act="companion" aria-label="Open Creative Companion" title="Creative Companion">${icon('companion')}<span>Companion</span></button>`+ib('comfort','Studio comfort','comfort')+ib('settings','Preferences','prefs')+ib('profile','Your space','person','profile');
 }
 const dots=colors=>`<span class="swatches">${colors.map(c=>`<i title="${esc(c)}" style="background:${/^#[a-f0-9]{6}$/i.test(c)?c:'#fff'}"></i>`).join('')}</span>`;
 const label=(n,txt,placeholder='',max=1600)=>`<label>${txt}<textarea data-field="${n}" maxlength="${max}" placeholder="${esc(placeholder)}">${esc(s[n])}</textarea></label>`;
@@ -170,7 +175,8 @@ function composer(){
  const adapter=activeAdapter(data.atlas),pigment=data.atlas?.usePigment&&data.atlas.pigment;
  const canTrain=adapter&&!v&&!local&&!s.refs.length;
  const format={square:'1:1',landscape:'3:2',portrait:'2:3'}[s.aspect];
- return `<section class="composer" aria-label="Create artwork">
+ return `${working?'':'<section class="iw-guide" aria-label="Suggested next step" hidden></section>'}
+ <section class="composer" aria-label="Create artwork">
  <textarea id="prompt" data-field="${prompt}" aria-label="${v?'What would you like to change?':'What would you like to make?'}" maxlength="${v?800:1650}" placeholder="${v?'What would you like to change?':local?'A feeling or phrase for a local abstract study…':'Describe an image, a feeling, or a question…'}" ${busy}>${esc(s[prompt])}</textarea>
  ${!local&&!working?`<div class="iw-ghost"></div>`:''}
  <div class="row between actions"><div class="row">
@@ -179,11 +185,12 @@ function composer(){
  </div>${btn('make',working|| (v?'Apply edit':local?'Paint studies':canTrain?'Review cost':'Create'),working?'':'studio','primary',busy)}</div>
  ${!local&&!working?`<div class="row wrap blend-tools">
  ${btn('blend','Combine variations','mix','plain')}
- <label><input type="checkbox" id="autoIdea" ${data.autoIdea?'checked':''}> Auto-suggest with AI</label></div>`:''}
+ <label class="iw-auto"><input type="checkbox" id="autoIdea" ${data.autoIdea?'checked':''}> Auto-suggest with AI</label></div>`:''}
  ${previousDraft?.session===s&&previousDraft.version===s.active?`<div class="pv-undo">Prompt replaced ${btn('undoPrompt','Restore draft','','')}</div>`:''}
  ${requestError?`<div class="error" role="alert">${esc(requestError)} ${btn('local','Try local studies','','plain')}</div>`:''}
  </section>
  ${!working?`<div class="cp-anchor">${btn('companion','Ask Creative Companion','companion','plain')}${s.keep?btn('direction','Protected details','done','plain'):''}</div>`:''}
+ <button class="plain iw-expand" data-act="extras" hidden></button>
  ${tray()}
  <div class="ws-controls">
  ${btn('brief','View brief','edit','plain')}
@@ -191,7 +198,7 @@ function composer(){
  ${atlasDirection(data,art)?'<a class="dna-live-link" href="#atlas">Atlas active →</a>':''}
  ${!working?`<a href="#model" class="im-link">${canTrain?'Personal FLUX · '+amount(data.atlas)+'% · Paid':adapter?'FLUX paused · Use a new canvas without references':pigment&&!v?'My color model · '+amount(data.atlas)+'%':'Image models'} →</a>`:''}
  </div>
- ${!local?'<p class="ws-caption">AI suggestions use your words and enabled preferences. Auto-suggest runs once per new canvas or version.</p>':''}`;
+ ${!local?'<p class="ws-caption">AI suggestions use your words and enabled preferences. <span class="iw-auto">Auto-suggest runs once per new canvas or version.</span><span class="iw-paused">Auto-suggest is paused in Focus.</span></p>':''}`;
 }
 function gallery(list=art){
  return `<div class="wall">${list.map((a,k)=>`<article class="tile" data-study="${a.i}" style="--ar:${[.85,1.08,.78,1.07,.83,1.1,.83,1,.87,1,.93,.95][k%12]}">
@@ -212,7 +219,7 @@ function updateWall(){
  const list=filtered();
  $('#matches').innerHTML=list.length?gallery(list):`<div class="empty"><p>${showPins?'No matching bookmarks.':'No matching works. Try a color or subject.'}</p>${btn('clear','See all works')}</div>`;
 }
-let source='explore',feeling=-1,workspaceDay,focusMode=false;
+let source='explore',feeling=-1,workspaceDay;
 function tray(){
  return `<div class="ws-tray" data-tray>
   <div class="row between wrap"><small>References · ${s.refs.length} / 7</small>
@@ -238,12 +245,12 @@ function library(){
 function studio(){
  if(active())return proof();
  if(source==='canvas')source='explore';
- main.innerHTML=`<div class="ws ws-start ${focusMode?'ws-focus':''}">
+ main.innerHTML=`<div class="ws ws-start">
  <div class="ws-space"><div class="ws-directory">
   ${libraryNav()}<div id="ws-content"></div>
  </div>
  <aside class="ws-desk"><div class="row between wrap ws-heading"><small>New canvas</small>
- ${btn('wsFocus',focusMode?'Show library':'Focus','frame','plain',`aria-pressed="${focusMode}"`)}</div>
+ ${focusButton()}</div>
  <h1>What would you like to make?</h1>
  <a class="vs-entry" href="#start">${data.atlas?.visual?.length?'Revisit visual choices':'Start with images'} →</a>${composer()}
  <div class="ws-shortcuts"><a href="#signature">Find your artistic signature →</a><a href="#patterns">My patterns →</a></div>
@@ -277,10 +284,11 @@ function proof(){
  ${comparing&&compare?`<label>Compare with<select id="peer">${others.map(a=>`<option value="${a.id}" ${a.id===compare.id?'selected':''}>${esc(caption(a))}</option>`).join('')}</select></label>`:''}
  ${s.versions.length>1?versionMap():''}
  </section></div></div><aside class="panel ws-desk">
+ <div class="row between wrap ws-heading"><small>Editing · V${s.versions.indexOf(v)+1}</small>${focusButton()}</div>
  ${source!=='canvas'?`<button class="ws-back" data-act="wsPanel:canvas"><img alt="" src="${v.image}">Editing version ${s.versions.indexOf(v)+1} · Back to canvas</button>`:''}
  <h2>${esc(s.title||'Untitled')}</h2>
  <div class="row wrap">${sourceFor(v)?promptKey('version','Version '+(s.versions.indexOf(v)+1)):''}${btn('crop','Reframe','frame')}${s.refs.length?'':btn('direction','Art direction','prefs')}${ib('tools','More creative tools','more')}</div>
- ${composer()}<p class="hint">Reframe works on this device. AI edits use this version and the attached references.</p>
+ ${composer()}<p class="hint iw-extra">Reframe works on this device. AI edits use this version and the attached references.</p>
  ${v.reviewDetails?.length?`<div class="fields"><strong>Which details worked?</strong><p class="hint">Choose a detail to remember on this device for future AI prompts.</p><div class="row wrap">${v.reviewDetails.map((x,i)=>btn('rememberDetail:'+i,x)).join('')}${btn('dismissDetails','Done reviewing','','plain')}</div></div>`:''}
  <details><summary>Why this image?</summary><p>${esc(v.prompt||v.label)}</p>
  ${v.parent?'Based on version '+(s.versions.findIndex(a=>a.id===v.parent)+1)+'. ':''}${esc(v.model||v.kind)} · ${new Date(v.created).toLocaleDateString()}</details>
@@ -409,6 +417,49 @@ function observeBrief(){
  canvasObserver=new IntersectionObserver(([item])=>root.classList.toggle('ws-away',!item.isIntersecting),{rootMargin:'0px 0px -90px 0px'});
  canvasObserver.observe(field);
 }
+function focusButton(){
+ return btn('wsFocus',comfort.focus?'Show library':'Focus','frame','plain',`aria-pressed="${comfort.focus}"`);
+}
+function layout(){
+ const ws=main.querySelector('.ws');if(!ws)return;
+ ws.classList.toggle('ws-focus',comfort.focus&&!active());
+ ws.classList.toggle('iw-easel',comfort.focus&&!!active());
+ const toggle=ws.querySelector('[data-act="wsFocus"]');
+ toggle.setAttribute('aria-pressed',String(comfort.focus));
+ toggle.lastChild.textContent=comfort.focus?'Show library':'Focus';
+ const expand=ws.querySelector('.iw-expand');
+ const compact=comfort.simple||comfort.focus;
+ ws.classList.toggle('iw-folded',compact&&!extras);
+ const tools=ws.querySelector('.blend-tools');
+ if(tools){
+  if(compact)expand.after(tools);
+  else ws.querySelector('.actions').after(tools);
+ }
+ expand.hidden=!compact;
+ expand.textContent=extras?'Hide extra tools':'Show extra tools';
+ expand.setAttribute('aria-expanded',String(extras));
+ const guide=ws.querySelector('.iw-guide');
+ if(guide){
+  guide.hidden=comfort.mode!=='guided';
+  if(!guide.hidden)updateGuide(main,s,data.local);
+ }
+}
+function configure(next){
+ const changedFocus=next.focus!==comfort.focus;
+ if(changedFocus||next.simple!==comfort.simple)extras=false;
+ comfort=next;applyReading(next);
+ const saved=saveComfort(next);
+ if(route()==='studio'&&active()&&next.focus&&source!=='canvas'){
+  source='canvas';render();
+ }else layout();
+ if(!saved)notice('Comfort settings apply in this tab only. Browser storage is unavailable.');
+}
+function comfortPanel(){
+ openComfort(comfort,next=>{
+  configure(next);
+  if(!document.querySelector('dialog[open]'))$('#utilities [data-act="comfort"]')?.focus({preventScroll:true});
+ });
+}
 function render(){
  const props={root:main,data,manager,save:()=>{lastIdea=null;atlasOffset=0;return flush()}};
  const canDraft=()=>!active()&&!working&&!s.draft&&!s.refs.length&&!s.direction&&!s.keep;
@@ -419,7 +470,7 @@ function render(){
   $('#prompt')?.focus();
  }});
  header();({studio,start:openVisual,evolution:()=>evolutionView(props),model:()=>imageModelView(props),account:()=>accountView(props),train:()=>trainerView(props),atlas:()=>atlasView(props),signature:signaturePage,today,folio}[route()])();
- observeBrief();
+ layout();observeBrief();
  const bar=main.querySelector('.iw-ghost'),field=$('#prompt');
  if(!bar||!field)return;
  const v=active(),key=s.id+':'+s.active;
@@ -429,7 +480,7 @@ function render(){
   if(!signal.aborted&&field.isConnected)lastIdea={key,text:ideas[0]};
   return ideas;
  },initial);
- if(data.autoIdea&&!field.value&&lastIdea?.key!==key){
+ if(location.hash!=='#comfort'&&!comfort.focus&&data.autoIdea&&!field.value&&lastIdea?.key!==key){
   lastIdea={key,text:''};bar.querySelectorAll('button')[1].click();
  }
 }
@@ -470,7 +521,7 @@ function controls(){
  <div class="row between">${btn('brief','View brief')}${btn('close','Done','done','primary')}</div></div>`);
 }
 function reset(){
- source='explore';focusMode=false;previousDraft=null;
+ source='explore';extras=false;previousDraft=null;
  s=blank();comparing=false;peer=null;requestError='';sync();
 }
 function updateDirection(){
@@ -497,7 +548,7 @@ function studyTitle(name){
 }
 function version(image,kind,name,model,extra={}){
  if(s.active&&s.branchDrafts)delete s.branchDrafts[s.active];
- source='canvas';focusMode=false;
+ source='canvas';extras=false;
  previousDraft=null;
  if(s.look&&active()&&!active().look)active().look=s.look;
  s.look='';
@@ -606,7 +657,7 @@ function namePrompt(title,initial,act){
  modal(title,`<label>Name<input id="name" value="${esc(initial)}" maxlength="95" autofocus></label><div class="row between">${btn('close','Cancel')}${btn(act,'Save','done','primary')}</div>`);
 }
 function settings(){
- modal('Preferences',`<label>Default creation mode<select id="mode"><option>AI image</option><option ${data.local?'selected':''}>Local abstract studies</option></select></label>
+ modal('Preferences',`<button class="soft" data-act="comfort">Studio comfort &amp; accessibility →</button><label>Default creation mode<select id="mode"><option>AI image</option><option ${data.local?'selected':''}>Local abstract studies</option></select></label>
  <p class="hint">Create and Apply edit send the visual brief and attached images to the model through Vercel. Local studies and reframing stay in this browser.</p>
  <label>Recurring art direction<textarea id="taste" maxlength="400" placeholder="Soft grain, cobalt, afternoon light…">${esc(data.defaults)}</textarea></label>
  <details><summary>Learned details (${data.elements?.length||0})</summary>
@@ -647,15 +698,28 @@ function confirmDiscard(next){
 }
 async function act(command,force=false){
  const [op,key]=command.split(':'),a=art[+key],v=active(),day=localDay();
- if(working&&op!=='close'){notice('Wait for the current request to finish.');return}
+ if(working&&!['close','comfort','skip'].includes(op)){notice('Wait for the current request to finish.');return}
  if(op==='replace')return act(command.slice(8),true);
  if(['reset','open','paintday','birthdayStudy','edit','prior'].includes(op)&&!force&&confirmDiscard(command))return;
  if(op==='import'&&active()&&!force&&confirmDiscard(command))return;
  switch(op){
+ case 'skip':{
+  const target=$('#prompt')||main;target.focus();target.scrollIntoView({block:'center'});return;
+ }
+ case 'comfort':return comfortPanel();
+ case 'extras':extras=!extras;layout();return;
+ case 'guide':
+  if(key==='visual')return go('start');
+  if(key==='write')return $('#prompt').focus();
+  if(key==='ready')return $('.ws [data-act="make"]').focus();
+  if(key==='brief')return act('brief');
+  controls();
+  dialog.querySelector(key==='protect'?'[data-field="keep"]':'[data-role]')?.focus();return;
  case 'wsPanel':{
   if(!Object.hasOwn(sources,key)||key==='canvas'&&!active())return;
-  const changeLayout=source==='canvas'||key==='canvas'||focusMode;
-  focusMode=false;source=key;
+  const changeLayout=source==='canvas'||key==='canvas'||comfort.focus;
+  if(comfort.focus)configure({...comfort,focus:false});
+  source=key;
   if(changeLayout)render();
   else{
    for(const el of main.querySelectorAll('.ws-tab'))el.setAttribute('aria-pressed',String(el.dataset.act==='wsPanel:'+source));
@@ -665,7 +729,9 @@ async function act(command,force=false){
   tab.focus({preventScroll:true});tab.scrollIntoView({block:'nearest',inline:'nearest'});
   return;
  }
- case 'wsFocus':focusMode=!focusMode;render();$('.ws-heading button').focus();return;
+ case 'wsFocus':
+  configure({...comfort,focus:!comfort.focus});
+  $('.ws-heading button').focus();return;
  case 'wsJump':$('#prompt').focus({preventScroll:true});$('#prompt').scrollIntoView({block:'center'});return;
  case 'wsPhrase':{
   const phrase=inspiration(data,workspaceDay,feeling)[+key]?.phrase;
@@ -798,16 +864,22 @@ async function act(command,force=false){
 function fail(e){if(e.name==='AbortError')return;if(dialog.open)dialog.close();notice(e.message||'Unable to complete this action.');render()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)act(b.dataset.act).catch(fail)});
 document.addEventListener('keydown',e=>{
- if(e.key.toLowerCase()==='t'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.repeat&&!document.querySelector('dialog[open]')&&!e.target.closest('input,textarea,select,[contenteditable]')){
+ if(e.key==='Escape'&&!e.defaultPrevented&&comfort.focus&&route()==='studio'&&!working&&
+  !document.querySelector('dialog[open]')&&!e.target.closest('input,textarea,select,[contenteditable]')){
+  e.preventDefault();act('wsFocus').catch(fail);return;
+ }
+ if(!comfort.keys&&e.key.toLowerCase()==='t'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.repeat&&!document.querySelector('dialog[open]')&&!e.target.closest('input,textarea,select,[contenteditable]')){
   const key=e.target.closest('.tile')?.querySelector('.prompt-key')||$('.tile:hover .prompt-key')||$('.panel .prompt-key');
   if(key){e.preventDefault();key.click();return}
  }
- if(e.target.id==='prompt'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();make().catch(fail)}
+ if(!comfort.keys&&e.target.id==='prompt'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();make().catch(fail)}
  if(e.target.id==='name'&&e.key==='Enter')dialog.querySelector('.primary')?.click();
 });
 document.addEventListener('input',({target:t})=>{
  const field=t.dataset.field;
- if(field){if(t.id==='prompt'&&s.pendingDetails?.length)s.pendingDetails=s.pendingDetails.filter(x=>t.value.includes(x));s[field]=t.value;if(field==='direction')s.source='Custom direction'}
+ if(field){if(t.id==='prompt'&&s.pendingDetails?.length)s.pendingDetails=s.pendingDetails.filter(x=>t.value.includes(x));s[field]=t.value;if(field==='direction')s.source='Custom direction';
+  if(comfort.mode==='guided'&&(t.id==='prompt'||field==='keep'))updateGuide(main,s,data.local);
+ }
  else if(t.id==='find'){search=t.value;updateWall();return}
  else if(t.id==='journal')(data.days[localDay()]??={}).note=t.value;
  else if(t.id==='taste')data.defaults=t.value;
@@ -828,7 +900,10 @@ async function upload(files,importing=false){
  }
  go('studio');if(!importing)controls();
 }
+// Keep the debounce while typing, but start the IndexedDB write as soon
+// as a draft is committed. A pagehide transaction alone may be too late.
 document.addEventListener('change',({target:t})=>{
+ if(t.matches('textarea[data-field]')&&saving&&!volatile){flush();return}
  if(['upload','import'].includes(t.id)){upload([...t.files],t.id==='import').catch(fail);t.value='';return}
  if(t.name==='ws-choice'){
   const n=dialog.querySelectorAll('[name="ws-choice"]:checked').length;
@@ -877,7 +952,8 @@ main.addEventListener('drop',e=>{
 document.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault()});
 document.addEventListener('drop',e=>{if(e.dataTransfer.files.length){e.preventDefault();if(['model','evolution'].includes(route()))return;if(route()==='signature'){notice('Use Upload below a reference.');return}upload([...e.dataTransfer.files]).catch(fail)}});
 document.addEventListener('paste',e=>{if(e.clipboardData.files.length){e.preventDefault();if(['model','evolution'].includes(route()))return;if(route()==='signature'){notice('Use Upload below a reference.');return}upload([...e.clipboardData.files]).catch(fail)}});
-window.addEventListener('hashchange',()=>{dialog.close();$('.iw-blend')?.close();$('.pv-panel')?.close();render();window.scrollTo(0,0);
+window.addEventListener('hashchange',()=>{$('.comfort-panel')?.close();dialog.close();$('.iw-blend')?.close();$('.pv-panel')?.close();render();window.scrollTo(0,0);
+ if(location.hash==='#comfort'){history.replaceState(null,'','#studio');comfortPanel()}
  if(location.hash==='#companion'){history.replaceState(null,'','#studio');companion()}});
 window.addEventListener('pagehide',()=>{if(!volatile)flush()});
 document.addEventListener('visibilitychange',()=>{
@@ -905,6 +981,7 @@ async function start(){
    !document.activeElement.closest('textarea,input,select')&&['studio','today'].includes(route())&&location.hash!=='#discover'))render();
  }});
  render();manager.check();
+ if(location.hash==='#comfort'){history.replaceState(null,'','#studio');comfortPanel()}
  if(location.hash==='#companion'){history.replaceState(null,'','#studio');companion()}
  if(location.hash==='#sky')skySettings();
  const old=await disk.earlier();legacy=old.legacy;prior=old.prior;
