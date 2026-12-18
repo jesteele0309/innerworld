@@ -41,6 +41,11 @@ export async function checkStudio(browser){
   await click('Create');await button('Reframe').waitFor();await fit();
   assert.equal(calls[1].refs.length,7);assert.equal(calls[1].refs[0].role,'texture');
   assert.match(calls[1].direction,/Blue shadows/);
+  for(const prompt of ['zoom in more','crop a little less']){
+   await page.locator('#prompt').fill(prompt);await click('Apply edit');
+   await button('Keep crop').waitFor();await click('Cancel');
+   assert.equal(calls.length,2,prompt+' should stay local');
+  }
   await page.locator('#prompt').fill('Zoom in and reposition the horse so it is framed in an abstract view');
   await click('Apply edit');await click('Keep crop');await click('Compare');await fit();
   assert.equal(await page.locator('.stage img').count(),2);assert.equal(calls.length,2);
@@ -58,6 +63,21 @@ export async function checkStudio(browser){
   await click('Save in Folio');await click('Add a birth chart');await page.locator('#date').fill('1990-08-13');await click('Use in Today');
   await button('Leo Sun').waitFor();await fit();
   assert.equal(calls.length,4);assert.deepEqual(errors,[]);
+  await page.goto('http://127.0.0.1:'+server.address().port+'/#studio');
+  await button('Version 3').waitFor();
+  const parentImage=await page.locator('.stage img').first().getAttribute('src');
+  const expectedParent=await page.evaluate(async image=>{
+   const {resize}=await import('/engine.js');return resize(image,1536,1300000);
+  },parentImage);
+  const mixed='zoom in and change the background to blue';
+  await page.locator('#prompt').fill(mixed);await click('Apply edit');
+  await button('Version 4').waitFor();
+  assert.equal(calls.length,5,'mixed request must reach AI editing');
+  assert.equal(calls[4].action,'edit');
+  assert.equal(calls[4].change,mixed,'preserve the complete edit request');
+  assert.equal(calls[4].parent===expectedParent,true,'edit the selected artwork after upload resizing');
+  assert.equal(await button('Keep crop').count(),0,'mixed request must not open local crop');
+  assert.deepEqual(errors,[]);
   console.log('Studio '+width+'px: 7 files, reading, direction correction, creation, crop, compare, failed edit, branch, reload, Folio, journal and optional chart passed');
   await page.close();
  }

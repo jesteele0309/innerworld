@@ -1,4 +1,4 @@
-import {createSession,restoreSession,addVersion,roles,buildPrompt} from './atelier-state.js';
+import {createSession,restoreSession,addVersion,roles,buildPrompt,draftEdit} from './atelier-state.js';
 import {art,localDay,todayArt,measure,palette,reading,photo,frame,studies,readImage,resize} from './engine.js';
 import {birthChart,skyForDay,skyRelation,PLACES} from './sky.js';
 import * as disk from './storage.js';
@@ -195,7 +195,7 @@ async function make(analyze=false){
  if(working)return;
  const parent=active(),words=(parent?s.change:s.draft).trim();
  if(!analyze&&words.length<3){$('#prompt').focus();notice('Add a few words about your idea.');return}
- if(!analyze&&parent&&/\b(zoom|crop|closer|reframe|reposition)\b/i.test(words)&&!/\b(recolor|replace|add|remove|repaint|redraw)\b/i.test(words))return crop(true);
+ if(!analyze&&parent&&draftEdit(words).mode==='crop')return crop(true);
  if(!analyze&&data.local&&!parent)return local();
  const action=analyze?'analyze':parent?'edit':'generate',body=request(action);
  if(dialog.open)dialog.close();requestError='';working=analyze?'Reading…':parent?'Editing…':'Creating…';render();
