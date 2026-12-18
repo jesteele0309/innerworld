@@ -309,6 +309,7 @@ export async function checkStudio(browser){
   await click('Practice');await page.getByText(/light · 2 studies/).waitFor();
   await fit();assert.deepEqual(errors,[]);
   await page.close();
+  await checkComfort(browser,width,server.address().port);
   await checkVisual(browser,width,server.address().port);
   await checkAtlas(browser,width,server.address().port,img);
  }
@@ -935,4 +936,67 @@ async function checkVisual(browser,width,port){
  assert.equal(await el('#dna-live').isDisabled(),true);
  assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);await page.close();
  console.log('Visual onboarding, revision, opt-in, draft continuity, cancel and removal passed at '+width);
+}
+
+async function checkComfort(browser,width,port){
+ const page=await browser.newPage({viewport:{width,height:844},hasTouch:width===390});
+ const errors=[],calls=[];
+ page.setDefaultTimeout(6500);
+ page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/api/**',route=>{calls.push(route.request().url());return route.abort()});
+ const el=x=>page.locator(x),click=x=>el(x).click(),key=x=>page.keyboard.press(x);
+ const panel='.comfort-panel',open=()=>click('#utilities [data-act=comfort]');
+ const apply=async()=>{await click(panel+' [type=submit]');await el(panel).waitFor({state:'detached'})};
+ const fit=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&
+  [...document.querySelectorAll('.comfort-panel,.comfort-body,.ws-desk')].every(x=>x.scrollWidth<=x.clientWidth+1)),'Comfort overflow '+width);
+ const size=()=>el('html').getAttribute('data-reading');
+ const prompt=el('#prompt'),guide=el('.iw-guide'),toggle=el('[data-act=wsFocus]');
+ const url='http://127.0.0.1:'+port+'/';
+ await page.goto(url+'#comfort');
+ await el(panel).waitFor();await fit();
+ await el(panel+' [name=size]').selectOption('larger');
+ assert.equal(await size(),'larger');await key('Escape');await el(panel).waitFor({state:'detached'});
+ assert.equal(await size(),'normal');
+ await el('.iw-skip').press('Enter');
+ assert.ok(await prompt.evaluate(x=>x.matches(':focus')));
+ await open();await el(panel+' [value=guided]').check();
+ for(const name of ['simple','contrast','motion','keys','focus'])await el(panel+' [name='+name+']').check();
+ await el(panel+' [name=size]').selectOption('larger');await fit();await apply();
+ assert.equal(await el('.ws-directory').isVisible(),false);
+ assert.equal(await el('.ws-controls').isVisible(),false);
+ assert.equal(await guide.getAttribute('data-step'),'visual');
+ await fit();
+ await prompt.fill('Indigo');await prompt.press('Enter');await page.keyboard.type('Copper');
+ assert.equal(await prompt.inputValue(),'Indigo\nCopper');
+ assert.equal(await guide.getAttribute('data-step'),'brief');
+ await click('.iw-guide button');await el('#brief').waitFor();await key('Escape');
+ await click('.iw-expand');assert.ok(await el('.ws-controls').isVisible());
+ assert.ok(!await el('#autoIdea').isVisible());
+ await page.reload();await toggle.waitFor();
+ assert.equal(await prompt.inputValue(),'Indigo\nCopper');
+ assert.equal(await size(),'larger');
+ assert.ok(await el('html.iw-still.iw-contrast').count());
+ assert.equal(await toggle.getAttribute('aria-pressed'),'true');
+ await toggle.press('Escape');assert.ok(await el('.ws-directory').isVisible());await fit();
+ await el('.tile .artwork').first().press('t');assert.equal(await el('dialog[open]').count(),0);
+ await toggle.click();
+ await el('#import').setInputFiles(path('art/study-0.webp'));
+ await el('.stage img').waitFor();await fit();
+ assert.equal(await el('.ws-nav').isVisible(),false);
+ assert.equal(await guide.getAttribute('data-step'),'protect');
+ await click('.iw-guide button');
+ const keep=el('dialog [data-field=keep]');
+ await keep.fill('Preserve the gaze');await key('Escape');
+ assert.equal(await guide.getAttribute('data-step'),'write');
+ await prompt.fill('Crop closer');assert.equal(await guide.getAttribute('data-step'),'brief');
+ await open();await click('[data-defaults]');await apply();
+ assert.equal(await size(),'normal');assert.equal(await guide.isVisible(),false);
+ assert.ok(await el('.ws-nav').isVisible());assert.ok(await el('.ws-controls').isVisible());
+ assert.equal(await prompt.inputValue(),'Crop closer');
+ await page.getByRole('button',{name:'Art direction',exact:true}).click();assert.equal(await keep.inputValue(),'Preserve the gaze');await key('Escape');
+ await page.goto(url+'#start');await click('[data-pick=horse]');
+ await open();await el(panel+' [name=motion]').check();await apply();
+ assert.equal(await el('[data-pick=horse]').getAttribute('aria-pressed'),'true');
+ assert.deepEqual(calls,[]);assert.deepEqual(errors,[]);await page.close();
+ console.log('Comfort preview, keyboard, focus, guidance, import, reset and visual choice continuity passed at '+width);
 }

@@ -1,0 +1,118 @@
+/* Studio comfort. Keep display changes on the interface, away from image pixels. */
+.iw-skip{position:fixed;left:12px;top:10px;z-index:20;transform:translateY(-160%);padding:12px 16px;background:var(--ink);color:white;border-radius:8px}
+.iw-skip:focus{transform:none}
+html{font-size:100%;scroll-padding-block:16px}
+html[data-reading=large]{font-size:112%}
+html[data-reading=larger]{font-size:125%}
+html[data-reading]:not([data-reading=normal]) :is(p,label,summary,.ws-caption,.ws-tray p){line-height:1.58}
+html[data-reading]:not([data-reading=normal]) .ws-desk :is(button,a):not(.actions *,.icon){line-height:1.35}
+html[data-reading]:not([data-reading=normal]) .ws-nav{flex-wrap:wrap;gap:4px 16px}
+html[data-reading]:not([data-reading=normal]) .ws-desk h1{line-height:1.09}
+html[data-reading]:not([data-reading=normal]) .ws #prompt{min-height:8rem}
+.iw-contrast{--ink:#10100f;--muted:#353532;--rule:#706d64;--paper:#fff}
+.iw-contrast :is(.ws,.vs,.dna,.cp-body,.comfort-body) :is(p,small,summary,.ws-tab,.hint,.comfort-switch span span,.comfort-modes span):not(.vs-book *){color:#2b2925}
+.iw-contrast :is(.ws-nav,button.soft,.ws-tray,.ws-heading,.ws .composer,.comfort-modes label,.vs-label i,textarea,select,input,.comfort-switch){border-color:#514e46}
+.iw-contrast :is(input,textarea)::placeholder{color:#484640;opacity:1}
+.iw-contrast nav a{color:#141310}
+.iw-contrast .ws-tab[aria-pressed=true],.iw-contrast nav a[aria-current]{background:#25231d;color:#fff}
+.iw-contrast :is(a,button):focus-visible{outline-width:4px}
+body :focus-visible,body #prompt:focus-visible{outline:3px solid #175798;outline-offset:2px;box-shadow:0 0 0 2px #fff}
+body .ws-tab:focus-visible,body .tile button:focus-visible{outline-offset:-3px}
+html.iw-still *,html.iw-still *::before,html.iw-still *::after,html.iw-still{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+.comfort-panel[open]{display:block;max-width:min(94vw,566px);padding:0;overflow:hidden;border:1px solid var(--rule)}
+.comfort-panel form{display:grid;grid-template-rows:auto minmax(0,1fr) auto;max-height:min(90dvh,870px);overflow-wrap:anywhere}
+.comfort-title,.comfort-foot,.comfort-size,.iw-guide{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.comfort-title,.comfort-foot,.comfort-body{padding:16px clamp(16px,3vw,28px)}
+.comfort-title{border-bottom:1px solid var(--rule)}
+.comfort-title small{font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:#804023;font-weight:600}
+.comfort-title h2{font-size:2.12rem;margin-top:4px;outline:none;box-shadow:none}
+.comfort-title .icon{font-size:1.65rem}
+.comfort-body{overflow:auto;overscroll-behavior:contain;scroll-padding:14px}
+.comfort-panel fieldset{padding:0;border:0;margin:4px 0 23px;min-width:0}
+.comfort-panel legend{font-weight:600;margin-bottom:11px;padding:0}
+.comfort-modes{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:14px}
+.comfort-modes label,.comfort-switch{cursor:pointer}
+.comfort-modes label{border:1px solid #b1ada2;border-radius:11px;padding:13px}
+.comfort-modes label:has(:checked){background:#f4e8dc;border-color:#8a4627;box-shadow:inset 0 0 0 1px #8a4627}
+.comfort-panel b{font-size:.94rem;font-weight:600}
+.comfort-panel .comfort-body label input:is([type=radio],[type=checkbox]){display:inline-block;accent-color:#793d24;width:19px;height:19px;min-height:0;flex:none;vertical-align:middle;margin:0;padding:0}
+.comfort-panel input[type=radio]{margin-right:6px}
+.comfort-switch{display:flex;gap:12px;padding:13px 0;border-top:1px solid var(--rule);align-items:baseline}
+.comfort-modes span,.comfort-switch span span,.comfort-body p{display:block;font-size:.86rem;color:#58554f;line-height:1.43;margin-top:4px;font-weight:400}
+.comfort-panel .comfort-size{flex-wrap:wrap;font-size:.94rem;margin:0 0 13px}
+.comfort-panel label.comfort-size select{width:auto;margin:0;max-width:100%}
+.comfort-foot{border-top:1px solid var(--rule);flex-wrap:wrap;gap:6px}
+.comfort-foot .plain{padding:0 3px;font-size:.86rem;text-decoration:underline;text-underline-offset:3px}
+.comfort-foot .primary{padding:0 16px}
+.iw-guide{padding:13px 16px;border-left:3px solid #854326;background:#f0ebe0;align-items:start;flex-direction:column;gap:5px}
+.iw-guide p,.iw-guide strong{font-size:.92rem;line-height:1.45}
+.iw-guide p{margin-top:3px}
+.iw-guide button.plain,.iw-expand{color:#75361c;text-decoration:underline;text-underline-offset:4px;padding:0;justify-content:start}
+.iw-guide button.plain{min-height:36px}
+.iw-guide[hidden],.iw-expand[hidden],.iw-folded :is(.blend-tools,.ws-controls,.ws-shortcuts,.ws-caption,.ws-tray:has(>p),.iw-extra){display:none}
+.iw-folded .composer{padding-bottom:14px}
+.ws .actions,.ws .actions>.row,.worktop,.worktop>.row,.cp-anchor,.ws .filter{flex-wrap:wrap}
+.ws .actions>.row{min-width:0}
+.ws .ws-heading button,.iw-expand{min-height:42px}
+.ws .worktop button{min-height:40px}
+.ws .ws-nav{scroll-padding:4px}
+.ws.iw-easel .ws-nav,.ws.iw-easel.iw-folded .ws-branches:not([open]){display:none}
+.ws.iw-easel .ws-desk{position:static;max-height:none}
+.ws.iw-easel .stage img{max-height:72dvh}
+html:has(.ws-focus,.iw-easel) .ws-return{display:none}
+header nav{position:static;transform:none;gap:4px}
+header nav a{padding-inline:10px;min-width:0}
+header #utilities{gap:4px}
+@media(max-width:1350px){
+ header .cp-open{width:40px;padding:0}
+ header .cp-open span{display:none}
+ header nav a{padding-inline:6px;font-size:.85rem}
+}
+@media(min-width:711px) and (max-width:1120px){
+ header{height:auto;min-height:74px;flex-wrap:wrap;gap:6px 10px;padding-block:10px}
+ header nav{order:3;width:100%;justify-content:center;flex-wrap:wrap;gap:2px 16px}
+}
+@media(max-width:710px){
+ html{scroll-padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+ header nav{position:fixed;gap:1px}
+ header nav a{padding-inline:0;min-width:0}
+ header{gap:4px;flex-wrap:wrap;height:auto;min-height:66px;padding-block:6px}
+ header .brand{font-size:1.12rem}
+ header .brand img{display:none}
+ header #utilities{gap:0}
+ header nav a{font-size:min(.78rem,3.5vw)}
+ .comfort-title,.comfort-foot{padding-block:11px}
+ .comfort-modes{grid-template-columns:1fr}
+ .comfort-modes label{padding:9px 12px}
+ .comfort-foot button{flex:1 1 auto}
+ .vs-actions{flex-wrap:wrap}
+ .ws .worktop .row{gap:5px}
+}
+@media(max-width:420px){
+ header .brand{font-size:min(1.12rem,4.2vw)}
+ .comfort-panel h2{font-size:1.78rem}
+ .comfort-body{padding-top:11px}
+ .comfort-panel .comfort-foot button{font-size:.8rem;padding-inline:6px}
+}
+@media(max-height:490px){
+ .comfort-panel form{display:block;overflow:auto}
+ .comfort-title,.comfort-foot{padding-block:8px}
+}
+.iw-paused,.ws:is(.ws-focus,.iw-easel) .iw-auto{display:none}
+.ws:is(.ws-focus,.iw-easel) .iw-paused{display:inline}
+
+.ws-desk:has(.iw-guide[data-step=visual]:not([hidden])) .vs-entry{display:none}
+.ws .actions>.row{flex-shrink:1}
+.ws .actions .icon{flex-shrink:0}
+.ws .actions button{min-height:42px}
+@media(min-width:1121px) and (max-width:1480px){
+ html[data-reading]:not([data-reading=normal]) header{flex-wrap:wrap;height:auto;min-height:80px;padding-block:10px}
+ html[data-reading]:not([data-reading=normal]) header nav{order:3;width:100%;justify-content:center}
+}
+@media(forced-colors:active){
+ :focus-visible{outline:3px solid Highlight!important}
+ [aria-pressed=true],.comfort-modes label:has(:checked){border:2px solid Highlight}
+}
