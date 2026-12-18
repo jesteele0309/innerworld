@@ -2,6 +2,8 @@ import {createSession,restoreSession,addVersion,roles,buildPrompt,draftEdit} fro
 import {art,localDay,todayArt,measure,palette,reading,photo,frame,studies,readImage,resize} from './engine.js';
 import {birthChart,skyForDay,skyRelation,PLACES} from './sky.js';
 import * as disk from './storage.js';
+import {sourceFor} from './variations.js';
+import {openVariations} from './prompt-panel.js';
 const $=s=>document.querySelector(s),main=$('main'),dialog=$('dialog');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const iconPaths={
@@ -61,6 +63,28 @@ function header(){
 const dots=colors=>`<span class="swatches">${colors.map(c=>`<i title="${esc(c)}" style="background:${/^#[a-f0-9]{6}$/i.test(c)?c:'#fff'}"></i>`).join('')}</span>`;
 const label=(n,txt,placeholder='',max=1600)=>`<label>${txt}<textarea data-field="${n}" maxlength="${max}" placeholder="${esc(placeholder)}">${esc(s[n])}</textarea></label>`;
 const selected=()=>s.refs.map(r=>r.art);
+let previousDraft;
+function promptKey(action,title){
+ return ib('prompt:'+action,'View prompt for '+title,'','prompt-key');
+}
+function inspectPrompt(a){
+ const v=active();
+ const source=a?{label:'Study description',text:a.desc,title:a.title,image:a.image}:
+  {...sourceFor(v),title:s.title||'Untitled study',image:v.image};
+ if(!source.text)return;
+ if(dialog.open)dialog.close();
+ const session=s,field=v?'change':'draft';
+ openVariations({
+  source:{...source,edit:!!v},data,
+  savePreferences:choices=>{data.variations=choices;sync()},
+  use:text=>{
+   if(session!==s||v!==active())return;
+   previousDraft=s[field]&&s[field]!==text?{session:s,version:s.active,field,text:s[field]}:null;
+   s[field]=text;requestError='';sync();go('studio');
+   $('#prompt').focus();
+  }
+ });
+}
 function composer(){
  const v=active(),busy=working?'disabled':'';
  const prompt=v?'change':'draft';
@@ -74,12 +98,14 @@ function composer(){
  ${s.refs.length===7?btn('board','Save board','save','soft',busy):btn('upload',s.refs.length?'Add':'References','plus','soft',busy)}
  ${v?'':btn('controls',local?s.mark:format,'prefs','plain',busy+' aria-label="Format and art direction"')+ib('tools','More creative tools','more')}
  </div>${btn('make',working|| (v?'Apply edit':local?'Paint studies':'Create'),working?'':'studio','primary',busy)}</div>
+ ${previousDraft?.session===s&&previousDraft.version===s.active?`<div class="pv-undo">Prompt replaced ${btn('undoPrompt','Restore draft','','')}</div>`:''}
  ${requestError?`<div class="error" role="alert">${esc(requestError)} ${btn('local','Try local studies','','plain')}</div>`:''}
  </section>`;
 }
 function gallery(list=art){
  return `<div class="wall">${list.map((a,k)=>`<article class="tile" style="--ar:${[.85,1.08,.78,1.07,.83,1.1,.83,1,.87,1,.93,.95][k%12]}">
  <button class="artwork" data-act="look:${a.i}" aria-label="Open ${esc(a.title)}"><img src="${a.image}" alt="${esc(a.desc)}" ${k>5?'loading="lazy"':''}></button>
+ ${promptKey(a.i,a.title)}
  ${ib('pin:'+a.i,data.pins.includes(a.i)?'Remove bookmark':'Bookmark '+a.title,'save','tilepin '+(data.pins.includes(a.i)?'marked':''))}
  ${btn('ref:'+a.i,selected().includes(a.i)?'Added':'Reference',selected().includes(a.i)?'done':'plus','float')}
  </article>`).join('')}</div>`;
@@ -115,7 +141,7 @@ function proof(){
  ${others.length?btn('compare',comparing?'Done':'Compare','compare','soft'):''}</div>
  ${comparing&&compare?`<label>Compare with<select id="peer">${others.map(a=>`<option value="${a.id}" ${a.id===compare.id?'selected':''}>${esc(caption(a))}</option>`).join('')}</select></label>`:''}
  </section><aside class="panel"><h2>${esc(s.title||'Untitled')}</h2>
- <div class="row wrap">${btn('crop','Reframe','frame')}${s.refs.length?'':btn('direction','Art direction','prefs')}${ib('tools','More creative tools','more')}</div>
+ <div class="row wrap">${sourceFor(v)?promptKey('version','Version '+(s.versions.indexOf(v)+1)):''}${btn('crop','Reframe','frame')}${s.refs.length?'':btn('direction','Art direction','prefs')}${ib('tools','More creative tools','more')}</div>
  ${composer()}<p class="hint">Reframe works on this device. AI edits use this version and the attached references.</p>
  <details><summary>Why this image?</summary><p>${esc(v.prompt||v.label)}</p>
  ${v.parent?'Based on version '+(s.versions.findIndex(a=>a.id===v.parent)+1)+'. ':''}${esc(v.model||v.kind)} · ${new Date(v.created).toLocaleDateString()}</details>
@@ -133,7 +159,7 @@ function today(){
  <h1>Inner weather</h1><div class="row between"><select aria-label="Theme for today" id="theme">${options(['Daily pick',...art.map(a=>a.theme)],entry.theme||'Daily pick')}</select>${btn('sky',chart?chart.sun.name+' Sun':'Add a birth chart','today','plain')}</div>
  ${sky&&chart?`<p>${esc(skyRelation(sky,chart))}</p>`:''}
  <p class="line">${a.line}</p><label>${a.question}<textarea id="journal" maxlength="4000" placeholder="Write privately…">${esc(entry.note)}</textarea></label>
- <div class="row wrap">${btn('paintday','Make from today','studio','primary')}${btn('saveDay','Save in Folio','save')}</div>
+ <div class="row wrap">${promptKey(a.i,a.title)}${btn('paintday','Make from today','studio','primary')}${btn('saveDay','Save in Folio','save')}</div>
  <p class="hint">Your words stay here. Only the visual theme and image move into the studio.</p>
  <details><summary>Why this?</summary><p>${entry.theme?'You chose '+a.theme+'.':data.taste.includes(a.type)?'Today’s medium matches your preferred '+a.type.toLowerCase()+'.':'Today’s selection rotates with the date.'} ${a.desc}. Your journal and birth details stay on this device.</p></details>
  <div class="row wrap">${link('journal','Journal archive')}${link('sky','Full sky chart')}</div></section></div>`;
@@ -163,6 +189,7 @@ function controls(){
  <div class="row between">${btn('brief','View brief')}${btn('close','Done','done','primary')}</div></div>`);
 }
 function reset(){
+ previousDraft=null;
  s=blank();comparing=false;peer=null;requestError='';sync();
 }
 function updateDirection(){
@@ -182,6 +209,9 @@ function studyTitle(name){
  return subject.length>0&&subject.length<=58?subject[0].toUpperCase()+subject.slice(1):'Untitled study';
 }
 function version(image,kind,name,model,extra={}){
+ previousDraft=null;
+ if(s.look&&active()&&!active().look)active().look=s.look;
+ s.look='';
  s=addVersion(s,{id:id(),image,kind,label:name,model});
  Object.assign(active(),{brief:s.direction,source:s.source,medium:s.medium,aspect:s.aspect,keep:s.keep,original:s.intent,refs:s.refs.map(r=>({...r})),...extra});
  s.change='';if(!s.title)s.title=studyTitle(name);comparing=false;peer=null;requestError='';sync();
@@ -240,6 +270,9 @@ async function crop(closeup=false){
 const sliders=()=>[...dialog.querySelectorAll('[type=range]')];
 function redraw(){frame($('#frame'),frameImage,...sliders().map(i=>+i.value))}
 function selectVersion(v){
+ if(s.look&&active()&&!active().look)active().look=s.look;
+ s.look=v.look||'';
+ previousDraft=null;
  requestError='';s.source=v.source||'Saved direction';s.aspect=v.aspect||s.aspect;s.medium=v.medium||s.medium;s.active=v.id;s.change='';s.direction=v.brief??s.direction;s.keep=v.keep??s.keep;s.intent=v.original??s.intent;
  if(v.refs)s.refs=v.refs.map(r=>({...r}));s.base=reading(s.refs);peer=null;sync();render();
 }
@@ -297,6 +330,10 @@ async function act(command,force=false){
  case 'start':go('studio');return;
  case 'day':go('today');return;
  case 'make':return make();
+ case 'prompt':return inspectPrompt(a);
+ case 'undoPrompt':
+  if(previousDraft?.session!==s||previousDraft.version!==s.active)return;
+  s[previousDraft.field]=previousDraft.text;previousDraft=null;sync();render();$('#prompt').focus();return;
  case 'settings':return settings();
  case 'profile':return modal('Your space',`<p>${data.projects.length} saved works · ${data.boards.length} moodboards</p><p>Saved on this browser, with no account sync. Sharing sends only the selected image.</p><div class="fields">${btn('archive','Open Folio','folio')}${btn('settings','Preferences','prefs')}${btn('sky','Birth chart','today')}${link('world','Earlier artwork & backups')}${link('explore','Museum collection')}</div>`);
  case 'archive':go('folio');return;
@@ -314,7 +351,7 @@ async function act(command,force=false){
   const parent=s.active;
   s.intent=s.draft||s.intent||'Abstract study';
   version(inputs[+key],'Local study',s.intent,'On device · '+s.mark,{parent});go('studio');return}
- case 'look':return modal(a.title,`<img class="feature" alt="${esc(a.desc)}" src="${a.image}"><p>${a.desc}</p><div class="row wrap">${btn('ref:'+key,selected().includes(+key)?'View references':'Use as reference','plus','primary')}${btn('edit:'+key,'Edit image','frame')}${ib('pin:'+key,'Toggle bookmark','save',data.pins.includes(+key)?'marked':'')}</div>`);
+ case 'look':return modal(a.title,`<img class="feature" alt="${esc(a.desc)}" src="${a.image}"><p>${a.desc}</p><div class="row wrap">${promptKey(key,a.title)}${btn('ref:'+key,selected().includes(+key)?'View references':'Use as reference','plus','primary')}${btn('edit:'+key,'Edit image','frame')}${ib('pin:'+key,'Toggle bookmark','save',data.pins.includes(+key)?'marked':'')}</div>`);
  case 'edit':reset();s.intent=a.desc;version(await resize(a.image),'Study',a.title,'Studio collection');go('studio');return;
  case 'ref':if(selected().includes(+key))return controls();
  await reference(a.image,+key);go('studio');notice('Reference added. Open Art direction to refine it.');return;
@@ -346,7 +383,15 @@ async function act(command,force=false){
  case 'delete':data.projects=data.projects.filter(p=>p.id!==key);if(s.id===key)reset();dialog.close();break;
  case 'legacy':location.href='classic.html#piece/'+encodeURIComponent(key);return;
  case 'prior':reset();s={...s,...restoreSession(prior)};s.refs=await Promise.all(s.refs.map(async r=>({...r,stats:await measure(r.image)})));s.base=reading(s.refs);sync();go('studio');return;
- case 'fit':case 'lookvote':s[op==='fit'?'fit':'look']=key;sync();render();$('aside details:last-child').open=true;return;
+ case 'fit':case 'lookvote':{
+  if(op==='lookvote'&&v)v.look=key;
+  s[op==='fit'?'fit':'look']=key;sync();render();$('aside details:last-child').open=true;
+  if(op==='lookvote'&&v&&!v.tone){
+   // Describe light locally, even for works created with the automatic medium.
+   const stats=await measure(v.image).catch(()=>null);
+   if(stats){v.tone=stats.light>.52?'Light tones':stats.dark>.52?'Dark tones':stats.edge>.2?'Crisp edges':'Soft edges';sync()}
+  }
+  return}
  case 'download':case 'share':return output(op==='share');
  case 'sky':return skySettings();
  case 'sign':if(!$('#date').reportValidity())return;
@@ -371,6 +416,10 @@ async function act(command,force=false){
 function fail(e){if(e.name==='AbortError')return;if(dialog.open)dialog.close();notice(e.message||'Unable to complete this action.');render()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)act(b.dataset.act).catch(fail)});
 document.addEventListener('keydown',e=>{
+ if(e.key.toLowerCase()==='t'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.repeat&&!document.querySelector('dialog[open]')&&!e.target.closest('input,textarea,select,[contenteditable]')){
+  const key=e.target.closest('.tile')?.querySelector('.prompt-key')||$('.tile:hover .prompt-key')||$('.panel .prompt-key');
+  if(key){e.preventDefault();key.click();return}
+ }
  if(e.target.id==='prompt'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();make().catch(fail)}
  if(e.target.id==='name'&&e.key==='Enter')dialog.querySelector('.primary')?.click();
 });
@@ -411,7 +460,7 @@ document.addEventListener('change',({target:t})=>{
 document.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault()});
 document.addEventListener('drop',e=>{if(e.dataTransfer.files.length){e.preventDefault();upload([...e.dataTransfer.files]).catch(fail)}});
 document.addEventListener('paste',e=>{if(e.clipboardData.files.length){e.preventDefault();upload([...e.clipboardData.files]).catch(fail)}});
-window.addEventListener('hashchange',()=>{dialog.close();render();window.scrollTo(0,0)});
+window.addEventListener('hashchange',()=>{dialog.close();$('.pv-panel')?.close();render();window.scrollTo(0,0)});
 window.addEventListener('pagehide',()=>{if(!volatile)flush()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!volatile)flush();else if(route()==='today')render()});
 async function start(){
