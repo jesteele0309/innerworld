@@ -148,18 +148,27 @@ export function atlasView({root,data,save}){
   view.querySelector('#dna-live').onchange=e=>{
    state.enabled=e.target.checked;save();draw('dna-live',state.enabled?'Atlas is active.':'Atlas paused.');
   };
-  view.onclick=e=>{
+  view.onclick=async e=>{
    const b=e.target.closest('[data-dna]');if(!b)return;
    const [op,k]=b.dataset.dna.split(':');
    if(op==='view')return;
    if(op==='forget'||op==='clear-collections'){
     if(!confirm(op==='forget'?'Forget this board across linked devices?':'Forget all saved curator boards across linked devices?'))return;
+    const before={collections:state.collections,collectionEpoch:state.collectionEpoch,useCollections:state.useCollections,enabled:state.enabled};
+    view.inert=true;
+    view.querySelector('.dna-status').textContent='Saving collection changes…';
     state.collections=op==='forget'?memories.filter(r=>r.id!==k):[];
     if(!state.collections.length){
      state.collectionEpoch=crypto.randomUUID();state.useCollections=false;
      if(!keys.length&&!model)state.enabled=false;
     }
-    historyOpen=true;save();draw('dna-collections','Collection memory updated.');return;
+    const saved=await save();
+    if(!saved)Object.assign(state,before);
+    if(view.isConnected){
+     historyOpen=true;
+     draw('dna-collections',saved?'Collection memory updated.':'Could not forget this board. Check browser storage and try again.');
+    }
+    return;
    }
    if(op==='lane'){lane=+k;return draw(b.dataset.dna)}
    if(op==='feature'){featured=+k;return draw(b.dataset.dna)}
