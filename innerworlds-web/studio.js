@@ -508,7 +508,7 @@ async function act(command,force=false){
   s[previousDraft.field]=previousDraft.text;previousDraft=null;sync();render();$('#prompt').focus();return;
  case 'removeDetail':data.elements.splice(+key,1);lastIdea=null;sync();settings();return;
  case 'settings':return settings();
- case 'profile':return modal('Your space',`<p>${data.projects.length} saved works · ${data.boards.length} moodboards</p><p>Artwork stays in this browser. Sharing sends only the selected image.</p><a class="soft" href="#account">Artist account &amp; Atlas sync</a><p></p><div class="fields">${btn('archive','Open Folio','folio')}${btn('settings','Preferences','prefs')}${btn('sky','Birth chart','today')}${link('world','Earlier artwork & backups')}${link('explore','Museum collection')}</div>`);
+ case 'profile':return modal('Your space',`<p>${data.projects.length} saved works · ${data.boards.length} moodboards</p><p>Artwork stays in this browser. Sharing sends only the selected image.</p><a class="soft" href="#account">Artist account &amp; Atlas sync</a><div class="fields">${btn('archive','Open Folio','folio')}${btn('settings','Preferences','prefs')}${btn('sky','Birth chart','today')}${link('world','Earlier artwork & backups')}${link('explore','Museum collection')}</div>`);
  case 'archive':go('folio');return;
  case 'controls':case 'direction':return controls();
  case 'brief':return modal('Visual brief',`<textarea id="brief" readonly>${esc(buildPrompt(request(v?'edit':'generate')))}</textarea><p class="hint">Copy this for Midjourney. Attach your images separately, then import a result to continue here.</p><div class="row">${btn('copy','Copy brief','','primary')}${btn('import','Import result','image')}</div>`);

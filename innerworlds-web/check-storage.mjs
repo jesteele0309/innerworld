@@ -1,6 +1,7 @@
 // Optional integration test against a private Vercel Blob store. Isolate the
 // test account and clean up even if a conditional write behaves unexpectedly.
-if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='feature/artist-model-sync'){
+if(!process.env.BLOB_READ_WRITE_TOKEN)throw Error('Set a private test store token to run the storage integration test');
+{
  const {handleSync}=await import('./api/sync.js');
  const storage=await import('@vercel/blob');
  const {credentials,newKey,snapshot}=await import('./account-data.js');

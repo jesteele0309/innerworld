@@ -369,14 +369,16 @@ async function checkAtlas(browser,width,port,img){
 }
 
 async function checkSync(browser,port){
- const accounts=new Map(),errors=[];
+ const accounts=new Map(),errors=[],offline=new Set();
  let revision=0;
  const setup=async width=>{
-  const page=await browser.newPage({viewport:{width,height:844}});
+  const context=await browser.newContext({viewport:{width,height:844}});
+  const page=await context.newPage();
   page.setDefaultTimeout(6500);
   page.on('pageerror',e=>errors.push(e.message));
   page.on('dialog',d=>d.accept());
   await page.route('**/api/sync',route=>{
+   if(offline.has(page))return route.fulfill({status:503,json:{}});
    const req=route.request(),auth=req.headers().authorization;
    const {action,body,etag}=req.postDataJSON(),row=accounts.get(auth);
    assert.match(auth,/^Bearer [\w-]{43}$/);
@@ -409,10 +411,30 @@ async function checkSync(browser,port){
  await a.locator('[data-account=sync]').click();await a.getByText(/4 comparisons/).waitFor();await synced(a);
  await go(a,'train');await a.reload();await synced(a);
  assert.equal(await a.locator('#apply-model').isChecked(),true);
+ // Make incompatible offline edits. The losing vote must be visible before resolution.
+ offline.add(b);
+ await go(b,'train');
+ await b.locator('[data-pick]').last().click();
+ await b.getByText(/Sync is unavailable/).waitFor();
+ await a.locator('[data-pick]').first().click();await synced(a);
+ offline.delete(b);await go(b,'account');
+ await b.locator('[data-account=sync]').click();
+ await b.getByText('Choose a version').waitFor();
+ assert.equal(await b.locator('.account li').count(),2);
+ await b.locator('[data-account=remote]').click();
+ await b.getByText('Linked on this browser').waitFor();await synced(b);
  await a.locator('#history summary').click();await a.locator('#reset-model').click();
  await a.getByText('Choose 3 more').waitFor();await synced(a);
  await b.locator('[data-account=sync]').click();await b.getByText(/0 comparisons/).waitFor();
+ const secondTab=await b.context().newPage();
+ await secondTab.route('**/api/sync',route=>route.fulfill({json:[...accounts.values()][0]}));
+ await go(secondTab,'account');await synced(secondTab);
+ await secondTab.locator('#reveal summary').click();
+ await secondTab.locator('#artist-key').waitFor();
  await b.locator('[data-account=delete]').click();await b.locator('#join-key').waitFor();
+ await secondTab.getByText(/Signed out in another tab/).waitFor({timeout:5000});
+ assert.ok(await secondTab.locator('#artist-key').inputValue()!==key);
+ await secondTab.close();
  assert.equal(accounts.size,0);assert.deepEqual(errors,[]);
- await a.close();await b.close();console.log('Two-device encrypted sync, local consent, model reconstruction, reset and deletion passed');
+ await a.context().close();await b.context().close();console.log('Two-device encrypted sync, local consent, offline conflict, reset, deletion and stale tab passed');
 }

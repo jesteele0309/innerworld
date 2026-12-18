@@ -5,7 +5,9 @@
   "engines": {
     "node": "22.x"
   },
-  "scripts": {"postinstall":"node check-storage.mjs"},
+  "scripts": {
+    "test:storage": "node check-storage.mjs"
+  },
   "dependencies": {
     "@vercel/blob": "2.9.0"
   }

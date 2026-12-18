@@ -1,7 +1,7 @@
 import {art} from './engine.js';
 import {fit,nextPair,pairs,minimum} from './learner.js';
 import {newKey,same,snapshot} from './account-data.js';
-import {atlasEnabled} from './atlas.js';
+import {atlasEnabled,savedCues} from './atlas.js';
 
 const status='<span role="status" data-sync-status></span>';
 const back='<a href="#atlas">← Artistic DNA Atlas</a>';
@@ -67,6 +67,16 @@ export function trainerView({root,data,manager,save}){
 export function accountView({root,data,manager}){
  const link=data.link,other=manager.conflict?.profile;
  const summary=p=>p.keys.length+' influences · '+Object.keys(p.votes).length+' comparisons';
+ const compare=p=>{
+  const cues=savedCues({atlas:{...p,imported:p.keys}},art);
+  const changes=pairs.flatMap((pair,i)=>{
+   if(other.votes[i]===data.atlas.votes?.[i])return [];
+   const choice=p.votes[i];
+   return [pair.includes(choice)?'Picked '+art[choice].title:'No choice between '+pair.map(id=>art[id].title).join(' and ')];
+  });
+  return `<p>${p.stretch?'Stretch':'Stay close'} · ${cues.map(c=>c.phrase).join(' · ')||'No influences'}</p>
+   ${changes.length?`<ul>${changes.map(text=>`<li>${text}</li>`).join('')}</ul>`:''}`;
+ };
  const display=`<label for="artist-key">Your private artist key</label><input id="artist-key" readonly spellcheck="false"><button class="soft" id="copy-key">Copy key</button>`;
  root.innerHTML=`<section class="dna learning account">
   <div class="dna-title">${back}<a href="#train">Train my model →</a></div>
@@ -76,17 +86,17 @@ export function accountView({root,data,manager}){
   ${link?`<section>
     <h2>${other?'Choose a version':'Linked on this browser'}</h2>
     <p>This device · ${summary(snapshot(data.atlas))}</p>
-    ${other?`<p>Account · ${summary(other)}</p>
-     <p>${other.keys.join(', ')||'No selections'} · ${other.stretch?'Stretch':'Stay close'}</p>
+    ${other?`${compare(snapshot(data.atlas))}<b>Account · ${summary(other)}</b>
+     ${compare(other)}
      <p>Choosing one version replaces the other’s selections and training.</p>
      <div class="row wrap"><button class="soft" data-account="remote">Keep account version</button><button class="soft" data-account="device">Keep this device’s version</button></div>`:
      '<button class="primary" data-account="sync">Sync now</button>'}
     <details id="reveal"><summary>Show artist key</summary><p>Anyone with this key can read, change or delete the account. Keep it in a password manager. Lost keys cannot be recovered.</p>${display}</details>
     <div class="row wrap"><button class="soft" data-account="leave">Sign out</button><button class="soft" data-account="delete">Delete synced account</button></div>
-    <p>Signing out restores the Atlas you had before linking. Other creative work remains in this browser.</p>
+    <p>Signing out ${link.original?'restores the Atlas you had before linking':'removes this Atlas and training from this browser'}. Other creative work remains in this browser.</p>
   </section>`:`<div class="learn-layout">
    <section><h2>Start with this Atlas</h2>
-    <p>Save this private key in a password manager. Anyone with the key can access or delete your account. There’s no email recovery.</p>
+    <p>Creating an account moves your Atlas into it. Save this private key in a password manager. Anyone with the key can access or delete your account. There’s no email recovery.</p>
     ${display}
     <label><input type="checkbox" id="saved-key"> I saved my key</label>
     <button class="primary" data-account="create" disabled>Create account</button>

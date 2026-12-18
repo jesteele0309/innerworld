@@ -17,6 +17,14 @@ export async function exchange(auth,action,profile,etag,send=fetch){
 }
 
 export function accountManager({data,persist,refresh,available=()=>true,currentTab=async()=>true,send=fetch}){
+ const tabs=typeof BroadcastChannel==='function'?new BroadcastChannel('innerworld.artist'):null;
+ let disconnected=false;
+ if(tabs)tabs.onmessage=()=>{
+  if(!data.link)return;
+  disconnected=true;clearTimeout(timer);
+  data.atlas=data.link.original||{keys:[],enabled:false,stretch:false};
+  delete data.link;conflict=null;show('Signed out in another tab. Reload before linking.');refresh();
+ };
  let timer,running=false,status='',conflict=null,changedAt=0;
  const here=()=>snapshot(data.atlas);
  function statusText(){
@@ -52,7 +60,7 @@ export function accountManager({data,persist,refresh,available=()=>true,currentT
    if(!next){conflict=remote;throw Error('These edits cannot be combined automatically. Choose which Atlas to use.')}
    let accepted=remote;
    if(!same(next,remote.profile)){
-    if(!await currentTab())throw Error('Account changed in another tab. Reload this page to sync.');
+    if(disconnected||!await currentTab())throw Error('Account changed in another tab. Reload this page to sync.');
     try{accepted=await exchange(auth,'write',next,remote.etag,send)}
     catch(e){if(e.status===409&&mode==='sync')continue;throw e}
    }
@@ -60,6 +68,7 @@ export function accountManager({data,persist,refresh,available=()=>true,currentT
    const fresh=here();
    const after=same(current,fresh)?next:merge(current,fresh,next);
    if(!after){conflict=accepted;throw Error('Changes overlapped. Choose which version to keep.')}
+   if(disconnected)throw Error('Signed out in another tab.');
    if(!same(fresh,after))apply(after);
    link.base=accepted.profile;link.etag=accepted.etag;link.at=Date.now();conflict=null;
    return !same(fresh,after);
@@ -68,14 +77,14 @@ export function accountManager({data,persist,refresh,available=()=>true,currentT
  }
  async function run(action,code){
   if(running)return false;
-  if(!available()){show('Browser storage unavailable. Reload before syncing.');return false}
+  if(disconnected||!available()){show('Browser storage unavailable. Reload before syncing.');return false}
   const link=data.link;
   if(!link&&!['join','create'].includes(action))return false;
   if(link&&['join','create'].includes(action))return false;
   running=true;clearTimeout(timer);show('Syncing…');
   let redraw=false,ok=false;
   try{
-   if(!await currentTab())throw Error('Account changed in another tab. Reload this page to sync.');
+   if(disconnected||!await currentTab())throw Error('Account changed in another tab. Reload this page to sync.');
    const oldEtag=link?.etag;
    if(action==='join'||action==='create'){
     const auth=await credentials(code);
@@ -85,15 +94,16 @@ export function accountManager({data,persist,refresh,available=()=>true,currentT
      if(!same(snapshot(original),here()))throw Error('This Atlas changed while connecting. Try again.');
      data.atlas={keys:[],enabled:false,useModel:false};apply(result.profile);
     }
-    data.link={code,base:result.profile,etag:result.etag,at:Date.now(),original};
+    data.link={code,base:result.profile,etag:result.etag,at:Date.now(),original:action==='join'?original:null};
     redraw=true;
    }else if(action==='leave'||action==='delete'){
     if(action==='delete')await exchange(await credentials(link.code),'delete',null,link.etag,send);
-    data.atlas=link.original;delete data.link;conflict=null;redraw=true;
+    data.atlas=link.original||{keys:[],enabled:false,stretch:false};delete data.link;conflict=null;redraw=true;
    }else{
     redraw=await sync(link,await credentials(link.code),action);
    }
    if((redraw||link?.etag!==oldEtag)&&!await persist())throw Error('Browser storage failed. Reload before switching accounts.');
+   if(action==='leave'||action==='delete')tabs?.postMessage('signed-out');
    changedAt=Date.now();show('');ok=true;
   }catch(e){
    show(e.status||e.constructor===Error?e.message:'Connection unavailable. Your changes remain on this device.');
