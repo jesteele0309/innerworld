@@ -6,6 +6,7 @@ export const influences = {
 };
 export const limits = {direction:400, preferred:120, bookmarked:120, liked:120, disliked:120, interests:140, avoid:140};
 export const paths = ['refine', 'shift', 'surprise'];
+export const appearanceVotes = {liked:'Yes', disliked:'Not for me'};
 
 function mostFrequent(labels) {
   const counts = new Map();
@@ -29,8 +30,8 @@ export function tasteOf(data, art) {
     direction: data.defaults || '',
     preferred: data.taste.join(', '),
     bookmarked: mostFrequent(data.pins.flatMap(i => [art[i]?.type, art[i]?.color])),
-    liked: rated('Yes'),
-    disliked: rated('Not really'),
+    liked: rated(appearanceVotes.liked),
+    disliked: rated(appearanceVotes.disliked),
     interests: data.variations?.interests || '',
     avoid: data.variations?.avoid || ''
   };

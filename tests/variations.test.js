@@ -23,8 +23,8 @@ test('only selected, summarized taste signals can leave the browser',()=>{
   const work=(id,look,medium)=>({id,look,medium,...privateData,versions:[]});
   const data={
     ...privateData,pins:[0,7,4],taste:['Painting'],defaults:'Soft light',
-    variations:{interests:'Grain',avoid:'Neon'},s:work('a','Not really','Ink drawing'),
-    projects:[work('a','Yes','Watercolor'),work('b','Yes','Oil painting'),work('c','Not really','Automatic')]
+    variations:{interests:'Grain',avoid:'Neon'},s:work('a','Not for me','Ink drawing'),
+    projects:[work('a','Yes','Watercolor'),work('b','Yes','Oil painting'),work('c','Not for me','Automatic')]
   };
   const profile=tasteOf(data,art);
   assert.equal(profile.bookmarked,'Painting, Warm, Green');
@@ -37,10 +37,10 @@ test('only selected, summarized taste signals can leave the browser',()=>{
 });
 
 test('each rated version contributes its own style without duplicating the saved project',()=>{
-  const s={id:'current',active:'b',look:'Not really',versions:[
+  const s={id:'current',active:'b',look:'Not for me',versions:[
     {id:'a',look:'Yes',medium:'Oil painting',tone:'Light tones'},
-    {id:'b',look:'Not really',medium:'Automatic',tone:'Crisp edges'},
-    {id:'c',medium:'Photography'}
+    {id:'b',look:'Not for me',medium:'Automatic',tone:'Crisp edges'},
+    {id:'c',fit:'Not really',medium:'Photography'}
   ]};
   const profile=tasteOf({s,projects:[s],pins:[],taste:[]},art);
   assert.equal(profile.liked,'Oil painting, Light tones');

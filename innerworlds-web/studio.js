@@ -2,7 +2,7 @@ import {createSession,restoreSession,addVersion,roles,buildPrompt,draftEdit} fro
 import {art,localDay,todayArt,measure,palette,reading,photo,frame,studies,readImage,resize} from './engine.js';
 import {birthChart,skyForDay,skyRelation,PLACES} from './sky.js';
 import * as disk from './storage.js';
-import {sourceFor} from './variations.js';
+import {appearanceVotes,sourceFor} from './variations.js';
 import {openVariations} from './prompt-panel.js';
 const $=s=>document.querySelector(s),main=$('main'),dialog=$('dialog');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -148,7 +148,7 @@ function proof(){
  <details ${s.fit==='I see something different'?'open':''}><summary>Private reflection</summary>
  <p>Does this fit today?</p><div class="row wrap">${choices('fit',['Yes','Not really','I see something different'],s.fit)}</div>
  ${label('reflection','What do you see?','Only in this browser.',4000)}
- <p>Do you like how this looks?</p><div class="row">${choices('lookvote',['Yes','Not for me'],s.look)}</div>
+ <p>Do you like how this looks?</p><div class="row">${choices('lookvote',Object.values(appearanceVotes),s.look)}</div>
  </details></aside></div></div>`;
 }
 function choices(action,opts,current){return opts.map(c=>btn(action+':'+c,c,'',current===c?'primary':'soft',`aria-pressed="${current===c}"`)).join('')}

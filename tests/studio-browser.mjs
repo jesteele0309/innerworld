@@ -77,6 +77,7 @@ export async function checkStudio(browser){
   await page.getByLabel('Reference 1 role').selectOption('texture');
   await click('Analyze with AI');
   await page.getByLabel('Visual language').fill('Blue shadows; no flat white.');
+  await page.locator('dialog select[data-field="medium"]').selectOption('Ink drawing');
   await click('Done');
   await page.locator('#prompt').fill('Paint an original horse');
   await click('Create');await button('Reframe').waitFor();await fit();
@@ -133,6 +134,17 @@ export async function checkStudio(browser){
   assert.equal(await panel.locator('.pv-text').textContent(),longText.slice(0,795).trim());
   assert.ok(await panel.locator('.pv-text').evaluate(el=>el.scrollHeight<=el.clientHeight+1));
   await click('Show less');await click('Close prompt');
+  await page.getByText('Private reflection',{exact:true}).click();
+  await click('Not really');
+  await click('View prompt for Version 5');
+  assert.equal(await panel.getByText('Less liked',{exact:true}).count(),0,'fit is private, not an appearance rating');
+  await click('Close prompt');
+  await click('Not for me');
+  await click('View prompt for Version 5');
+  await panel.getByRole('switch').check();
+  const disliked=panel.locator('.pv-signals label').filter({hasText:'Less liked'});
+  assert.match(await disliked.innerText(),/Ink drawing/);
+  await click('Close prompt');
   assert.equal(rewrites.length,3,'inspecting a prompt must stay local');
   assert.deepEqual(errors,[]);
   console.log('Studio '+width+'px: 7 files, reading, direction correction, creation, crop, compare, failed edit, branch, reload, Folio, journal and optional chart passed');
