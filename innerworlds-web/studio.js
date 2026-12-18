@@ -1,3 +1,5 @@
+import {atlasView} from './atlas-view.js';
+import {atlasPicks,atlasDirection,activeCues,atlasEnabled} from './atlas.js';
 import {dailySelection} from './discovery.js';
 import {emotionView} from './emotion-view.js';
 import {region} from './detail.js';
@@ -12,6 +14,7 @@ import {openVariations} from './prompt-panel.js';
 const $=s=>document.querySelector(s),main=$('main'),dialog=$('dialog');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const iconPaths={
+ atlas:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 3c-6 5-6 13 0 18 6-5 6-13 0-18M3 12h18',
  plus:'M12 5v14M5 12h14',close:'M6 6l12 12M18 6L6 18',
  studio:'M12 3 3 8l9 5 9-5zM3 12l9 5 9-5M3 16l9 5 9-5',
  today:'M2 17h20M5 21h14M6 14a6 6 0 0 1 12 0M12 2v3M3 6l2 2M21 6l-2 2M2 12h1M21 12h1',
@@ -34,10 +37,18 @@ const id=()=>crypto.randomUUID(),blank=()=>({...createSession(),id:id(),aspect:'
 let data={s:blank(),projects:[],pins:[],boards:[],days:{},taste:[],sky:{},defaults:'',local:false};
 let s=data.s,legacy=[],prior=null,filter='All',order=[0,9,3,2,1,5,7,8,4,11,6,10],showPins=false,search='',comparing=false,peer=null,frameImage,pan,inputs=[],saving,toastTimer,volatile=false,working=false,requestError='',readingOpen=false;
 const active=()=>s.versions.find(v=>v.id===s.active);
-const route=()=>({discover:'today',patterns:'signature',signature:'signature',today:'today',folio:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
+const route=()=>({atlas:'atlas',discover:'today',patterns:'signature',signature:'signature',today:'today',folio:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
 const sync=()=>{data.s=s;clearTimeout(saving);if(!volatile)saving=setTimeout(flush,160)};
 async function flush(){
  clearTimeout(saving);data.s=s;
+ // Discard an approved mapping when its underlying private source is removed.
+ if(data.atlas?.keys?.length){
+  const current=activeCues(data,art).map(c=>c.key);
+  if(current.length!==data.atlas.keys.length){
+   data.atlas.keys=current;if(!current.length)data.atlas.enabled=false;
+   lastIdea=null;
+  }
+ }
  try{await disk.save(data);return true}
  catch{volatile=true;warning();return false}
 }
@@ -61,8 +72,8 @@ function go(name){
 }
 function header(){
  const section=route();
- document.title='INNERWORLD — '+({signature:'Signature',studio:'Studio',today:'Today',folio:'Folio'}[section]);
- $('nav').innerHTML=['studio','signature','today','folio'].map((n,i)=>`<a href="#${n}" ${section===n?'aria-current="page"':''}>${icon(n==='signature'?'mix':n)}${['Studio','Signature','Today','Folio'][i]}</a>`).join('');
+ document.title='INNERWORLD — '+({atlas:'Artistic DNA Atlas',signature:'Signature',studio:'Studio',today:'Today',folio:'Folio'}[section]);
+ $('nav').innerHTML=['studio','signature','atlas','today','folio'].map((n,i)=>`<a href="#${n}" ${section===n?'aria-current="page"':''}>${icon(n==='signature'?'mix':n)}${['Studio','Signature','Atlas','Today','Folio'][i]}</a>`).join('');
  $('#utilities').innerHTML=ib('settings','Preferences','prefs')+ib('profile','Your space','person','profile');
 }
 const dots=colors=>`<span class="swatches">${colors.map(c=>`<i title="${esc(c)}" style="background:${/^#[a-f0-9]{6}$/i.test(c)?c:'#fff'}"></i>`).join('')}</span>`;
@@ -138,6 +149,7 @@ function composer(){
  ${!local&&!working?`<div class="iw-ghost"></div><div class="row wrap blend-tools">
  ${btn('blend','Combine variations','mix','plain')}
  <label><input type="checkbox" id="autoIdea" ${data.autoIdea?'checked':''}> Auto-suggest with AI</label></div>
+ ${atlasDirection(data,art)?`<a class="dna-live-link" href="#atlas">Atlas active · Review influences →</a>`:''}
  <p class="hint">AI suggestions use the current prompt and enabled taste signals. Auto-suggest requests one set per new canvas or version.</p>`:''}
  <div class="row between actions"><div class="row">
  ${s.refs.length===7?btn('board','Save board','save','soft',busy):btn('upload',s.refs.length?'Add':'References','plus','soft',busy)}
@@ -155,8 +167,12 @@ function gallery(list=art){
  ${btn('ref:'+a.i,selected().includes(a.i)?'Added':'Reference',selected().includes(a.i)?'done':'plus','float')}
  </article>`).join('')}</div>`;
 }
+let atlasOffset=0;
 function filtered(){
- return order.map(i=>art[i]).filter(a=>(filter==='All'||filter===a.type||filter===a.color)&&(!showPins||data.pins.includes(a.i))&&[a.title,a.desc,a.theme,a.type,a.color].join(' ').toLowerCase().includes(search.toLowerCase().trim()));
+ const suggested=atlasPicks(data,art).slice(0,3).map(r=>r.index);
+ const arranged=suggested.length?[...new Set([...suggested,...order])]:order;
+ const start=suggested.length?atlasOffset%arranged.length:0;
+ return arranged.slice(start).concat(arranged.slice(0,start)).map(i=>art[i]).filter(a=>(filter==='All'||filter===a.type||filter===a.color)&&(!showPins||data.pins.includes(a.i))&&[a.title,a.desc,a.theme,a.type,a.color].join(' ').toLowerCase().includes(search.toLowerCase().trim()));
 }
 function updateWall(){
  const list=filtered();
@@ -300,7 +316,7 @@ function signaturePage(startPair){
 }
 let lastIdea;
 function render(){
- header();({studio,signature:signaturePage,today,folio}[route()])();
+ header();({studio,atlas:()=>atlasView({root:main,data,save:()=>{lastIdea=null;atlasOffset=0;return flush()}}),signature:signaturePage,today,folio}[route()])();
  const bar=main.querySelector('.iw-ghost'),field=$('#prompt');
  if(!bar||!field)return;
  const v=active(),key=s.id+':'+s.active;
@@ -354,7 +370,7 @@ function version(image,kind,name,model,extra={}){
  s.change='';if(!s.title)s.title=studyTitle(name);comparing=false;peer=null;requestError='';sync();
 }
 function request(action){
- return {action,aspect:s.aspect,direction:s.direction,keep:s.keep,change:s.change,
+ return {action,...(action!=='analyze'&&atlasDirection(data,art)?{atlas:atlasDirection(data,art)}:{}),aspect:s.aspect,direction:s.direction,keep:s.keep,change:s.change,
  intent:active()?s.intent:s.draft,taste:[s.medium!=='Automatic'?s.medium:'',data.defaults,profileFor(data,art).elements].filter(Boolean).join('. '),
  refs:s.refs.map(({role,image,details})=>({role,image,details}))};
 }
@@ -386,7 +402,8 @@ async function make(analyze=false){
 }
 async function local(){
  const colors=s.refs.length?palette(s.refs):active()?(await measure(active().image)).palette:(await measure(dailyContext(localDay()).pick.image)).palette;
- inputs=studies((active()?s.change:s.draft)||localDay(),colors,s.mark);
+ const accents=atlasEnabled(data)?activeCues(data,art).filter(c=>c.lane===2).map(c=>c.key):[];
+ inputs=studies((active()?s.change:s.draft)||localDay(),[...new Set([...accents,...colors])],s.mark);
  modal('Local studies',`<p>Four abstract compositions from your palette and phrase. Made on this device.</p>${dots(colors)}
  <div class="row">${choices('mark',['wash','grain','line'],s.mark)}</div>
  <div class="choices">${inputs.map((img,i)=>`<button data-act="study:${i}"><img src="${img}" alt="Study ${i+1}"></button>`).join('')}</div>`);
@@ -507,7 +524,7 @@ async function act(command,force=false){
  case 'pin':data.pins=data.pins.includes(+key)?data.pins.filter(i=>i!==+key):[+key,...data.pins];if(dialog.open)act('look:'+key);break;
  case 'pins':showPins=!showPins;break;
  case 'clear':showPins=false;filter='All';search='';break;
- case 'shuffle':order=order.slice(5).concat(order.slice(0,5));break;
+ case 'shuffle':if(atlasDirection(data,art))atlasOffset+=5;else order=order.slice(5).concat(order.slice(0,5));break;
  case 'taste':data.taste=data.taste.includes(a.type)?data.taste.filter(x=>x!==a.type):[...data.taste,a.type];settings();break;
  case 'boards':return boardList();
  case 'board':return namePrompt('Name this board','Untitled board','saveboard');

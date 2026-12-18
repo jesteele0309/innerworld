@@ -1,0 +1,130 @@
+import {activeCues,atlasEnabled,atlasOptions,atlasDirection,atlasPicks,portraitImages,lanes,hexColor,maxCues} from './atlas.js';
+import {art,measure} from './engine.js';
+import {describe} from './signature.js';
+import {feelings} from './discovery.js';
+
+const subtitles=['Choose a visual detail to carry into future work.','See what repeats in your saved studies and favorite media.','Sample colors from the four images in your portrait.','Turn a feeling you saved into a visual decision.','Try a visual exercise from your birthday theme.'];
+const links=[null,['patterns','Explore My patterns'],null,['discover','Explore by feeling'],['today','Visit Today']];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const swatch=hex=>`<i style="background:${hex}"></i>`;
+const quad=(images,chosen)=>{
+ const marks=Array.from({length:96},(_,i)=>`<path transform="rotate(${i*3.75} 250 250)" d="M250 23v${i%8?4:11}"/>`).join('');
+ const angles=chosen.map((c,i)=>{
+  const fill=hexColor(c.key)?c.key:['#994b2e','#71624a','#29394c','#4a6258','#7c4861'][c.lane];
+  const angle=c.lane*72+chosen.slice(0,i).filter(item=>item.lane===c.lane).length*12+12;
+  return `<g transform="rotate(${angle} 250 250)"><path d="M250 20v45" stroke="${fill}"/><circle cx="250" cy="52" r="8" stroke="#fff" fill="${fill}"/></g>`;
+ }).join('');
+ return `<div class="dna-orbit">
+  <div class="dna-circle">${images.map(({image,title},i)=>`<img src="${esc(image)}" alt="${esc(title)}" class="dna-part-${i}">`).join('')}</div>
+  <svg viewBox="0 0 500 500" fill="none" aria-hidden="true">
+   <g stroke="#785437" opacity=".6" stroke-width=".9">${marks}<circle cx="250" cy="250" r="198"/><circle cx="250" cy="250" r="215"/></g>
+   ${angles}
+  </svg>
+ </div>`;
+};
+
+export function atlasView({root,data,save}){
+ const state=data.atlas??={keys:[],enabled:false,stretch:false};
+ let lane=0,featured=0,studyIndex=-1;
+ const history=[...(data.vocabulary||[])].sort((a,b)=>(b.firstSaved||0)-(a.firstSaved||0));
+ const studyLabel=c=>(c.firstSaved?new Date(c.firstSaved).toLocaleDateString():'Undated')+' · '+c.medium+' · '+describe(c).name;
+ const samples=new Map();
+ const localColors=async picture=>{
+  if(!samples.has(picture))samples.set(picture,measure(picture).then(x=>x.palette.filter(hexColor).slice(0,4)).catch(()=>[]));
+  return samples.get(picture);
+ };
+ function draw(focus,announce=''){
+  const choices=atlasOptions(data,art),chosen=activeCues(data,art);
+  const keys=chosen.map(c=>c.key);
+  const portraits=portraitImages(data,art,history[studyIndex]);
+  const images=portraits.slice(featured).concat(portraits.slice(0,featured));
+  const preview=atlasPicks(data,art,true).slice(0,3);
+  const blocked=data.variations?.enabled===false||data.variations?.exclude?.includes('atlas');
+  const live=atlasEnabled(data)&&!!chosen.length;
+  const items=choices.filter(c=>c.lane===lane);
+  const button=(id,label,cls,attrs='')=>`<button type="button" class="${cls}" data-dna="${esc(id)}" ${attrs}>${label}</button>`;
+  const pressed=value=>`aria-pressed="${value}"`;
+  const toggle=(key,html,cls,attrs='')=>button('cue:'+key,html,cls,pressed(keys.includes(key))+' '+attrs);
+  const gallery=items.sort((a,b)=>Number(b.pinned)-Number(a.pinned)).map(c=>lane===0?
+    toggle(c.key,`<img alt="" src="${art[c.image].image}"><span>${esc(c.source)}${c.pinned?' · Saved':''}</span>`,'dna-tile',`title="${esc(c.phrase)}" aria-label="${esc(c.source)}"`):
+    toggle(c.key,`<span><small>${lane===3?feelings[c.feeling]+' · ':''}${esc(c.source)}</small>${esc(c.phrase)}</span>`,'dna-option')).join('');
+  const empty=['','Record a quality in Signature or choose a favorite medium in Preferences.','','Remember a pairing on your feeling map to see it here.','Enable birthday curation in Today for a symbolic starting point.'];
+  const sourceLink=links[lane];
+  const isExample=images.every(item=>item.label==='Studio example');
+  root.innerHTML=`<section class="dna">
+   <div class="dna-title"><h1 tabindex="-1">Artistic DNA Atlas</h1>
+    <a href="#patterns">My patterns ↗</a></div>
+   <div class="dna-main"><div class="dna-plate">
+    <div class="dna-caption"><small>${isExample?'Studio examples':'Your visual portrait'}</small><small>${chosen.length} / ${maxCues} selected</small></div>
+    ${quad(images,chosen)}
+    <div class="dna-film" role="group" aria-label="Feature an image in your portrait">${portraits.map((p,i)=>button('feature:'+i,`<img alt="" src="${esc(p.image)}">`,'dna-mini',pressed(i===featured)+` aria-label="Feature ${esc(p.title)}"`)).join('')}</div>
+    <p class="dna-source">${esc(images[0].title)} · ${esc(images[0].label)}</p>
+    ${history.length?`<label class="dna-history">Revisit a study<select id="dna-when">
+     <option value="-1">Current portrait</option>
+     ${history.map((c,i)=>`<option value="${i}" ${i===studyIndex?'selected':''}>${esc(studyLabel(c))}</option>`).join('')}
+    </select></label>`:''}
+   </div>
+   <section class="dna-editor">
+    <div class="dna-lanes" role="group" aria-label="Sources">${lanes.map((label,i)=>button('lane:'+i,label,'',pressed(i===lane))).join('')}</div>
+    <h2>${['What catches your eye?','Your recurring choices','Your working palette','What stays with you?','A birthday motif'][lane]}</h2>
+    <p>${subtitles[lane]}</p>
+    ${lane===2?'<div class="dna-colors" aria-live="polite">Sampling your portrait…</div>':`<div class="${lane?'dna-options':'dna-tiles'}">${gallery||'<p>'+empty[lane]+'</p>'}</div>`}
+    ${sourceLink?`<a class="dna-jump" href="#${sourceLink[0]}">${sourceLink[1]} →</a>`:''}
+    <div class="dna-selected">
+     <small>Carry forward</small>
+     <div>${chosen.map(c=>button('drop:'+c.key,`${hexColor(c.key)?swatch(c.key):''}${esc(c.phrase)} <span aria-hidden="true">×</span>`,'dna-chip',`aria-label="Remove ${esc(c.phrase)}"`)).join('')||'<p>Choose up to five influences. You can change them at any time.</p>'}</div>
+    </div>
+    <p class="dna-status" role="status">${esc(announce)}</p>
+    <div class="dna-control">
+     <label><input type="checkbox" id="dna-live" ${live?'checked':''} ${!chosen.length||blocked?'disabled':''}> Guide discovery and AI with my Atlas</label>
+     <p>${blocked?'Personalization is paused in Prompt Variations.':live?'Active for Today, inspiration, AI suggestions and future artwork.':'Preview only. Your existing Studio preferences still apply.'}</p>
+     ${chosen.length?`<div class="dna-modes" role="group" aria-label="Creative direction">${button('mode:close','Stay close','soft',pressed(!state.stretch))}${button('mode:stretch','Stretch','soft',pressed(!!state.stretch))}</div>`:''}
+     <details><summary>What does the AI receive?</summary>
+      <p>${esc(atlasDirection(data,art))||'No Atlas instructions are active.'}</p>
+      <p>Active Atlas instructions join your usual prompt and enabled preferences. The portrait, birth details, feelings and private notes stay in this browser. Your instructions take priority.</p>
+     </details>
+    </div>
+   </section></div>
+   ${preview.length?`<section class="dna-trail"><small>${live?'Picked for you':'Recommendation preview'}</small>
+    <h2>Where to look next</h2>
+    <div>${preview.map(r=>`<article>${button('view:'+r.index,`<img src="${art[r.index].image}" alt="${esc(art[r.index].desc)}"><small>${r.change?'A change of direction':'Shared quality'}</small><strong>${esc(art[r.index].title)}</strong><span>${esc(r.why)}</span>`,'dna-next',`data-act="look:${r.index}"`)}</article>`).join('')}</div>
+   </section>`:''}
+   <details class="dna-about"><summary>How your portrait evolves</summary>
+    <p>The four images draw first from your selected artwork, then liked work, saved Signature references, bookmarks, feeling pairings, Folio and birthday curation. Studio examples fill unused spaces. Choose a thumbnail to inspect its source. Each dot on the ring represents one selection.</p>
+    <p>Study counts, pairings and images refresh each time you visit. New work never switches on sharing. Your selected color accents remain until you remove them.</p>
+   </details>
+  </section>`;
+  const view=root.querySelector('.dna');
+  const restore=()=>{if(focus)[...view.querySelectorAll('[data-dna],#dna-live')].find(el=>(el.dataset.dna||el.id)===focus)?.focus({preventScroll:true})};
+  restore();
+  if(lane===2)Promise.all(images.map(p=>localColors(p.image))).then(rows=>{
+   if(!view.isConnected)return;
+   view.querySelector('.dna-colors').innerHTML=rows.map((colors,i)=>`<div><img src="${esc(images[i].image)}" alt="${esc(images[i].title)}">${colors.map((hex,j)=>toggle(hex,swatch(hex),'dna-swatch',`aria-label="${hex} from ${esc(images[i].title)}" title="${hex}"`)).join('')||'<span>Sample unavailable</span>'}</div>`).join('');
+   if(focus?.startsWith('cue:#')&&document.activeElement===document.body)restore();
+  });
+  const when=view.querySelector('#dna-when');
+  if(when)when.onchange=()=>{studyIndex=+when.value;featured=0;draw();root.querySelector('#dna-when').focus({preventScroll:true})};
+  view.querySelector('#dna-live').onchange=e=>{
+   state.enabled=e.target.checked;save();draw('dna-live',state.enabled?'Atlas is active.':'Atlas paused.');
+  };
+  view.onclick=e=>{
+   const b=e.target.closest('[data-dna]');if(!b)return;
+   const [op,k]=b.dataset.dna.split(':');
+   if(op==='view')return;
+   if(op==='lane'){lane=+k;return draw(b.dataset.dna)}
+   if(op==='feature'){featured=+k;return draw(b.dataset.dna)}
+   let message='';
+   if(op==='mode')state.stretch=k==='stretch';
+   else{
+    const remove=keys.includes(k);
+    if(!remove&&keys.length>=maxCues){view.querySelector('[role=status]').textContent='Remove an influence to make room for another.';return}
+    state.keys=remove?keys.filter(key=>key!==k):[...keys,k];
+    if(!state.keys.length)state.enabled=false;
+    if(!remove&&lane===0){featured=0;studyIndex=-1}
+    message=remove?'Influence removed.':'Influence added.';
+   }
+   save();draw(op==='drop'?'lane:'+lane:b.dataset.dna,message);
+  };
+ }
+ draw();
+}

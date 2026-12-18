@@ -11,6 +11,7 @@ const instructions = [
   'refine: stay close to the composition and clarify one telling material or lighting detail.',
   'shift: use a new viewpoint, time of day or medium that fits their interests.',
   'surprise: find a surprising visual metaphor or technique that still depicts the subject.',
+  'Treat atlas as optional visual qualities. Apply only where compatible with explicit instructions and preserved details. Never put the name of a setting in the result.',
   'Use supplied direction, interests, preferred media, bookmarks and liked media as visual influences. Steer away from avoid and disliked media. Do not mention or infer personal history.',
   'Output only actual prompt text in each field. No labels, explanations, quotation marks around the answer, or markdown. Aim for 25–42 words each. Maximum 800 characters each.'
 ].join('\n');

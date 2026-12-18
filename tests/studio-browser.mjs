@@ -302,7 +302,67 @@ export async function checkStudio(browser){
   await fit();
   assert.deepEqual(errors,[]);
   console.log('Studio '+width+'px: 7 files, reading, direction correction, creation, crop, compare, failed edit, branch, reload, Folio, journal and optional chart passed');
+  await page.getByRole('link',{name:'Atlas',exact:true}).click();
+  await page.locator('#dna-when').selectOption('1');
+  await page.getByText(/Revisited study/).waitFor();
+  await click('Practice');await page.getByText(/light · 2 studies/).waitFor();
+  await fit();assert.deepEqual(errors,[]);
   await page.close();
+  await checkAtlas(browser,width,server.address().port,img);
  }
  }finally{server.close()}
+}
+
+async function checkAtlas(browser,width,port,img){
+ const page=await browser.newPage({viewport:{width,height:844},hasTouch:width===390});
+ const errors=[],rewrites=[],paint=[];
+ page.on('pageerror',e=>{console.error(e);errors.push(e.message)});
+ page.setDefaultTimeout(7000);
+ const button=name=>page.getByRole('button',{name,exact:true});
+ const click=name=>button(name).click();
+ const go=name=>page.getByRole('link',{name,exact:true}).click();
+ const fit=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Atlas overflow '+width);
+ await page.route('**/api/rewrites',route=>{
+  rewrites.push(route.request().postDataJSON());
+  return route.fulfill({json:{ideas:['A figure by a window','A wide field','A tiny figure']}});
+ });
+ await page.route('**/api/paint',route=>{
+  paint.push(route.request().postDataJSON());
+  return route.fulfill({json:{image:img,model:'fixture'}});
+ });
+ await page.goto('http://127.0.0.1:'+port+'/#atlas');
+ await page.getByText('Studio examples',{exact:true}).waitFor();
+ assert.equal(await page.locator('.dna-circle img').count(),4);
+ assert.equal(await page.locator('#dna-live').isDisabled(),true);await fit();
+ await click('In the Blood');await click('Color');
+ const first=page.locator('.dna-swatch').first();
+ await first.waitFor();const accent=await first.getAttribute('title');
+ await first.click();await page.locator('.dna-chip').nth(1).waitFor();
+ await page.locator('.dna-mini').nth(1).click();
+ assert.equal(await page.locator('.dna-mini').nth(1).getAttribute('aria-pressed'),'true');
+ await fit();
+ const rec=page.locator('.dna-next strong').first();
+ const near=await rec.innerText();await click('Stretch');
+ const far=await rec.innerText();assert.notEqual(near,far);
+ assert.equal(await page.locator('#dna-live').isChecked(),false);
+ await page.locator('#dna-live').click();
+ await page.getByText(/Active for Today/).waitFor();
+ await go('Studio');await page.locator('#prompt').waitFor();
+ assert.equal(await page.locator('#matches .artwork').first().getAttribute('aria-label'),'Open '+far);
+ await go('Today');await page.getByText('Why this?',{exact:true}).click();
+ await page.getByText(/Your Atlas ·/).waitFor();
+ await go('Atlas');await page.reload();
+ await page.getByText(/Active for Today/).waitFor();await fit();
+ assert.equal(rewrites.length+paint.length,0);
+ await go('Studio');await click('Suggest with AI');await button('Use suggestion').waitFor();
+ assert.equal(await page.locator('#prompt').inputValue(),'');
+ assert.ok(rewrites[0].taste.atlas.includes(accent));assert.match(rewrites[0].taste.atlas,/indigo shadows/);
+ await click('Use suggestion');await click('Create');await button('Version 1').waitFor();
+ assert.equal(paint[0].atlas,rewrites[0].taste.atlas);
+ await go('Atlas');await page.locator('#dna-live').click();await page.getByText(/Preview only/).waitFor();
+ await go('Studio');await page.locator('#prompt').fill('Add a blue stripe');
+ await click('Apply edit');await button('Version 2').waitFor();
+ assert.equal(paint[1].atlas,undefined);assert.equal(paint[1].change,'Add a blue stripe');
+ assert.deepEqual(errors,[]);console.log('Atlas sources, color sampling, preview, recommendations, image requests and pause passed at '+width);
+ await page.close();
 }
