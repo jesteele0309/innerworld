@@ -55,7 +55,7 @@ const active=()=>s.versions.find(v=>v.id===s.active);
 const route=()=>({start:'start',evolution:'evolution',model:'model',train:'train',account:'account',atlas:'atlas',discover:'today',patterns:'signature',signature:'signature',today:'today',folio:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
 const sync=()=>{data.s=s;clearTimeout(saving);if(!volatile)saving=setTimeout(flush,160)};
 async function flush(){
- clearTimeout(saving);data.s=s;
+ clearTimeout(saving);saving=undefined;data.s=s;
  // Discard an approved mapping when its underlying private source is removed.
  if(data.atlas?.keys?.length){
   const current=savedCues(data,art).map(c=>c.key);
@@ -900,7 +900,10 @@ async function upload(files,importing=false){
  }
  go('studio');if(!importing)controls();
 }
+// Keep the debounce while typing, but start the IndexedDB write as soon
+// as a draft is committed. A pagehide transaction alone may be too late.
 document.addEventListener('change',({target:t})=>{
+ if(t.matches('textarea[data-field]')&&saving&&!volatile){flush();return}
  if(['upload','import'].includes(t.id)){upload([...t.files],t.id==='import').catch(fail);t.value='';return}
  if(t.name==='ws-choice'){
   const n=dialog.querySelectorAll('[name="ws-choice"]:checked').length;
