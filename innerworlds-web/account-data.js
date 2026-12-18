@@ -1,0 +1,61 @@
+import {pairs} from './learner.js';
+const encoding=new TextEncoder();
+function encode(bytes){
+ return btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+}
+function decode(s){
+ return Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),x=>x.charCodeAt(0));
+}
+export const newKey=()=>'iw1_'+encode(crypto.getRandomValues(new Uint8Array(32)));
+export async function credentials(code){
+ if(!/^iw1_[a-zA-Z0-9_-]{43}$/.test(code))throw Error('Check the artist key, including iw1_.');
+ const bytes=decode(code.slice(4));
+ if(encode(bytes)!==code.slice(4))throw Error('Check the end of the key.');
+ const root=await crypto.subtle.importKey('raw',bytes,'HKDF',false,['deriveBits']);
+ const derive=purpose=>crypto.subtle.deriveBits({name:'HKDF',hash:'SHA-256',salt:encoding.encode('innerworld.account.v1'),info:encoding.encode(purpose)},root,256);
+ const token=encode(await derive('authenticate'));
+ const key=await crypto.subtle.importKey('raw',await derive('encrypt'),'AES-GCM',false,['encrypt','decrypt']);
+ return {token,key};
+}
+export async function seal(key,profile){
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const ciphertext=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,encoding.encode(JSON.stringify(profile)));
+ return encode(iv)+'.'+encode(ciphertext);
+}
+export async function openProfile(key,blob){
+ const [iv,body]=blob.split('.');
+ const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(iv)},key,decode(body));
+ const raw=JSON.parse(new TextDecoder().decode(clear));
+ if(raw.v!==1)throw Error('Update INNERWORLD to open this account.');
+ return snapshot(raw);
+}
+const valid=/^(?:art(?:[0-9]|1[01])|#[a-f0-9]{6}|birth(?:[0-9]|1[01])|feeling(?:[0-9]|1[01])|practice-(?:light|composition|texture|palette)|medium-(?:Painting|Photography|Print|Collage|Architecture|Object))$/i;
+// The complete cloud allowlist. Refit the model from these decisions on each device.
+export function snapshot(atlas={}){
+ const keys=Array.isArray(atlas.keys)?atlas.keys.filter(k=>typeof k==='string'&&valid.test(k)):[];
+ const votes={};
+ for(const [id,pair] of pairs.entries())if(pair.includes(atlas.votes?.[id]))votes[id]=atlas.votes[id];
+ return {v:1,keys:[...new Set(keys)].slice(0,5),stretch:atlas.stretch===true,
+  epoch:typeof atlas.epoch==='string'&&/^[0-9a-f-]{36}$/.test(atlas.epoch)?atlas.epoch:'',votes};
+}
+export const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+export function merge(base,local,remote){
+ const out=snapshot(remote);
+ if(local.stretch!==base.stretch)out.stretch=local.stretch;
+ // Respect removals on either side and combine independent additions.
+ out.keys=[...new Set([...remote.keys,...local.keys])].filter(k=>!base.keys.includes(k)||local.keys.includes(k)&&remote.keys.includes(k));
+ if(out.keys.length>5)return null;
+ if(local.epoch!==remote.epoch){
+  // Never reintroduce old votes after an explicit model reset.
+  if(remote.epoch===base.epoch){out.epoch=local.epoch;out.votes=local.votes}
+  else if(local.epoch!==base.epoch)return null;
+ }else{
+  for(const i of pairs.keys()){
+   const a=local.votes[i],b=remote.votes[i],before=base.votes[i];
+   if(a===before)continue;
+   if(b!==before&&a!==b)return null;
+   if(a===undefined)delete out.votes[i];else out.votes[i]=a;
+  }
+ }
+ return snapshot(out);
+}

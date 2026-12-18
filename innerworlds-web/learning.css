@@ -1,0 +1,31 @@
+.learning{max-width:1150px}
+.learning h1{font-size:clamp(2.6rem,4.6vw,4.8rem);margin:10px 0 14px}
+.learn-layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);gap:clamp(26px,5vw,82px)}
+.learn-layout>*{min-width:0}
+.learn-layout aside{border-left:1px solid var(--rule);padding-left:clamp(24px,3vw,52px)}
+.learn-layout h2{margin-top:12px}
+.learn-pair,.learn-strip{display:grid;grid-template-columns:1fr 1fr;gap:clamp(10px,1.5vw,22px);margin:24px 0 12px}
+.learn-strip{grid-template-columns:repeat(3,1fr);gap:6px}
+.learn-pick,.learn-strip button{display:block;text-align:left;min-width:0}
+.learn-pick span{display:flex;align-items:baseline;gap:10px;padding:14px 0;font:500 clamp(1.2rem,2vw,1.8rem)/1.1 var(--book)}
+.learning img{width:100%;display:block;object-fit:cover;aspect-ratio:4/5}
+.learn-strip img{aspect-ratio:1}
+.learning button:hover img{outline:2px solid #864125;outline-offset:3px}
+.learning details{border-top:1px solid var(--rule);padding:14px 0;margin:18px 0}
+.learning summary{cursor:pointer}
+.learning label,.learn-vote{display:flex;align-items:center;gap:12px;font-size:.95rem;margin:20px 0 10px}
+.learn-vote{justify-content:space-between}
+.learning input[type=checkbox]{width:20px;height:20px;accent-color:#813e25;flex:none}
+.account{max-width:940px}
+.account .learn-layout{grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--rule);padding-top:20px;margin-top:28px}
+.account p,.learn-state{margin-bottom:16px;max-width:75ch}
+.learn-state{color:#813e25}
+.account input:not([type=checkbox]){display:block;font:15px/1.5 monospace;width:100%;padding:12px;border:1px solid #b6afa6;background:#fff;margin-bottom:14px;border-radius:6px}
+.account .primary,.account .soft{min-height:44px}
+.account button:disabled{cursor:default;opacity:.55}
+@media(max-width:760px){
+ .learn-layout,.account .learn-layout{grid-template-columns:minmax(0,1fr)}
+ .learn-layout aside{border-left:0;border-top:1px solid var(--rule);padding:18px 0 0}
+ .learning .dna-title{gap:2px 12px}
+ .learning .dna-title a{display:block;padding:10px 0}
+}

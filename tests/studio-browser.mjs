@@ -310,6 +310,7 @@ export async function checkStudio(browser){
   await page.close();
   await checkAtlas(browser,width,server.address().port,img);
  }
+ await checkSync(browser,server.address().port);
  }finally{server.close()}
 }
 
@@ -365,4 +366,53 @@ async function checkAtlas(browser,width,port,img){
  assert.equal(paint[1].atlas,undefined);assert.equal(paint[1].change,'Add a blue stripe');
  assert.deepEqual(errors,[]);console.log('Atlas sources, color sampling, preview, recommendations, image requests and pause passed at '+width);
  await page.close();
+}
+
+async function checkSync(browser,port){
+ const accounts=new Map(),errors=[];
+ let revision=0;
+ const setup=async width=>{
+  const page=await browser.newPage({viewport:{width,height:844}});
+  page.setDefaultTimeout(6500);
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('dialog',d=>d.accept());
+  await page.route('**/api/sync',route=>{
+   const req=route.request(),auth=req.headers().authorization;
+   const {action,body,etag}=req.postDataJSON(),row=accounts.get(auth);
+   assert.match(auth,/^Bearer [\w-]{43}$/);
+   if(body)assert.match(body,/^[\w-]{16}\.[\w-]+$/);
+   if(action==='read')return route.fulfill({status:row?200:404,json:row||{}});
+   if(action!=='create'&&etag!==row?.etag)return route.fulfill({status:409,json:{}});
+   if(action==='delete'){accounts.delete(auth);return route.fulfill({json:{removed:true}})}
+   const next={etag:String(++revision),body};accounts.set(auth,next);
+   return route.fulfill({json:{etag:next.etag}});
+  });
+  return page;
+ };
+ const a=await setup(390),b=await setup(1366);
+ const go=async (page,hash)=>page.goto('http://127.0.0.1:'+port+'/#'+hash);
+ const fit=async page=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ const synced=async page=>page.locator('[data-sync-status]').filter({hasText:/Synced/}).waitFor();
+ await go(a,'train');await a.locator('[data-pick]').first().waitFor();await fit(a);
+ for(let i=0;i<3;i++)await a.locator('[data-pick]').first().click();
+ await a.locator('#apply-model').check();
+ const terms=await a.locator('aside h2').innerText();
+ await go(a,'account');const key=await a.locator('#artist-key').inputValue();await fit(a);
+ await a.locator('#saved-key').check();await a.locator('[data-account=create]').click();await synced(a);
+ await go(b,'account');await b.locator('#join-key').fill(key);
+ await b.getByRole('button',{name:'Link this device'}).click();await synced(b);
+ await go(b,'train');assert.equal(await b.locator('aside h2').innerText(),terms);
+ assert.equal(await b.locator('#apply-model').isChecked(),false);
+ await b.locator('[data-pick]').first().click();
+ await go(b,'account');await b.getByText(/4 comparisons/).waitFor();
+ await b.locator('[data-account=sync]').click();await synced(b);
+ await a.locator('[data-account=sync]').click();await a.getByText(/4 comparisons/).waitFor();await synced(a);
+ await go(a,'train');await a.reload();await synced(a);
+ assert.equal(await a.locator('#apply-model').isChecked(),true);
+ await a.locator('#history summary').click();await a.locator('#reset-model').click();
+ await a.getByText('Choose 3 more').waitFor();await synced(a);
+ await b.locator('[data-account=sync]').click();await b.getByText(/0 comparisons/).waitFor();
+ await b.locator('[data-account=delete]').click();await b.locator('#join-key').waitFor();
+ assert.equal(accounts.size,0);assert.deepEqual(errors,[]);
+ await a.close();await b.close();console.log('Two-device encrypted sync, local consent, model reconstruction, reset and deletion passed');
 }

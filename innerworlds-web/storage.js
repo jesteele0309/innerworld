@@ -12,13 +12,36 @@ function operation(db,table,fn,mode='readonly'){
   tx.oncomplete=()=>resolve(q.result);tx.onabort=()=>reject(tx.error);
  });
 }
-let db;
+let db,revision,queue=Promise.resolve();
 export async function load(){
  db=await open('innerworld.studio.2',true);
- return operation(db,'items',t=>t.get('workspace'));
+ const data=await operation(db,'items',t=>t.get('workspace'));
+ revision=data?.accountRevision;
+ return data;
 }
+export async function current(){
+ return (await operation(db,'items',t=>t.get('accountRevision')))===revision;
+}
+// Atomically fence off stale tabs after a link, account edit or sign-out.
 export function save(data){
- return operation(db,'items',t=>t.put(data,'workspace'),'readwrite');
+ const work=queue.then(()=>new Promise((resolve,reject)=>{
+  const tx=db.transaction('items','readwrite'),table=tx.objectStore('items');
+  const check=table.get('accountRevision');
+  let next=revision,stale=false;
+  check.onsuccess=()=>{
+   if(check.result!==revision){stale=true;tx.abort();return}
+   if(data.link||revision){
+    next=data.link?crypto.randomUUID():undefined;
+    if(next)table.put(next,'accountRevision');else table.delete('accountRevision');
+    data.accountRevision=next;
+   }
+   table.put(data,'workspace');
+  };
+  tx.oncomplete=()=>{revision=next;resolve()};
+  tx.onabort=()=>reject(stale?Error('stale'):tx.error);
+ }));
+ queue=work.catch(()=>{});
+ return work;
 }
 export async function earlier(){
  const list=await indexedDB.databases?.();

@@ -1,3 +1,4 @@
+import {modelFor} from './learner.js';
 import {birthday} from './birthday.js';
 
 // The index identifies a curated reference. Only the phrase, never the source,
@@ -82,6 +83,18 @@ export function atlasOptions(data,art){
  for(const v of data.atlas?.keys||[]){
   if(hexColor(v))add(v,2,['Accent '+v,colorMatches(v)],'Chosen color');
  }
+ // A linked device may have no local study, date or pairing behind a selection.
+ for(const key of data.atlas?.imported||[]){
+  if(!data.atlas.keys.includes(key)||cues.some(c=>c.key===key))continue;
+  const source='Synced choice';
+  if(key.startsWith('practice-')&&!excluded.has('elements')&&practiceCues[key.slice(9)])add(key,1,practiceCues[key.slice(9)],source);
+  if(key.startsWith('medium-')&&!excluded.has('preferred')){
+   const medium=key.slice(7),matches=art.filter(a=>a.type===medium).map(a=>a.i);
+   if(matches.length)add(key,1,[medium+' as a visual influence',matches],source);
+  }
+  if(key.startsWith('birth')&&birthCues[key.slice(5)])add(key,4,birthCues[key.slice(5)],source);
+  if(key.startsWith('feeling')&&feelingCues[key.slice(7)])add(key,3,feelingCues[key.slice(7)],source,{feeling:+key.slice(7)});
+ }
  return cues;
 }
 
@@ -101,21 +114,25 @@ export function atlasEnabled(data){
 export function atlasDirection(data,art,preview=false){
  if(!data.atlas?.enabled||(!preview&&!atlasEnabled(data)))return '';
  const cues=activeCues(data,art);
- if(!cues.length)return '';
+ const model=modelFor(data);
+ if(!cues.length&&!model)return '';
  const lead=data.atlas.stretch?'Keep these qualities and try a different medium or viewpoint. ':'';
- return lead+cues.map(c=>c.phrase).join('. ')+'.';
+ const phrases=cues.map(c=>c.phrase);
+ if(model)phrases.push('Learned preferences for '+model.terms.join(', '));
+ return lead+phrases.join('. ')+'.';
 }
 export function atlasPicks(data,art,preview=false){
  if(!preview&&!atlasEnabled(data))return [];
  const cues=activeCues(data,art);
- if(!cues.length)return [];
+ const model=modelFor(data);
+ if(!cues.length&&!model)return [];
  const rows=art.map(a=>{
   const shared=cues.filter(c=>c.matches.includes(a.i));
   return {a,shared,source:cues.some(c=>c.image===a.i)};
  });
- const near=rows.filter(r=>!r.source).sort((a,b)=>b.shared.length-a.shared.length||a.a.i-b.a.i);
- const matches=near.filter(r=>r.shared.length);
- const related=matches.map(r=>({index:r.a.i,why:r.shared[0].phrase,change:false}));
+ const near=rows.filter(r=>!r.source).sort((a,b)=>b.shared.length-a.shared.length||(model?model.scores[b.a.i]-model.scores[a.a.i]:0)||a.a.i-b.a.i);
+ const matches=near.filter(r=>r.shared.length||model);
+ const related=matches.map(r=>({index:r.a.i,why:r.shared[0]?.phrase||'Your model · '+model.terms.join(', '),change:false}));
  const anchor=matches[0]||near[0];
  const far=near.slice().reverse().find(r=>!r.shared.length&&r.a.type!==anchor?.a.type)||near.at(-1);
  const other=related.filter(r=>r.index!==far?.a.i);
@@ -124,7 +141,7 @@ export function atlasPicks(data,art,preview=false){
   if(r!==far&&!r.shared.length)other.push({index:r.a.i,why:'Translate a chosen detail into '+r.a.type.toLowerCase(),change:true});
  }
  if(!far)return related;
- const shift={index:far.a.i,why:'Try '+far.a.type.toLowerCase()+' with '+cues[0].phrase,change:true};
+ const shift={index:far.a.i,why:'Try '+far.a.type.toLowerCase()+' with '+(cues[0]?.phrase||model.terms[0]),change:true};
  return data.atlas.stretch?[shift,...other.slice(0,2)]:[...other.slice(0,2),shift];
 }
 
@@ -138,6 +155,8 @@ export function portraitImages(data,art,study=null){
  const ref=i=>typeof i==='number'?art[i]:i;
  if(study)for(const id of study.pair)add(ref(id),'Revisited study');
  for(const cue of activeCues(data,art))if(cue.lane===0)add(art[cue.image],'Chosen artwork');
+ const model=modelFor(data);
+ if(model)add(art[model.scores.indexOf(Math.max(...model.scores))],'Model favorite');
  const projects=data.s?[data.s,...(data.projects||[]).filter(p=>p.id!==data.s.id)]:data.projects||[];
  for(const project of projects){
   const v=project.versions?.find(v=>v.id===project.active);

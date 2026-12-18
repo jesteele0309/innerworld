@@ -1,3 +1,5 @@
+import {accountManager} from './account.js';
+import {accountView,trainerView} from './learning-view.js';
 import {atlasView} from './atlas-view.js';
 import {atlasPicks,atlasDirection,activeCues,savedCues,atlasEnabled} from './atlas.js';
 import {dailySelection} from './discovery.js';
@@ -37,7 +39,7 @@ const id=()=>crypto.randomUUID(),blank=()=>({...createSession(),id:id(),aspect:'
 let data={s:blank(),projects:[],pins:[],boards:[],days:{},taste:[],sky:{},defaults:'',local:false};
 let s=data.s,legacy=[],prior=null,filter='All',order=[0,9,3,2,1,5,7,8,4,11,6,10],showPins=false,search='',comparing=false,peer=null,frameImage,pan,inputs=[],saving,toastTimer,volatile=false,working=false,requestError='',readingOpen=false;
 const active=()=>s.versions.find(v=>v.id===s.active);
-const route=()=>({atlas:'atlas',discover:'today',patterns:'signature',signature:'signature',today:'today',folio:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
+const route=()=>({train:'train',account:'account',atlas:'atlas',discover:'today',patterns:'signature',signature:'signature',today:'today',folio:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
 const sync=()=>{data.s=s;clearTimeout(saving);if(!volatile)saving=setTimeout(flush,160)};
 async function flush(){
  clearTimeout(saving);data.s=s;
@@ -45,12 +47,16 @@ async function flush(){
  if(data.atlas?.keys?.length){
   const current=savedCues(data,art).map(c=>c.key);
   if(current.length!==data.atlas.keys.length){
-   data.atlas.keys=current;if(!current.length)data.atlas.enabled=false;
+   data.atlas.keys=current;if(!current.length&&!data.atlas.useModel)data.atlas.enabled=false;
    lastIdea=null;
   }
  }
- try{await disk.save(data);return true}
- catch{volatile=true;warning();return false}
+ try{await disk.save(data);manager?.schedule();return true}
+ catch(e){
+  volatile=true;warning();
+  if(e?.message==='stale')$('#warn').textContent='Your account changed in another tab. Reload this tab to resume saving and sync.';
+  return false;
+ }
 }
 function warning(){
  if(!$('#warn'))$('header').insertAdjacentHTML('afterend','<p id="warn" role="alert">Storage unavailable or full. Changes are in this tab only. Download images before leaving.</p>');
@@ -72,8 +78,8 @@ function go(name){
 }
 function header(){
  const section=route();
- document.title='INNERWORLD — '+({atlas:'Artistic DNA Atlas',signature:'Signature',studio:'Studio',today:'Today',folio:'Folio'}[section]);
- $('nav').innerHTML=['studio','signature','atlas','today','folio'].map((n,i)=>`<a href="#${n}" ${section===n?'aria-current="page"':''}>${icon(n==='signature'?'mix':n)}${['Studio','Signature','Atlas','Today','Folio'][i]}</a>`).join('');
+ document.title='INNERWORLD — '+({train:'Train my model',account:'Artist account',atlas:'Artistic DNA Atlas',signature:'Signature',studio:'Studio',today:'Today',folio:'Folio'}[section]);
+ $('nav').innerHTML=['studio','signature','atlas','today','folio'].map((n,i)=>`<a href="#${n}" ${(section===n||n==='atlas'&&['account','train'].includes(section))?'aria-current="page"':''}>${icon(n==='signature'?'mix':n)}${['Studio','Signature','Atlas','Today','Folio'][i]}</a>`).join('');
  $('#utilities').innerHTML=ib('settings','Preferences','prefs')+ib('profile','Your space','person','profile');
 }
 const dots=colors=>`<span class="swatches">${colors.map(c=>`<i title="${esc(c)}" style="background:${/^#[a-f0-9]{6}$/i.test(c)?c:'#fff'}"></i>`).join('')}</span>`;
@@ -314,9 +320,10 @@ function signaturePage(startPair){
   }
  });
 }
-let lastIdea;
+let lastIdea,manager;
 function render(){
- header();({studio,atlas:()=>atlasView({root:main,data,save:()=>{lastIdea=null;atlasOffset=0;return flush()}}),signature:signaturePage,today,folio}[route()])();
+ const props={root:main,data,manager,save:()=>{lastIdea=null;atlasOffset=0;return flush()}};
+ header();({studio,account:()=>accountView(props),train:()=>trainerView(props),atlas:()=>atlasView(props),signature:signaturePage,today,folio}[route()])();
  const bar=main.querySelector('.iw-ghost'),field=$('#prompt');
  if(!bar||!field)return;
  const v=active(),key=s.id+':'+s.active;
@@ -501,7 +508,7 @@ async function act(command,force=false){
   s[previousDraft.field]=previousDraft.text;previousDraft=null;sync();render();$('#prompt').focus();return;
  case 'removeDetail':data.elements.splice(+key,1);lastIdea=null;sync();settings();return;
  case 'settings':return settings();
- case 'profile':return modal('Your space',`<p>${data.projects.length} saved works · ${data.boards.length} moodboards</p><p>Saved on this browser, with no account sync. Sharing sends only the selected image.</p><div class="fields">${btn('archive','Open Folio','folio')}${btn('settings','Preferences','prefs')}${btn('sky','Birth chart','today')}${link('world','Earlier artwork & backups')}${link('explore','Museum collection')}</div>`);
+ case 'profile':return modal('Your space',`<p>${data.projects.length} saved works · ${data.boards.length} moodboards</p><p>Artwork stays in this browser. Sharing sends only the selected image.</p><a class="soft" href="#account">Artist account &amp; Atlas sync</a><p></p><div class="fields">${btn('archive','Open Folio','folio')}${btn('settings','Preferences','prefs')}${btn('sky','Birth chart','today')}${link('world','Earlier artwork & backups')}${link('explore','Museum collection')}</div>`);
  case 'archive':go('folio');return;
  case 'controls':case 'direction':return controls();
  case 'brief':return modal('Visual brief',`<textarea id="brief" readonly>${esc(buildPrompt(request(v?'edit':'generate')))}</textarea><p class="hint">Copy this for Midjourney. Attach your images separately, then import a result to continue here.</p><div class="row">${btn('copy','Copy brief','','primary')}${btn('import','Import result','image')}</div>`);
@@ -636,7 +643,12 @@ document.addEventListener('visibilitychange',()=>{
 });
 async function start(){
  try{const stored=await disk.load();if(stored){Object.assign(data,stored);s=data.s}}catch{volatile=true;warning()}
- render();
+ manager=accountManager({data,persist:flush,available:()=>!volatile,currentTab:disk.current,refresh:()=>{
+  lastIdea=null;atlasOffset=0;
+  if(['train','atlas','account'].includes(route())||(!working&&!dialog.open&&!document.querySelector('dialog[open]')&&
+   !document.activeElement.closest('textarea,input,select')&&['studio','today'].includes(route())&&location.hash!=='#discover'))render();
+ }});
+ render();manager.check();
  if(location.hash==='#sky')skySettings();
  const old=await disk.earlier();legacy=old.legacy;prior=old.prior;
  if(route()==='folio')render();

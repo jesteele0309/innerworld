@@ -1,3 +1,4 @@
+import {modelFor} from './learner.js';
 import {activeCues,savedCues,atlasEnabled,atlasOptions,atlasDirection,atlasPicks,portraitImages,lanes,hexColor,maxCues} from './atlas.js';
 import {art,measure} from './engine.js';
 import {describe} from './signature.js';
@@ -41,7 +42,8 @@ export function atlasView({root,data,save}){
   const images=portraits.slice(featured).concat(portraits.slice(0,featured));
   const preview=atlasPicks(data,art,true).slice(0,3);
   const blocked=data.variations?.enabled===false||data.variations?.exclude?.includes('atlas');
-  const live=atlasEnabled(data)&&!!active.size;
+  const model=modelFor(data),hasDirection=!!active.size||!!model;
+  const live=atlasEnabled(data)&&hasDirection;
   const items=choices.filter(c=>c.lane===lane);
   const button=(id,label,cls,attrs='')=>`<button type="button" class="${cls}" data-dna="${esc(id)}" ${attrs}>${label}</button>`;
   const pressed=value=>`aria-pressed="${value}"`;
@@ -54,7 +56,7 @@ export function atlasView({root,data,save}){
   const isExample=images.every(item=>item.label==='Studio example');
   root.innerHTML=`<section class="dna">
    <div class="dna-title"><h1 tabindex="-1">Artistic DNA Atlas</h1>
-    <a href="#patterns">My patterns ↗</a></div>
+    <div class="row wrap"><a href="#train">Train my model →</a><a href="#account">Artist account</a><a href="#patterns">My patterns ↗</a></div></div>
    <div class="dna-main"><div class="dna-plate">
     <div class="dna-caption"><small>${isExample?'Studio examples':'Your visual portrait'}</small><small>${chosen.length} / ${maxCues} selected</small></div>
     ${quad(images,chosen)}
@@ -77,9 +79,10 @@ export function atlasView({root,data,save}){
     </div>
     <p class="dna-status" role="status">${esc(announce)}</p>
     <div class="dna-control">
-     <label><input type="checkbox" id="dna-live" ${state.enabled?'checked':''} ${!state.enabled&&(!active.size||blocked)?'disabled':''}> Guide discovery and AI with my Atlas</label>
-     <p>${blocked||chosen.length&&!active.size?'Personalization is paused in Prompt Variations.':live?'Active for Today, inspiration, AI suggestions and future artwork.':'Preview only. Your existing Studio preferences still apply.'}</p>
-     ${chosen.length?`<div class="dna-modes" role="group" aria-label="Creative direction">${button('mode:close','Stay close','soft',pressed(!state.stretch))}${button('mode:stretch','Stretch','soft',pressed(!!state.stretch))}</div>`:''}
+     <label><input type="checkbox" id="dna-live" ${state.enabled?'checked':''} ${!state.enabled&&(!hasDirection||blocked)?'disabled':''}> Guide discovery and AI with my Atlas</label>
+     <p>${blocked||chosen.length&&!hasDirection?'Personalization is paused in Prompt Variations.':live?'Active for Today, inspiration, AI suggestions and future artwork.':'Preview only. Your existing Studio preferences still apply.'}</p>
+     ${model?`<a href="#train">Model · ${model.terms.join(', ')}</a>`:''}
+     ${chosen.length||model?`<div class="dna-modes" role="group" aria-label="Creative direction">${button('mode:close','Stay close','soft',pressed(!state.stretch))}${button('mode:stretch','Stretch','soft',pressed(!!state.stretch))}</div>`:''}
      <details><summary>What does the AI receive?</summary>
       <p>${esc(atlasDirection(data,art))||'No Atlas instructions are active.'}</p>
       <p>Active Atlas instructions join your usual prompt and enabled preferences. The portrait, birth details, feelings and private notes stay in this browser. Your instructions take priority.</p>
@@ -91,7 +94,7 @@ export function atlasView({root,data,save}){
     <div>${preview.map(r=>`<article>${button('view:'+r.index,`<img src="${art[r.index].image}" alt="${esc(art[r.index].desc)}"><small>${r.change?'A change of direction':'Shared quality'}</small><strong>${esc(art[r.index].title)}</strong><span>${esc(r.why)}</span>`,'dna-next',`data-act="look:${r.index}"`)}</article>`).join('')}</div>
    </section>`:''}
    <details class="dna-about"><summary>How your portrait evolves</summary>
-    <p>The four images draw first from your selected artwork, then liked work, saved Signature references, bookmarks, feeling pairings, Folio and birthday curation. Studio examples fill unused spaces. Choose a thumbnail to inspect its source. Each dot on the ring represents one selection.</p>
+    <p>The four images draw first from your selected artwork, then your model favorite, liked work, saved Signature references, bookmarks, feeling pairings, Folio and birthday curation. Studio examples fill unused spaces. Choose a thumbnail to inspect its source. Each dot on the ring represents one selection.</p>
     <p>Study counts, pairings and images refresh each time you visit. New work never switches on sharing. Your selected color accents remain until you remove them.</p>
    </details>
   </section>`;
@@ -120,7 +123,8 @@ export function atlasView({root,data,save}){
     const remove=keys.includes(k);
     if(!remove&&keys.length>=maxCues){view.querySelector('[role=status]').textContent='Remove an influence to make room for another.';return}
     state.keys=remove?keys.filter(key=>key!==k):[...keys,k];
-    if(!state.keys.length)state.enabled=false;
+    if(remove&&state.imported)state.imported=state.imported.filter(key=>key!==k);
+    if(!state.keys.length&&!model)state.enabled=false;
     if(!remove&&lane===0){featured=0;studyIndex=-1}
     message=remove?'Influence removed.':'Influence added.';
    }
