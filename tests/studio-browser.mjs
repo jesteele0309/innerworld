@@ -311,6 +311,7 @@ export async function checkStudio(browser){
   await checkAtlas(browser,width,server.address().port,img);
  }
  await checkSync(browser,server.address().port);
+ for(const width of [390,1366])await checkWorkspace(browser,server.address().port,width);
  await checkImageTraining(browser,server.address().port);
  await checkRetraining(browser,server.address().port);
  await checkCurator(browser,server.address().port);
@@ -761,4 +762,65 @@ async function checkEvolution(page,key){
  await el('.dna-title a[href="#model"]').click();
  await el('#rt-switch').waitFor();assert.ok(await el('#im-use').isChecked());
  console.log('Matched pair, recovery, visual split, selected traits, pause and removal passed');
+}
+
+async function checkWorkspace(browser,port,width){
+ const page=await browser.newPage({viewport:{width,height:844},hasTouch:width===390});
+ const calls=[],errors=[];
+ const el=selector=>page.locator(selector);
+ const tab=async name=>{
+  await el('.ws-tab[data-act="wsPanel:'+name+'"]').click();
+  await el('.ws-tab[data-act="wsPanel:'+name+'"][aria-pressed="true"]').waitFor();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow '+name+' '+width);
+ };
+ const value=()=>el('#prompt').inputValue();
+ page.setDefaultTimeout(8000);
+ page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
+ await page.route('**/api/**',route=>{calls.push(route.request().url());return route.fulfill({status:403})});
+ await page.goto('http://127.0.0.1:'+port+'/#studio');
+ await el('#prompt').fill('Keep the ivory muzzle');
+ await el('[data-act=wsFocus]').click();assert.ok(!await el('.ws-directory').isVisible());
+ await el('[data-act=wsFocus]').click();
+ await tab('today');await el('#ws-feel').selectOption({label:'Wonder'});
+ await el('[data-act="wsPhrase:0"]').click();
+ assert.match(await value(),/^Keep the ivory muzzle\n/);
+ await el('[data-act=undoPrompt]').click();
+ await tab('atlas');await tab('explore');
+ await el('[data-act="ref:0"].float').click();
+ await el('[data-ws-role="0"]').selectOption('texture');
+ await el('.ws-tray [data-act=board]').click();
+ await el('#name').fill('First studies');await el('[data-act=saveboard]').click();
+ await page.keyboard.press('Escape');
+ await el('[data-act="wsRemove:0"]').click();
+ await tab('boards');await el('[data-act="wsBoard:0"]').click();await el('[data-act="wsBoard:0"]').click();
+ assert.equal(await el('.ws-ref').count(),1);
+ assert.equal(await el('[data-ws-role="0"]').inputValue(),'texture');
+ await tab('explore');
+ for(const i of [1,2,3]){
+  await el('[data-act="ref:'+i+'"].float').click();
+  await el('[data-ws-role="'+i+'"]').waitFor();
+ }
+ await el('[data-act=blend]').click();await el('[name=ws-choice]').first().check();await el('[name=ws-choice]').last().check();
+ await el('[data-act="wsMix:refs"]').click();
+ await el('.iw-blend[open]').waitFor();assert.equal(await el('.blend-grid img').count(),2);
+ await page.keyboard.press('Escape');
+ await el('nav a[href="#today"]').click();
+ await el('#canvas-context a').click();assert.equal(await value(),'Keep the ivory muzzle');
+ await el('#import').setInputFiles(path('art/study-5.webp'));
+ await el('[aria-label="Version 1"]').waitFor();
+ await el('[data-act=crop]').click();await el('[data-act=applycrop]').click();
+ await el('[aria-label="Version 2"]').waitFor();
+ await el('#prompt').fill('Retain this draft');await el('[aria-label="Version 1"]').click();
+ assert.equal(await value(),'');
+ await el('#prompt').fill('Alternate angle');await el('[aria-label="Version 2"]').click();
+ assert.equal(await value(),'Retain this draft');
+ await el('[data-act=keep]').click();await el('#name').fill('New piece');await el('[data-act=saved]').click();
+ await page.getByText('Saved to Folio in this browser.').waitFor();
+ await tab('folio');await el('[data-act="wsBorrow:0"]').click();
+ await el('[data-ws-role="4"]').waitFor();
+ await tab('canvas');assert.equal(await value(),'Retain this draft');
+ await el('.ws-branches summary').click();assert.equal(await el('.ws-branches button').count(),2);
+ await page.reload();await el('[aria-label="Version 1"]').click();assert.equal(await value(),'Alternate angle');
+ assert.deepEqual(calls,[]);assert.deepEqual(errors,[]);
+ await page.close();console.log('Unified workspace, local inspiration, canvas continuity, board merge, selective mix and version drafts passed at '+width);
 }
