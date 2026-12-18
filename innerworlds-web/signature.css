@@ -1,0 +1,38 @@
+.signature{max-width:1380px;margin:auto;padding:clamp(22px,4vw,58px) 0;overflow-wrap:anywhere}
+.sig-top,.sig-row,.sig-opts{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.sig-top{justify-content:space-between;border-bottom:1px solid var(--rule);padding-bottom:18px;margin-bottom:32px}
+.sig-top>span,.signature small{font:600 .72rem/1.5 "Helvetica Neue",Arial,sans-serif;color:#904026;letter-spacing:.12em;text-transform:uppercase}
+.sig-layout{display:grid;grid-template-columns:minmax(0,1.56fr) minmax(320px,1fr);gap:clamp(28px,4vw,72px)}
+.sig-images{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sig-images figure{min-width:0}
+.sig-art{display:block;width:100%;position:relative;cursor:crosshair;background:#efece4;overflow:hidden}
+.sig-art img{display:block;width:100%;height:auto}
+.sig-art i{position:absolute;transform:translate(-50%,-50%);width:40%;height:40%;border:2px solid white;box-shadow:0 0 0 1px #27231b99,0 0 0 100vw #16151255;border-radius:3px;pointer-events:none}
+.sig-images figcaption{color:var(--ink);font:500 1.55rem/1.15 var(--book);margin:13px 0}
+.sig-images select{display:block;width:100%;min-width:0;text-overflow:ellipsis}
+.sig-images button.plain{display:inline-flex;color:#81432d;padding:0 6px}
+.signature h1{font-size:clamp(2.8rem,4.4vw,4.8rem);outline:none}
+.signature p,.sig-caption{line-height:1.55;color:var(--muted);margin:12px 0 16px}
+.signature .sig-caption{font-size:.85rem;max-width:52ch}
+.signature .sig-opts[hidden]{display:none}
+.sig-opts button[aria-pressed=true]{background:#253144;color:white;border-color:#253144}
+.signature details{margin:14px 0}.signature summary{font-size:.92rem;cursor:pointer;color:#864125}
+.signature details .sig-opts{margin-top:12px}
+.signature label{display:grid;gap:7px;margin:16px 0;font-size:.96rem}
+.signature input:not([type=checkbox]),.signature select,.signature textarea{max-width:100%;width:100%;border-radius:10px;font-size:1rem;line-height:1.45;background:white;padding:11px 12px;border:1px solid #cfcac0}
+.signature textarea{min-height:142px;resize:vertical;font-size:1rem;line-height:1.5}
+.signature textarea::placeholder{color:#67665e;opacity:1}
+.sig-note{padding:21px;background:#f0ede5;margin:20px 0}
+.sig-note em{font:italic 1.1rem/1.42 Georgia,serif}
+.signature .sig-check,.sig-check{display:flex;align-items:center;gap:9px}
+.sig-check input{width:18px;height:18px;accent-color:#85391e;flex:none}
+.sig-library{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(278px,100%),1fr));gap:28px;margin-top:26px}
+.sig-library img{object-fit:cover;width:100%;aspect-ratio:1}
+.sig-library small{display:block;margin:14px 0 5px}
+.sig-library h2{font-size:2.2rem}
+.signature button:disabled{cursor:default;opacity:.5}
+.signature a{text-decoration:underline;justify-content:start;color:#844125;margin-bottom:10px}
+.sig-entry{margin:10px auto 0;color:#88452b;text-decoration:underline;text-underline-offset:4px;min-height:42px}
+@media(min-width:711px) and (max-width:1050px){header nav a{min-width:0;padding:0 7px}header nav a svg{display:none}}
+@media(max-width:900px){.sig-layout{grid-template-columns:minmax(0,1fr);gap:15px}.signature{max-width:650px}.sig-top{margin-bottom:15px}.sig-images figcaption{font-size:1.25rem}.signature .sig-caption{margin:4px 0}.signature h1{font-size:2.65rem}}
+@media(max-width:710px){header nav{gap:0}header nav a{flex-direction:column;gap:3px;font-size:.77rem;padding:0 2px}.sig-images{gap:8px}.sig-images select{font-size:.9rem;padding:8px}.sig-top>span{letter-spacing:.04em;font-size:.66rem}.sig-top{gap:6px;margin-bottom:12px;padding-bottom:12px}.sig-top .soft{font-size:.82rem;padding:0 10px}.signature{padding-top:16px}.signature input:not([type=checkbox]){font-size:16px}.sig-layout{align-items:start}}

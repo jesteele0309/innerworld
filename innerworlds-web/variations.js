@@ -1,10 +1,11 @@
 // These are the only personalization signals the text model can receive.
 // Use labels and local counts, never entire projects, image data, or private notes.
+import {sigTaste} from './signature.js';
 export const influences = {
-  direction: 'Art direction', preferred: 'Favorite media', bookmarked: 'Bookmarks',
+  elements:'Chosen details', direction: 'Art direction', preferred: 'Favorite media', bookmarked: 'Bookmarks',
   liked: 'Liked work', disliked: 'Less liked', interests: 'Draw from', avoid: 'Avoid'
 };
-export const limits = {direction:400, preferred:120, bookmarked:120, liked:120, disliked:120, interests:140, avoid:140};
+export const limits = {elements:220,direction:400, preferred:120, bookmarked:120, liked:120, disliked:120, interests:140, avoid:140};
 export const paths = ['refine', 'shift', 'surprise'];
 export const appearanceVotes = {liked:'Yes', disliked:'Not for me'};
 
@@ -27,6 +28,7 @@ export function tasteOf(data, art) {
     });
   }));
   return {
+    elements:[...new Set([...sigTaste(data.vocabulary),...[...(data.elements||[])].sort((a,b)=>b.count-a.count).map(x=>x.label)])].slice(0,5).join(', '),
     direction: data.defaults || '',
     preferred: data.taste.join(', '),
     bookmarked: mostFrequent(data.pins.flatMap(i => [art[i]?.type, art[i]?.color])),

@@ -1,3 +1,4 @@
+@import url("./blend.css");
 @import url("./prompt-panel.css");
 *{box-sizing:border-box}
 :root{--ink:#232320;--muted:#686864;--rule:#dfded9;--paper:#faf9f6;--book:"Cormorant Garamond",Georgia,serif;--pad:clamp(24px,4.5vw,90px);color:var(--ink);background:var(--paper);font:16px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif}

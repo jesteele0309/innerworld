@@ -58,7 +58,7 @@ async function copy(button,text) {
   }
 }
 
-export function openVariations({source,data,savePreferences,use,request=generate,preview=false}) {
+export function openVariations({source,data,savePreferences,use,combine,request=generate,preview=false}) {
   const view = document.createElement('dialog');
   view.className='pv-panel';
   view.setAttribute('aria-labelledby','pv-title');
@@ -113,7 +113,7 @@ export function openVariations({source,data,savePreferences,use,request=generate
               <button class="primary pv-generate">${icon('magic')}Get 3 ideas</button></div>
           </div>
           <div class="pv-use" hidden>
-            <button class="soft pv-copy">${icon('copy')}Copy</button>
+            <button class="pv-combine" hidden>Combine</button><button class="soft pv-copy">${icon('copy')}Copy</button>
             <button class="primary pv-apply">${source.edit?'Use in edit':'Use prompt'} ${icon('arrow')}</button>
           </div>
           <span role="status" class="pv-status"></span>
@@ -124,6 +124,11 @@ export function openVariations({source,data,savePreferences,use,request=generate
   const personal=q('#pv-personal'),remember=q('#pv-save'),keep=q('#pv-keep');
   const title=q('#pv-title'),error=q('[role="alert"]'),submit=q('.pv-generate');
   const original=q('.pv-text');
+  let signals={};
+  if(combine){
+    q('.pv-combine').hidden=false;
+    q('.pv-combine').onclick=()=>combine(ideas,locked,signals,close);
+  }
   let ideas=[],selected=0,controller=null,locked='';
   q('.pv-art img').src=source.image;
   q('.pv-art img').alt=source.title;
@@ -292,7 +297,7 @@ export function openVariations({source,data,savePreferences,use,request=generate
       if(!Array.isArray(next)||next.length!==3||next.some(s=>typeof s!=='string'||!s.trim()||s.length>800||!s.includes(input.keep)))throw Error('results');
       if(!personal.checked)savePreferences({...data.variations,enabled:false});
       else savePreferences(remember.checked?{interests,avoid,exclude}:null);
-      ideas=next;locked=input.keep;selected=0;
+      signals=input.taste;ideas=next;locked=input.keep;selected=0;
       showIdeas();
     } catch(e) {
       if (!view.open)return;

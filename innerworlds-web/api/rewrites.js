@@ -66,7 +66,8 @@ export async function rewrite(request, key, send) {
       signal:AbortSignal.timeout(28000),
       body:JSON.stringify({
         model:'openai/gpt-5-mini', reasoning_effort:'minimal', max_completion_tokens:1800,
-        messages:[{role:'system',content:instructions},{role:'user',content:JSON.stringify(input)}],
+        messages:[{role:'system',content:instructions+' Treat elements as previously chosen visual details, subordinate to the current prompt and avoid list.'+
+          (body.recommend===true?' For this recommendation, refine should be your single strongest direction for this artist, based on the supplied preferences. Put it first. Keep each idea concise (under 32 words).':'')},{role:'user',content:JSON.stringify(input)}],
         response_format:{type:'json_schema',json_schema:{name:'variations',strict:true,schema}}
       })
     });

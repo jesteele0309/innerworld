@@ -1,0 +1,32 @@
+.iw-blend,.iw-blend *{box-sizing:border-box}
+dialog.iw-blend{width:min(1060px,96vw);max-width:none;max-height:94dvh;margin:auto;border:0;border-radius:20px;padding:clamp(16px,3vw,36px);background:#faf9f6;color:#27251f;font:15px/1.45 "Helvetica Neue",Arial,sans-serif;overflow:auto}
+.iw-blend::backdrop{background:#14110cc2}
+.iw-blend h2,.iw-blend h3{font:normal clamp(32px,4vw,48px)/1.15 Georgia,serif;margin:6px 0}
+.iw-blend h3{font-size:21px;margin:12px 0}
+.iw-blend small,.blend-review,.iw-ghost{color:#91432a}
+.iw-blend small{letter-spacing:.16em}
+.blend-title,.blend-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.blend-bottom{flex-wrap:wrap;margin-top:14px}
+.blend-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin:20px 0}
+.blend-grid img{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#edeae5}
+.blend-grid section{min-width:0;overflow-wrap:anywhere}
+.iw-blend button,.iw-ghost button{font:500 14px/1.3 Arial,sans-serif;color:inherit;background:transparent;border:0;cursor:pointer;min-height:38px;padding:6px}
+.iw-blend .blend-title button{font-size:26px}
+.blend-grid button,.iw-blend details button{display:inline-block;border:1px solid #c9c5bc;border-radius:18px;margin:0 4px 6px 0;padding:7px 11px;max-width:100%;overflow-wrap:anywhere}
+.blend-grid button[aria-pressed=true]{color:white;background:#91432a;border-color:#91432a}
+.blend-grid button[aria-pressed=true]::before{content:"✓ "}
+.iw-blend textarea,.blend-grid input{display:block;width:100%;border:1px solid #cdc9c0;border-radius:10px;padding:12px;background:white;font:16px/1.45 Arial;color:inherit;margin-top:6px}
+.iw-blend input[type=checkbox]{width:17px;height:17px;accent-color:#91432a;vertical-align:middle}
+.iw-blend .blend-apply{background:#24241f;color:white;border-radius:24px;padding:13px 22px}
+.blend-review{border-top:1px solid #ddd7cf;padding:14px 0;overflow-wrap:anywhere}
+.iw-blend p{margin:6px 0 12px;color:#645e56}
+.iw-blend summary{cursor:pointer;margin:8px 0}
+.iw-ghost:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;font-size:13px}
+.iw-ghost [hidden],.iw-ghost[hidden]{display:none!important}
+.iw-ghost button:hover{text-decoration:underline}
+@media(max-width:660px){.blend-grid{grid-template-columns:1fr}.blend-grid img{float:left;width:36%;margin:0 12px 8px 0}.blend-grid input{clear:both}.iw-blend h3{margin-top:0}.blend-bottom .blend-apply{width:100%}}
+.blend-tools{font-size:13px;color:#655e53;justify-content:space-between}
+.blend-tools label{display:flex;align-items:center;gap:5px}
+.blend-tools input{width:16px;height:16px;accent-color:#91432a}
+.composer .blend-tools+p{font-size:12px;margin:4px 0 10px}
+.pv-panel .pv-use{flex-wrap:wrap}
