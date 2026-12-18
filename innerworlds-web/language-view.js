@@ -49,7 +49,7 @@ export function languageView({root,data,save,apply}){
      <input id="ml-title" maxlength="80" name="title" value="${esc(current?.title||source.title)}" placeholder="Untitled study">
      ${Object.keys(limits).map(field).join('')}
      <label for="ml-lens">What would you like to explore next?</label>
-     <select id="ml-lens" name="lens">${Object.entries(lenses).map(([k,l])=>`<option value="${k}" ${current?.lens===k?'selected':''}>${l.label}</option>`).join('')}</select>
+     <select id="ml-lens" name="lens"><option value="">Choose a focus</option>${Object.entries(lenses).map(([k,l])=>`<option value="${k}" ${current?.lens===k?'selected':''}>${l.label}</option>`).join('')}</select>
      <div data-hint="lens"></div>
      <label class="ml-use"><input id="ml-use" type="checkbox" ${current?.use?'checked':''}>
       <span>Use these details in my Atlas, discovery and AI requests</span></label>

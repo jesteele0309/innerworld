@@ -26,3 +26,5 @@
 .ml-saved strong{font:500 1.8rem/1.05 var(--book)}
 .ml-saved button:hover strong{text-decoration:underline}
 @media(max-width:740px){.ml-layout{grid-template-columns:minmax(0,1fr);margin-top:18px}.ml-image img{aspect-ratio:4/3;max-height:42vh}.ml h1{margin-top:14px}}
+.ml-summary{margin:26px 0;padding:20px clamp(16px,3vw,36px);border-left:3px solid #394c60;background:#eceff0}
+.ml-summary a{justify-content:flex-start}

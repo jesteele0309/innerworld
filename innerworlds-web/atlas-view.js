@@ -105,7 +105,7 @@ export function atlasView({root,data,save}){
      </details>
     </div>
    </section></div>
-   <div class="ev-entry"><a href="#meaning">Meaning &amp; technique →</a><p>${language?esc(language.evidence):'Teach your Atlas what a motif means to you and how you want the work to feel.'}</p></div>
+   <div class="ml-summary"><a href="#meaning">Meaning &amp; technique →</a><p>${language?esc(language.evidence):'Teach your Atlas what a motif means to you and how you want the work to feel.'}</p></div>
    <div class="ev-entry"><a href="#evolution">Model Evolution Studio →</a><p>${direction?(using&&live?'In your prompts · ':'Saved · ')+direction:'Compare two studies and carry your favorite qualities into future briefs.'}</p></div>
    ${changeCard(data)}
    ${memories.length?`<section class="cu-history">
