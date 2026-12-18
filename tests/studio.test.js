@@ -59,3 +59,23 @@ test('branch from original, edge crop, deterministic daily art and palette',()=>
  assert.notEqual(todayArt('2026-12-15'),todayArt('2026-12-16'));
  assert.match(reading([{stats:sample(new Uint8Array([255,0,0,255]))}]),/#ff0000/);
 });
+
+test('comparison sends two pictures with fixed instructions and returns only checked qualities',async()=>{
+ const qualities=['Broken line','Lost edges','Raking light'].map(name=>({name,a:'A soft edge',b:'A fine edge',role:'texture',prompt:'Vary pressure.',test:'Try twice.'}));
+ const body={action:'compare',refs:refs.slice(0,2).map(r=>({...r,details:'SECRET'})),parent:refs[2].image,note:'SECRET',intent:'SECRET'};
+ let count=0,out=JSON.stringify({qualities:qualities.map(q=>({...q,extra:'discard'}))});
+ const fixture=async(url,{body:raw})=>{
+  count++;const payload=JSON.parse(raw);
+  assert.match(url,/responses$/);assert.equal(payload.store,false);
+  assert.doesNotMatch(raw,/SECRET/);assert.equal(payload.text.format.strict,true);
+  assert.deepEqual(payload.input[0].content.slice(1).map(p=>p.image_url),body.refs.map(r=>r.image));
+  return Response.json({output:[{content:[{type:'output_text',text:out}]}]});
+ };
+ for(const bad of [refs.slice(0,1),refs.slice(0,3)])assert.equal((await handle(request({...body,refs:bad}),'key',fixture)).status,400);
+ assert.equal(count,0);
+ assert.deepEqual(await (await handle(request(body),'key',fixture)).json(),{qualities});
+ for(out of ['invalid','{"qualities":[]}',JSON.stringify({qualities:qualities.map(q=>({...q,role:'unsafe'}))})]){
+  assert.equal((await handle(request(body),'key',fixture)).status,502);
+ }
+ assert.equal(count,4);
+});

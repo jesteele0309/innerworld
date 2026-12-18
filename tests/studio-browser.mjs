@@ -18,7 +18,7 @@ export async function checkStudio(browser){
  try{
  for(const width of [390,1366]){
   const page=await browser.newPage({viewport:{width,height:844},hasTouch:width===390});
-  const errors=[],calls=[];
+  const errors=[],calls=[],comparisons=[];
   page.on('pageerror',e=>{console.error(e);errors.push(e.message)});
   page.setDefaultTimeout(6000);
   const button=name=>page.getByRole('button',{name,exact:true});
@@ -26,7 +26,15 @@ export async function checkStudio(browser){
   const fit=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'overflow on '+width);
   const img='data:image/webp;base64,'+(await readFile(path('art/study-0.webp'))).toString('base64');
   await page.route('**/api/paint',async route=>{
-    const body=route.request().postDataJSON();calls.push(body);
+    const body=route.request().postDataJSON();
+    if(body.action==='compare'){
+     comparisons.push(body);
+     if(comparisons.length===1)return route.fulfill({status:429,json:{error:'limit'}});
+     return route.fulfill({json:{qualities:['Broken line','Warm rim','Soft edges'].map(name=>({
+      name,a:'Dry edges',b:'Uneven ink',prompt:'Vary the line weight.',role:'texture',test:'Lift the tool.'
+     }))}});
+    }
+    calls.push(body);
     if(body.change==='fail edit')return route.fulfill({status:429,json:{error:'limit'}});
     await route.fulfill({json:body.action==='analyze'?{direction:'AI sample reading',model:'fixture'}:{image:img,model:'fixture'}});
   });
@@ -52,6 +60,11 @@ export async function checkStudio(browser){
   assert.equal(await button('Use in Studio →').isDisabled(),true);
   await click('Another');await click('Use suggestion');
   assert.match(await sigBrief.inputValue(),/photograph.*Move closer/);
+  const photograph=await sigBrief.inputValue();
+  await click('← Back');await page.locator('#sig-medium').selectOption('Painting');await click('Write a brief →');
+  assert.equal(await sigBrief.inputValue(),'');assert.match(await sigBrief.getAttribute('placeholder'),/painting/);
+  await click('← Back');await page.locator('#sig-medium').selectOption('Photography');await click('Write a brief →');
+  assert.equal(await sigBrief.inputValue(),photograph);
   await click('Record what worked');
   await page.getByLabel('Private note',{exact:true}).fill('private example');
   await click('Save to vocabulary');
@@ -191,6 +204,33 @@ export async function checkStudio(browser){
   assert.match(await disliked.innerText(),/Ink drawing/);
   await click('Close prompt');
   assert.equal(rewrites.length,5,'inspecting a prompt must stay local');
+  await page.getByRole('link',{name:'Signature',exact:true}).click();
+  await click('← Back');await click('← Back');await click('Shrink detail A');
+  const outline=page.locator('.sig-art i').first();
+  assert.equal(await outline.evaluate(el=>el.style.width),'30%');
+  const sourceWidth=await page.locator('.sig-art img').first().evaluate(img=>img.decode().then(()=>img.naturalWidth));
+  assert.equal(comparisons.length,0);
+  await click('Find words with AI');await page.getByText(/AI limit reached/).waitFor();
+  assert.equal(await button('Explore this →').isEnabled(),true);
+  await click('Find words with AI');await page.getByText('Broken line',{exact:true}).waitFor();await fit();
+  const compare=comparisons[1];
+  assert.deepEqual(Object.keys(compare).sort(),['action','refs']);assert.equal(compare.refs.length,2);
+  for(const ref of compare.refs)assert.deepEqual(Object.keys(ref),['image']);
+  const croppedWidth=await page.evaluate(async src=>{const im=new Image();im.src=src;await im.decode();return im.naturalWidth},compare.refs[0].image);
+  assert.equal(croppedWidth,Math.round(sourceWidth*.3));
+  await page.getByText('Broken line',{exact:true}).click();await click('Explore this →');
+  await page.getByText(/Lift the tool/).waitFor();await click('Write a brief →');
+  assert.match(await sigBrief.getAttribute('placeholder'),/Vary the line weight/);
+  assert.equal(await sigBrief.inputValue(),'');
+  await click('Personalize with AI');
+  await page.waitForFunction(value=>document.querySelector('#sig-brief')?.placeholder===value,options[0]);
+  await click('Another');assert.equal(await sigBrief.getAttribute('placeholder'),options[1]);
+  assert.equal(await sigBrief.inputValue(),'');await click('Use suggestion');
+  assert.equal(await sigBrief.inputValue(),options[1]);
+  await click('← Back');await click('← Back');await click('Clear detail A');
+  assert.equal(await page.locator('.sig-finding').count(),0);
+  assert.equal(await button('Explore this →').isDisabled(),true);
+  await fit();
   assert.deepEqual(errors,[]);
   console.log('Studio '+width+'px: 7 files, reading, direction correction, creation, crop, compare, failed edit, branch, reload, Folio, journal and optional chart passed');
   await page.close();

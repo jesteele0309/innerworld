@@ -1,3 +1,4 @@
+import {region,changeMedium} from './detail.js';
 // The artist chooses the reading. These examples never classify an upload.
 export const studies=[
  {pair:[2,11],question:'What draws you to these two?',choices:['light','motion','red']},
@@ -35,13 +36,14 @@ export function freshStudy(index=0){
 }
 export function describe(s){
  const d=details[s.choice],m=materials[s.medium],i=Object.keys(materials).indexOf(s.medium);
- const name=s.words.trim()||d?.[1]||'';
+ const finding=s.findings?.[s.selected];
+ const name=s.words.trim()||finding?.name||d?.[1]||'';
  if(!name||!m)return null;
- const core=d?d[4]:'Explore '+name+'.';
- const focus=s.words.trim()&&d?' '+s.words.trim()+'.':'';
- const test=d?tests[s.choice][i]:'Try “'+name+'” once, then make its opposite.';
+ const core=finding?.prompt||(d?d[4]:'Explore '+name+'.');
+ const focus=s.words.trim()&&(d||finding)&&name!==(finding?.name||d?.[1])?' '+s.words.trim()+'.':'';
+ const test=finding?.test||(d?tests[s.choice][i]:'Try “'+name+'” once, then make its opposite.');
  const alternatives=['',' Move closer until the subject becomes almost abstract.',' Use a surprising viewpoint and simplify the background.'];
- return {name,role:d?.[2]||'visual language',term:d?.[1]||name,exercise:m[1]+' '+test,
+ return {name,role:finding?.role||d?.[2]||'visual language',term:finding?.name||d?.[1]||name,exercise:m[1]+' '+test,
   prompt:'Create '+m[0]+'. '+core+focus+alternatives[s.version%3],
   question:d?.[5]||'Which attempt feels more like your own work?'};
 }
@@ -56,22 +58,28 @@ export function sigTaste(cards=[]){
 }
 const esc=v=>String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const btn=(key,label,css='soft',attrs='')=>`<button class="${css}" type="button" data-sig="${key}" ${attrs}>${esc(label)}</button>`;
-export function signature({root,data,art,save,readImage,send,request,personal,editing}){
+export function signature({root,data,art,save,readImage,send,request,compareImages,personal,editing}){
  let s=data.signature??=freshStudy(),pending=null;
  const cards=data.vocabulary??=[];
  const set=state=>{s=data.signature=state;save();draw(true)};
  const get=i=>typeof i==='number'?art[i]:i;
  const q=sel=>root.querySelector(sel);
  const info=()=>describe(s);
+ const inputs=()=>s.pair.map((id,j)=>({image:get(id).image,point:s.points[j]}));
+ const cues=f=>`<span><b>A</b> ${esc(f.a)}</span><span><b>B</b> ${esc(f.b)}</span>`;
  function sources(){
   return s.pair.map((id,i)=>{
-   const a=get(id),p=s.points[i];
-   return `<figure><button class="sig-art" data-sig="point:${i}" aria-label="Mark a detail on ${esc(a.title)}" aria-pressed="${!!p}">
-    <img alt="${esc(a.desc)}" src="${esc(a.image)}">${p?`<i style="left:${p.x}%;top:${p.y}%"></i>`:''}</button>
-    <figcaption>${esc(a.title)}</figcaption>
-    ${s.step===0?`<select aria-label="Reference ${i+1}" data-source="${i}">${typeof id!=='number'?'<option value="">Your image</option>':''}${art.map(a=>`<option value="${a.i}" ${a.i===id?'selected':''}>${esc(a.title)}</option>`).join('')}</select>
-    ${btn('upload:'+i,'Upload','plain')}<input hidden type="file" accept="image/jpeg,image/png,image/webp" id="sig-file-${i}">`:''}
-    ${p?btn('clear:'+i,'Clear detail','plain'):''}</figure>`
+   const a=get(id),p=region(s.points[i]),letter=i?'B':'A';
+   const picture=`<img alt="${esc(a.desc)}" src="${esc(a.image)}">${p?`<i style="left:${p.x}%;top:${p.y}%;width:${p.size}%;height:${p.size}%"></i>`:''}`;
+   const sizes=p?`<div class="sig-size">
+    ${btn('less:'+i,'−','soft',`aria-label="Shrink detail ${letter}" ${p.size===10?'disabled':''}`)}
+    <span>${p.size}%</span>
+    ${btn('more:'+i,'+','soft',`aria-label="Enlarge detail ${letter}" ${p.size===90?'disabled':''}`)}
+    ${btn('clear:'+i,'Clear','plain',`aria-label="Clear detail ${letter}"`)}</div>`:'';
+   return `<figure>${s.step===0?`<button class="sig-art" data-sig="point:${i}" aria-label="Mark a detail on ${esc(a.title)}" aria-pressed="${!!p}">${picture}</button>`:`<div class="sig-art">${picture}</div>`}
+    <figcaption><small>${letter}</small> ${esc(a.title)}</figcaption>
+    ${s.step===0?`${sizes}<select aria-label="Reference ${i+1}" data-source="${i}">${typeof id!=='number'?'<option value="">Your image</option>':''}${art.map(a=>`<option value="${a.i}" ${a.i===id?'selected':''}>${esc(a.title)}</option>`).join('')}</select>
+    ${btn('upload:'+i,'Upload','plain',`aria-label="Upload reference ${letter}"`)}<input hidden type="file" accept="image/jpeg,image/png,image/webp" id="sig-file-${i}">`:''}</figure>`
   }).join('');
  }
  function draw(focus=false){
@@ -79,13 +87,21 @@ export function signature({root,data,art,save,readImage,send,request,personal,ed
   const u=info(),step=s.step,st=studies[s.index],d=details[s.choice];
   const opts=[...new Set([...st.choices,...Object.keys(details)])];
   const choice=k=>btn('choose:'+k,details[k][0],'soft',`aria-pressed="${k===s.choice}"`);
+  const finding=s.findings?.[s.selected];
+  const suggestions=(s.findings||[]).map((f,i)=>`<button type="button" class="sig-finding" data-sig="finding:${i}" aria-pressed="${s.selected===i}">
+   <strong>${esc(f.name)}</strong>${cues(f)}</button>`).join('');
   const compare=step===0?`<h1 tabindex="-1">${esc(s.pair.every((v,i)=>v===st.pair[i])?st.question:'What catches your eye?')}</h1>
-    <p>Point to a detail, choose a quality or describe it your way.</p>
+    <p>Choose a quality or ask for words to describe what you see.</p>
+    <div class="sig-lookup">
+     ${suggestions?`<small>AI observations · Choose one</small>${suggestions}`:`${btn('compare','Find words with AI')}
+     <p class="sig-caption">Sends ${s.points.map((p,i)=>(p?'the marked area of ':'all of ')+(i?'B':'A')).join(' and ')} for comparison. Your notes stay private.</p>`}
+     <span role="status"></span>
+    </div>
     <div class="sig-opts">${opts.slice(0,3).map(choice).join('')}</div>
     <details ${opts.slice(3).includes(s.choice)?'open':''}><summary>More qualities</summary><div class="sig-opts">${opts.slice(3).map(choice).join('')}</div></details>
     <label>Your words<input id="sig-words" maxlength="90" placeholder="Something else I notice…" value="${esc(s.words)}"></label>
     <div class="sig-row">${btn('next','Explore this →','primary',u?'':'disabled')}${btn('another','Different pair','plain')}</div>`:
-   step===1?`<h1 tabindex="-1">${esc(u.term)}</h1><p>${esc(d?.[3]||'Your description can stand on its own. Try it in another medium.')}</p>
+   step===1?`<h1 tabindex="-1">${esc(u.term)}</h1>${finding?`<div class="sig-evidence">${cues(finding)}</div>`:`<p>${esc(d?.[3]||'Your description can stand on its own. Try it in another medium.')}</p>`}
     <label>Try it in<select id="sig-medium">${Object.keys(materials).map(m=>`<option ${s.medium===m?'selected':''}>${m}</option>`).join('')}</select></label>
     <div class="sig-note"><small>STUDIO EXERCISE</small><p>${esc(u.exercise)}</p><em>${esc(u.question)}</em></div>
     <div class="sig-row">${btn('review','Write a brief →','primary')}${btn('record','Record what worked','soft')}</div>
@@ -93,19 +109,28 @@ export function signature({root,data,art,save,readImage,send,request,personal,ed
    `<h1 tabindex="-1">${esc(u.name)}</h1>
     <label>Your ${esc(s.medium.toLowerCase())} brief<textarea maxlength="650" id="sig-brief" rows="5" placeholder="${esc(s.idea||u.prompt)}">${esc(s.draft)}</textarea></label>
     <div class="sig-opts" id="sig-suggestions" ${s.draft?'hidden':''}>${btn('use','Use suggestion')}${btn('cycle','Another')}${btn('ai','Personalize with AI','plain')}</div>
-    <details><summary>Why this suggestion?</summary><p>${s.idea?'AI rewrite based on the study brief and enabled taste settings.':'A written exercise based on '+esc(u.term)+' in '+esc(s.medium)+'.'} Personalize sends this exercise and enabled preferences. Images and private reflections stay here.</p></details>
+    ${s.previousDrafts?.[s.medium]&&!s.draft?btn('restore','Restore previous brief','plain'):''}
+    <details><summary>Why this suggestion?</summary><p>${s.idea?'AI rewrite based on the study brief and enabled taste settings.':finding?'Based on the AI observation you chose for A and B.':'A written exercise based on '+esc(u.term)+' in '+esc(s.medium)+'.'} Personalize sends this exercise and enabled preferences. This rewrite excludes images and private notes.</p></details>
     <label class="sig-check"><input id="sig-attach" type="checkbox" ${s.attach?'checked':''}> Attach both references to Studio</label>
     <div class="sig-row">${btn('send',editing?'Use in edit →':'Use in Studio →','primary',s.draft.trim().length<3?'disabled':'')}${btn('copy','Copy brief','soft',s.draft.trim()?'':'disabled')}</div>
     ${btn('record','Record what worked','plain')}`;
   root.innerHTML=`<section class="signature"><div class="sig-top"><span>Signature &nbsp; / &nbsp; ${['Look','Practice','Make'][step]} &nbsp; 0${step+1} of 03</span>
    <div class="sig-row">${step?btn('back','← Back','plain'):''}${btn('vocab','My vocabulary ('+cards.length+')','soft')}</div></div>
    <div class="sig-layout"><div><div class="sig-images">${sources()}</div>
-    <p class="sig-caption">${s.points.some(Boolean)?'The outline marks the area to crop when you attach references.':'Tap to mark a detail. With a keyboard, press Enter and use the arrow keys.'}</p></div>
-   <section class="sig-copy">${compare}<p role="status"></p></section></div></section>`;
+    <p class="sig-caption">${step?'Go back to Look to change the references.':'Tap a detail to frame it. Use − or + to resize. With a keyboard, press Enter and move with the arrow keys.'}</p></div>
+   <section class="sig-copy">${compare}${step?'<p role="status"></p>':''}</section></div></section>`;
   if(focus){q('h1').focus({preventScroll:true});window.scrollTo(0,0)}
   bind();
  }
- function resetIdea(){s.idea='';s.version=0}
+ function revise(){
+  s.previousDrafts={...s.previousDrafts,...s.mediumDrafts};
+  if(s.draft)s.previousDrafts[s.medium]=s.draft;
+  s.draft='';s.mediumDrafts={};s.idea='';s.ideas=[];s.version=0;
+  s.id=null;s.note='';s.influence=false;
+ }
+ function changedReference(){
+  s.findings=[];s.selected=null;revise();
+ }
  function record(){
   const u=info();
   const dlg=document.createElement('dialog');
@@ -119,7 +144,8 @@ export function signature({root,data,art,save,readImage,send,request,personal,ed
   dlg.querySelector('[data-sig=cancel]').onclick=()=>dlg.close();
   dlg.querySelector('[data-sig=confirm]').onclick=()=>{
    const name=dlg.querySelector('input').value.trim();if(!name)return dlg.querySelector('input').focus();
-   s.words=name;s.note=dlg.querySelector('textarea').value;s.influence=personal&&dlg.querySelector('[type=checkbox]').checked;
+   if(name!==u.name)s.words=name;
+   s.note=dlg.querySelector('textarea').value;s.influence=personal&&dlg.querySelector('[type=checkbox]').checked;
    s.id??=crypto.randomUUID();const next=remember(cards,s,s.id);cards.splice(0,cards.length,...next);
    save();dlg.close();vocabulary();
   };
@@ -144,21 +170,24 @@ export function signature({root,data,art,save,readImage,send,request,personal,ed
  function bind(){
   const area=q('.signature');
   const status=msg=>{if(area.isConnected)area.querySelector('[role=status]').textContent=msg};
-  const selectDetail=(i,x,y)=>{
-   const clamp=n=>Math.max(20,Math.min(80,Math.round(n)));
-   s.points[i]={x:clamp(x),y:clamp(y)};
-   save();draw();q('[data-sig="point:'+i+'"]').focus({preventScroll:true});
+  const selectDetail=(i,point,control='point')=>{
+   changedReference();
+   const p=s.points[i]=region(point);
+   save();draw();
+   const target=q('[data-sig="'+control+':'+i+'"]');
+   (target&&!target.disabled?target:q('[data-sig="point:'+i+'"]')).focus({preventScroll:true});
+   q('[role=status]').textContent='Detail '+(i?'B':'A')+(p?' at '+p.x+'%, '+p.y+'%. Size '+p.size+'%.':' cleared.');
   };
   area.onkeydown=e=>{
    const target=e.target.dataset.sig;
    if(!target?.startsWith('point:')||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
    e.preventDefault();const i=+target.split(':')[1],p=s.points[i]||{x:50,y:50};
-   selectDetail(i,p.x+(e.key==='ArrowLeft'?-5:e.key==='ArrowRight'?5:0),p.y+(e.key==='ArrowUp'?-5:e.key==='ArrowDown'?5:0));
+   selectDetail(i,{...p,x:p.x+(e.key==='ArrowLeft'?-5:e.key==='ArrowRight'?5:0),y:p.y+(e.key==='ArrowUp'?-5:e.key==='ArrowDown'?5:0)});
   };
   area.oninput=e=>{
    const f=e.target;
    if(f.id==='sig-words'){
-    s.words=f.value;s.id=null;s.note='';s.influence=false;resetIdea();q('[data-sig=next]').disabled=!info();
+    s.words=f.value;revise();q('[data-sig=next]').disabled=!info();
    }else if(f.id==='sig-brief'){
     pending?.abort();s.draft=f.value;q('#sig-suggestions').hidden=!!s.draft;
     q('[data-sig=send]').disabled=s.draft.trim().length<3;q('[data-sig=copy]').disabled=!s.draft.trim();
@@ -167,7 +196,7 @@ export function signature({root,data,art,save,readImage,send,request,personal,ed
   };
   area.onchange=async e=>{
    const f=e.target;
-   if(f.id==='sig-medium'){s.medium=f.value;resetIdea();save();draw();q('#sig-medium').focus();return}
+   if(f.id==='sig-medium'){changeMedium(s,f.value);save();draw();q('#sig-medium').focus();return}
    if(f.id==='sig-attach'){s.attach=f.checked;save();return}
    let i,ref;
    if(f.dataset.source!==undefined&&f.value!==''){i=+f.dataset.source;ref=+f.value}
@@ -177,7 +206,7 @@ export function signature({root,data,art,save,readImage,send,request,personal,ed
     catch(err){status(err.message);return}
     if(!area.isConnected)return;
    }else return;
-   s.pair[i]=ref;s.points[i]=null;s.id=null;s.note='';s.influence=false;resetIdea();save();draw();
+   s.pair[i]=ref;s.points[i]=null;changedReference();save();draw();
   };
   area.onclick=async e=>{
    const b=e.target.closest('[data-sig]');if(!b)return;
@@ -185,11 +214,31 @@ export function signature({root,data,art,save,readImage,send,request,personal,ed
    switch(op){
     case 'point':{
      const r=b.getBoundingClientRect();
-     return selectDetail(i,e.detail?(e.clientX-r.left)*100/r.width:50,e.detail?(e.clientY-r.top)*100/r.height:50);
+     const old=s.points[i];
+     return selectDetail(i,{size:old?.size,x:e.detail?(e.clientX-r.left)*100/r.width:old?.x??50,y:e.detail?(e.clientY-r.top)*100/r.height:old?.y??50});
     }
-    case 'clear':s.points[i]=null;break;
+    case 'less':case 'more':{
+     const p=region(s.points[i]);
+     return selectDetail(i,{...p,size:p.size+(op==='more'?10:-10)},op);
+    }
+    case 'clear':return selectDetail(i,null);
     case 'upload':return q('#sig-file-'+i).click();
-    case 'choose':s.choice=s.choice===k?'':k;s.id=null;s.note='';s.influence=false;resetIdea();save();draw();q('[data-sig="choose:'+k+'"]').focus({preventScroll:true});return;
+    case 'compare':{
+     const job=pending=new AbortController(),timer=setTimeout(()=>job.abort(),40000);
+     b.disabled=true;status('Looking closely at A and B…');
+     try{
+      const rows=await compareImages(inputs(),job.signal);
+      if(job.signal.aborted||!area.isConnected)return;
+      s.findings=rows;s.selected=null;save();draw();q('.sig-finding').focus();
+     }catch(err){
+      status(err.message==='limit'?'AI limit reached. Choose a quality or use your own words.':'Comparison unavailable. Choose a quality or use your own words.');
+     }finally{clearTimeout(timer);b.disabled=false}
+     return;
+    }
+    case 'finding':case 'choose':
+     s.selected=op==='finding'&&s.selected!==i?i:null;
+     s.choice=op==='choose'&&s.choice!==k?k:'';
+     revise();save();draw();q('[data-sig="'+b.dataset.sig+'"]').focus({preventScroll:true});return;
     case 'back':s.step--;break;
     case 'next':if(!info())return;s.step=1;break;
     case 'review':s.step=2;break;
@@ -203,9 +252,10 @@ export function signature({root,data,art,save,readImage,send,request,personal,ed
     }
     case 'open':return set(structuredClone(cards[i]));
     case 'new':case 'another':
-     if((s.draft||s.words||s.pair.some(v=>typeof v!=='number'))&&!confirm('Start a different study? This replaces the current working draft. Saved studies stay in My vocabulary.'))return;
+     if((s.draft||s.words||Object.values(s.mediumDrafts||{}).some(Boolean)||s.pair.some(v=>typeof v!=='number'))&&!confirm('Start a different study? This replaces the current working draft. Saved studies stay in My vocabulary.'))return;
      return set(freshStudy((s.index+1)%studies.length));
-    case 'cycle':s.idea='';s.version=(s.version+1)%3;save();draw();q('[data-sig=cycle]').focus();return;
+    case 'restore':if(s.draft)return;s.draft=s.previousDrafts[s.medium];delete s.previousDrafts[s.medium];save();draw();q('#sig-brief').focus();return;
+    case 'cycle':s.version=(s.version+1)%(s.ideas?.length>1?s.ideas.length:3);s.idea=s.ideas?.[s.version]||'';save();draw();q('[data-sig=cycle]').focus();return;
     case 'use':if(s.draft)return;s.draft=s.idea||info().prompt;save();draw();q('#sig-brief').focus();return;
     case 'copy':try{await navigator.clipboard.writeText(s.draft);status('Brief copied.')}catch{q('#sig-brief').select();status('Text selected. Use Copy.')}return;
     case 'ai':{
@@ -215,15 +265,17 @@ export function signature({root,data,art,save,readImage,send,request,personal,ed
      try{
       const ideas=await request(info().prompt,job.signal);
       if(job.signal.aborted||s.draft||!area.isConnected)return;
-      s.idea=ideas[0].length<=650?ideas[0]:info().prompt;save();draw();q('[data-sig=use]').focus();
-     }catch{status('AI is unavailable. You can use the written exercise or type your own brief.')}
+      const valid=ideas.filter(v=>typeof v==='string'&&v.trim()&&v.length<=650);
+      if(!valid.length)throw Error();
+      s.ideas=valid;s.version=0;s.idea=valid[0];save();draw();q('[data-sig=use]').focus();
+     }catch{if(!s.draft)status('AI is unavailable. You can use the written exercise or type your own brief.')}
      finally{clearTimeout(timer);b.disabled=false}
      return;
     }
     case 'send':
      if(!s.draft.trim())return;
      b.disabled=true;
-     try{await send(s.draft.trim(),s.attach?s.pair.map((id,j)=>({image:get(id).image,point:s.points[j]})):[],info(),area)}
+     try{await send(s.draft.trim(),s.attach?inputs():[],info(),area)}
      catch(err){status(err.message)}finally{b.disabled=false}
      return;
     default:return;

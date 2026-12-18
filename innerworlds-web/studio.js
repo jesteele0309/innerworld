@@ -1,3 +1,4 @@
+import {region} from './detail.js';
 import {createSession,restoreSession,addVersion,roles,buildPrompt,draftEdit} from './atelier-state.js';
 import {art,localDay,todayArt,measure,palette,reading,photo,frame,studies,readImage,resize} from './engine.js';
 import {birthChart,skyForDay,skyRelation,PLACES} from './sky.js';
@@ -220,20 +221,32 @@ function folio(){
  <h2>Journal</h2><div class="shelf">${Object.entries(data.days).filter(([,e])=>e.note||e.saved).reverse().map(([date,e])=>card('',date,'entry:'+date,e.note||e.theme||'Today’s work','forget:'+date)).join('')||btn('day','Write about today','today')}</div>
  <h2>Bookmarks</h2>${data.pins.length?gallery(data.pins.map(i=>art[i])):btn('start','Browse inspiration')}</section>`;
 }
-async function sampleReference({image,point},info){
- if(point){
-  const im=await photo(image),canvas=document.createElement('canvas');
-  const w=im.width*.4,h=im.height*.4;
-  canvas.width=Math.max(1,Math.round(w));canvas.height=Math.max(1,Math.round(h));
-  canvas.getContext('2d').drawImage(im,(point.x-20)*im.width/100,(point.y-20)*im.height/100,w,h,0,0,canvas.width,canvas.height);
-  image=canvas.toDataURL('image/png');
- }
+async function detailImage({image,point}){
+ const box=region(point);
+ if(!box)return image;
+ const im=await photo(image),canvas=document.createElement('canvas');
+ const w=im.width*box.size/100,h=im.height*box.size/100;
+ canvas.width=Math.max(1,Math.round(w));canvas.height=Math.max(1,Math.round(h));
+ canvas.getContext('2d').drawImage(im,(box.x-box.size/2)*im.width/100,(box.y-box.size/2)*im.height/100,w,h,0,0,canvas.width,canvas.height);
+ return canvas.toDataURL('image/png');
+}
+async function sampleReference(input,info){
+ const image=await detailImage(input);
  return {image,role:info.role,details:info.name,stats:await measure(image)};
 }
 function signaturePage(){
  const parent=active(),session=s;
  signature({root:main,data,art,readImage,personal:data.variations?.enabled!==false,
   editing:!!parent,save:()=>{lastIdea=null;sync()},
+  compareImages:async(inputs,signal)=>{
+   const refs=await Promise.all(inputs.map(async input=>({image:await resize(await detailImage(input),900,315000)})));
+   const response=await fetch('/api/paint',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({action:'compare',refs}),signal});
+   if(!response.ok)throw Error(response.status===429?'limit':'unavailable');
+   const {qualities}=await response.json();
+   if(!Array.isArray(qualities)||qualities.length!==3)throw Error('unavailable');
+   return qualities;
+  },
   request:(text,signal)=>recommend(text,'',profileFor(data,art),!!parent,signal),
   send:async(text,inputs,info,area)=>{
    if(working)throw Error('Finish the current artwork first.');
