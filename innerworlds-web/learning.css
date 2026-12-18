@@ -57,3 +57,13 @@
  .im-grid aside{border:0;border-top:1px solid var(--rule);padding:24px 0}
  .im-grid .im-set{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+.account :is(.login-box,.cloud-box){margin:24px 0;padding:clamp(16px,3vw,32px);border:1px solid var(--rule);border-radius:18px}
+.account :is(.login-box,.cloud-box) h2{margin:0 0 12px}
+.account .cloud-box{background:rgba(154,106,65,.06)}
+.account [data-cloud-status]{color:#813e25;font-weight:600}
+.account #artist-login{display:grid;grid-template-columns:1fr 1fr auto;gap:14px;align-items:end;margin-bottom:14px}
+.account #artist-login>div{min-width:0}
+.account #artist-login input{height:48px;margin:0;font:inherit}
+.account #artist-login label{margin:0 0 6px}
+.account #artist-login button{min-height:48px}
+@media(max-width:760px){.account #artist-login{grid-template-columns:minmax(0,1fr)}}

@@ -1,5 +1,6 @@
 // Run against the Vercel directory, not the separate root application.
 // Uses repository artwork as input and an intercepted provider at the HTTP boundary.
+import {cloudStore} from './cloud-store.js';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
@@ -7,14 +8,22 @@ import assert from 'node:assert/strict';
 const path=name=>fileURLToPath(new URL('../innerworlds-web/'+name,import.meta.url));
 const mime={html:'text/html',svg:'image/svg+xml',css:'text/css',js:'text/javascript',webp:'image/webp'};
 export async function checkStudio(browser){
+ let cloud;
  const server=createServer(async(req,res)=>{
   const p=req.url==='/'?'index.html':req.url.slice(1);
   try{
+   if(['api/cloud','api/sync'].includes(p)){
+    const chunks=[];
+    for await(const chunk of req)chunks.push(chunk);
+    const response=await cloud.send('/'+p,{method:req.method,headers:req.headers,body:Buffer.concat(chunks)});
+    res.writeHead(response.status,{'Content-Type':'application/json'}).end(await response.text());return;
+   }
    if(!/^(art\/)?[\w-]+\.(css|html|js|webp|svg)$/.test(p))throw Error();
    const file=await readFile(path(p));res.writeHead(200,{'Content-Type':mime[p.split('.').at(-1)]}).end(file);
   }catch{res.writeHead(404).end()}
  });
  await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
+ cloud=cloudStore('http://127.0.0.1:'+server.address().port);
  try{
  for(const width of [390,1366]){
   const page=await browser.newPage({viewport:{width,height:844},hasTouch:width===390});
@@ -315,6 +324,7 @@ export async function checkStudio(browser){
   await checkAtlas(browser,width,server.address().port,img);
  }
  await checkSync(browser,server.address().port);
+ await checkCloud(browser,server.address().port,cloud);
  for(const width of [390,1366])await checkWorkspace(browser,server.address().port,width);
  for(const width of [390,1366])await checkCompanion(browser,server.address().port,width);
  await checkImageTraining(browser,server.address().port);
@@ -1039,4 +1049,53 @@ async function checkMembership(browser,width,port,img){
  assert.match(account[0][1],/^[a-f0-9-]{36}$/);assert.notEqual(paid[0]['x-iw-attempt'],paid[1]['x-iw-attempt']);
  assert.equal(paid[0].authorization,undefined);assert.deepEqual(errors,[]);
  await page.close();console.log('Membership costs, guest usage, pause, failure recovery and balance updates passed at '+width);
+}
+
+async function checkCloud(browser,port,cloud){
+ const errors=[];
+ const open=async width=>{
+  const page=await browser.newPage({viewport:{width,height:880}});
+  page.setDefaultTimeout(10000);
+  page.on('pageerror',e=>{console.error(e.message);errors.push(e.message)});page.on('dialog',d=>d.accept());
+  page.on('response',r=>{if(r.url().includes('/api/')&&!r.ok())console.error(r.status(),r.url())});
+  return page;
+ };
+ const go=(page,hash)=>page.goto('http://127.0.0.1:'+port+'/#'+hash);
+ const login=async page=>{
+  await page.fill('#login-email','test@example.com');
+  await page.fill('#login-password','a long and private example');
+  await page.click('#artist-login button');
+ };
+ const enable=async page=>{
+  await page.click('[data-account=enable-cloud]');
+  await page.locator('[data-cloud-status]').filter({hasText:'Studio synced'}).waitFor();
+ };
+ const a=await open(390),b=await open(1366);
+ try{
+  await go(a,'studio');await a.fill('#prompt','Copper mane');
+  await a.locator('#upload').setInputFiles(path('art/study-0.webp'));
+  await a.getByLabel('Reference 1 role').selectOption('texture');
+  await a.getByRole('button',{name:'Done',exact:true}).click();
+  await go(a,'account');await a.check('#saved-key');await a.click('[data-account=create]');
+  await a.locator('[data-account=enable-cloud]').waitFor();
+  await login(a);await a.getByText(/Login saved/).waitFor();await enable(a);
+  assert.ok(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await go(b,'account');await login(b);await enable(b);
+  await b.locator('#canvas-context img').waitFor();
+  await go(b,'studio');await b.locator('#prompt').waitFor();
+  assert.equal(await b.inputValue('#prompt'),'Copper mane');
+  await b.fill('#prompt','Copper feather');await b.locator('#prompt').blur();
+  await b.waitForResponse(r=>r.url().endsWith('/api/cloud')&&r.request().postDataJSON().action==='commit'&&r.ok());
+  await go(a,'account');await a.reload();
+  await a.locator('[data-cloud-status]').filter({hasText:'Studio synced'}).waitFor();
+  await go(a,'studio');await a.waitForFunction(()=>document.querySelector('#prompt')?.value==='Copper feather');
+  await go(b,'account');await b.locator('[data-sync-status]').filter({hasText:/Synced/}).waitFor();
+  await b.click('[data-account=leave]');await b.locator('#join-key').waitFor();
+  await go(b,'studio');await b.locator('#prompt').waitFor();
+  assert.equal(await b.inputValue('#prompt'),'');assert.equal(await b.locator('#canvas-context img').count(),0);
+  await go(a,'account');await a.locator('[data-sync-status]').filter({hasText:/Synced/}).waitFor();
+  await a.click('[data-account=delete]');await a.locator('#join-key').waitFor();
+  assert.equal(cloud.files.size,0);assert.deepEqual(errors,[]);
+  console.log('Private cloud sign-in, encrypted references, two-way draft sync, sign-out and deletion passed');
+ }finally{await a.close();await b.close()}
 }

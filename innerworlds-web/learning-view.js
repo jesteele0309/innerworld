@@ -1,3 +1,4 @@
+import {loginPanel,cloudPanel,connectLogin} from './cloud-view.js';
 import {collectionProfile} from './collection-memory.js';
 import {art} from './engine.js';
 import {fit,nextPair,pairs,minimum} from './learner.js';
@@ -85,8 +86,11 @@ export function accountView({root,data,manager}){
  root.innerHTML=`<section class="dna learning account">
   <div class="dna-title">${back}<a href="#train">Train my model →</a></div>
   <h1>Artist account</h1><button class="soft" data-act="membership">Membership &amp; credits</button><div class="learn-state">${status}</div>
-  <p>Your visual choices, Atlas selections, exploration setting, comparison choices, saved curator summaries, chosen comparison traits and colors, and FLUX training averages, job IDs and model links sync in encrypted form. Selected motifs can reveal a birthday month or feeling. Your model rebuilds on each device.</p>
-  <p>Sync excludes images, journals, birth details, local color models and provider keys. Paid training sends only the works you approve to fal. Deleting your account leaves fal jobs and files intact. Only link a trusted browser. It remembers your key until you sign out.</p>
+  ${link?cloudPanel(link,manager,data):''}
+  ${loginPanel(!!link)}
+  <details><summary>What syncs with my Atlas?</summary>
+  <p>Encrypted Atlas sync includes visual choices, influences, exploration settings, comparisons, curator summaries, chosen traits, FLUX training averages, job IDs and model links. Motifs may suggest a birth month or feeling. Artwork sync is optional on each device.</p>
+  <p>Only link a trusted browser. It remembers your key until sign-out. Paid training sends approved works to fal. Deleting your account leaves fal jobs and files intact.</p></details>
   ${link?`<section>
     <h2>${other?'Choose a version':'Linked on this browser'}</h2>
     <p>This device · ${summary(snapshot(data.atlas))}</p>
@@ -97,10 +101,10 @@ export function accountView({root,data,manager}){
      '<button class="primary" data-account="sync">Sync now</button>'}
     <details id="reveal"><summary>Show artist key</summary><p>Anyone with this key can read, change or delete the account. Keep it in a password manager. Lost keys cannot be recovered.</p>${display}</details>
     <div class="row wrap"><button class="soft" data-account="leave">Sign out</button><button class="soft" data-account="delete">Delete synced account</button></div>
-    <p>Signing out ${link.original?'restores the Atlas you had before linking':'removes this Atlas and training from this browser'}. Other creative work remains in this browser.</p>
+    <p>Signing out ${link.original?'restores the Atlas you had before linking':'removes this Atlas and training from this browser'}. ${link.vault?'Your earlier workspace returns.':'Other creative work remains in this browser.'}</p>
   </section>`:`<div class="learn-layout">
-   <section><h2>Start with this Atlas</h2>
-    <p>Creating an account moves your Atlas into it. Save this private key in a password manager. Anyone with the key can access or delete your account. There’s no email recovery.</p>
+   <section><h2>Create an artist account</h2>
+    <p>Start with this Atlas, then add email sign-in. Save this private key in a password manager. Anyone with the key can access or delete your account. There’s no email recovery.</p>
     ${display}
     <label><input type="checkbox" id="saved-key"> I saved my key</label>
     <button class="primary" data-account="create" disabled>Create account</button>
@@ -113,10 +117,12 @@ export function accountView({root,data,manager}){
  </section>`;
  const el=root.querySelector('.account'),key=el.querySelector('#artist-key'),state=el.querySelector('[data-sync-status]');
  state.textContent=manager.statusText();
+ connectLogin(el,manager,link);
+ if(link)el.querySelector('[data-cloud-status]').textContent=manager.cloudText();
  if(!link){
   key.value=newKey();
   el.querySelector('#saved-key').onchange=e=>el.querySelector('[data-account=create]').disabled=!e.target.checked;
-  el.querySelector('form').onsubmit=e=>{e.preventDefault();manager.run('join',el.querySelector('#join-key').value.trim())};
+  el.querySelector('#join-key').closest('form').onsubmit=e=>{e.preventDefault();manager.run('join',el.querySelector('#join-key').value.trim())};
  }else el.querySelector('#reveal').ontoggle=e=>key.value=e.target.open?link.code:'';
  el.querySelector('#copy-key').onclick=async e=>{
   try{await navigator.clipboard.writeText(key.value);e.target.textContent='Copied'}
@@ -125,8 +131,10 @@ export function accountView({root,data,manager}){
  el.onclick=e=>{
   const action=e.target.closest('[data-account]')?.dataset.account;
   if(!action||manager.busy)return;
+  if(action==='disable-cloud'&&!confirm('Restore this browser’s original Studio and stop syncing here?'))return;
+  if(['use-cloud','use-device'].includes(action)&&!confirm(action==='use-cloud'?'Replace this device’s Studio with the cloud version?':'Replace the entire cloud Studio with the version on this device?'))return;
   if(action==='leave'&&!same(snapshot(data.atlas),link.base)&&!confirm('Sign out and discard unsynced changes?'))return;
-  if(action==='delete'&&!confirm('Permanently delete the synced account and sign out here? Other devices may retain local copies.'))return;
+  if(action==='delete'&&!confirm('Permanently delete the login, Atlas and entire cloud Studio and sign out here? Other devices may retain local copies.'))return;
   manager.run(action,action==='create'?key.value:undefined);
  };
 }

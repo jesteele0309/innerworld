@@ -1,3 +1,4 @@
+import {deviceNotes,localStudio,installStudio,plan,transfer} from './cloud.js';
 import {modelFor} from './learner.js';
 import {credentials,seal,openProfile,snapshot,same,merge} from './account-data.js';
 
@@ -16,31 +17,98 @@ export async function exchange(auth,action,profile,etag,send=fetch){
  return {etag:result.etag,profile:action==='read'?await openProfile(auth.key,result.body):profile};
 }
 
-export function accountManager({data,persist,refresh,available=()=>true,currentTab=async()=>true,send=fetch}){
+export function accountManager({data,persist,refresh,available=()=>true,currentTab=async()=>true,canInstall=()=>true,installed=()=>{},empty=()=>false,send=fetch}){
  const tabs=typeof BroadcastChannel==='function'?new BroadcastChannel('innerworld.artist'):null;
  let disconnected=false;
  if(tabs)tabs.onmessage=()=>{
   if(!data.link)return;
-  disconnected=true;clearTimeout(timer);
+  disconnected=true;clearTimeout(timer);restoreLocal(data.link);
   data.atlas=data.link.original||{keys:[],enabled:false,stretch:false};
   delete data.link;conflict=null;show('Signed out in another tab. Reload before linking.');refresh();
  };
  let timer,running=false,status='',conflict=null,changedAt=0;
+ let collision=null,cloudStatus='',queued=false;
  const here=()=>snapshot(data.atlas);
  function statusText(){
   if(status)return status;
   if(!data.link)return 'On this device';
   if(!same(here(),data.link.base))return 'Changes waiting to sync';
-  return 'Synced · '+new Date(data.link.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  return 'Synced · Atlas · '+new Date(data.link.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
  }
  function show(text){
   status=text;
   document.querySelectorAll('[data-sync-status]').forEach(el=>el.textContent=statusText());
  }
- function schedule(){
-  if(running||!data.link||same(here(),data.link.base)||conflict)return;
-  clearTimeout(timer);show('Changes waiting to sync');
-  timer=setTimeout(()=>run('sync'),1000);
+ function cloudText(){
+  if(cloudStatus)return cloudStatus;
+  const at=data.link?.vault?.at;
+  return at?'Studio synced · '+new Date(at).toLocaleString():'Studio sync is off on this device';
+ }
+ function showCloud(message){
+  cloudStatus=message;
+  document.querySelectorAll('[data-cloud-status]').forEach(el=>el.textContent=cloudText());
+ }
+ function schedule(edited=true){
+  if(edited&&data.link?.vault&&!collision){
+   queued=true;
+   showCloud('Studio changes waiting to sync');
+  }
+  if(running||!data.link||conflict||collision)return;
+  const atlasDirty=!same(here(),data.link.base);
+  if(!atlasDirty&&!queued)return;
+  clearTimeout(timer);
+  if(atlasDirty)show('Changes waiting to sync');
+  timer=setTimeout(()=>run('sync'),1400);
+ }
+ function restoreLocal(link){
+  if(link.vault){
+   installStudio(data,link.vault.original,false);
+   delete link.vault;
+   installed(true);
+  }
+  cloudStatus='';collision=null;queued=false;
+ }
+ async function studioSync(link,action){
+  const vault=link.vault;
+  const guard=async()=>!disconnected&&available()&&data.link===link&&await currentTab();
+  showCloud('Syncing Studio…');
+  queued=false;
+  const local=await plan(data);
+  const resolve=action==='use-cloud'||action==='use-device'?{etag:collision?.etag,choice:action.slice(4)}:null;
+  const auth=await credentials(link.code);
+  const result=await transfer(auth,local,vault,{
+   guard,send,resolve,empty:!vault.etag&&empty()
+  });
+  if(!await guard())throw Error('Account changed. Reload before syncing.');
+  if(result.conflict){
+   collision=result.conflict;showCloud('Both Studios have work. Choose a version below.');return true;
+  }
+  // Identical workspaces can still have different device-only annotations.
+  if(!vault.etag&&!result.studio&&data.localAnnotations){
+   const copy=structuredClone(localStudio(data));
+   copy.localAnnotations=data.localAnnotations;
+   result.studio=copy;
+  }
+  if(result.studio){
+   const current=await plan(data);
+   if(current.fingerprint!==local.fingerprint||queued||!canInstall()){
+    showCloud('Finish editing and sync again to restore the cloud version.');return false;
+   }
+   if(!vault.etag){
+    result.studio.localAnnotations=data.localAnnotations;
+    await deviceNotes(result.studio,auth,'restore');
+    if(!await guard()||queued||!canInstall())throw Error('Studio changed during restore. Sync again.');
+   }
+   installStudio(data,result.studio);
+   installed(false);
+  }
+  collision=null;
+  if(result.state!==vault){
+   Object.assign(vault,result.state,{at:Date.now()});
+   if(!await persist())throw Error('Could not save Studio on this device. Reload and retry.');
+  }
+  showCloud(queued?'Studio changes waiting to sync':'');
+  return !!result.studio||!!resolve;
  }
  function apply(profile){
   const a=data.atlas??={};
@@ -90,7 +158,7 @@ export function accountManager({data,persist,refresh,available=()=>true,currentT
   if(!link&&!['join','create'].includes(action))return false;
   if(link&&['join','create'].includes(action))return false;
   running=true;clearTimeout(timer);show('Syncing…');
-  let redraw=false,ok=false;
+  let redraw=false,ok=false,cloudWork=false;
   try{
    if(disconnected||!await currentTab())throw Error('Account changed in another tab. Reload this page to sync.');
    const oldEtag=link?.etag;
@@ -104,29 +172,56 @@ export function accountManager({data,persist,refresh,available=()=>true,currentT
     }
     data.link={code,base:result.profile,etag:result.etag,at:Date.now(),original:action==='join'?original:null};
     redraw=true;
-   }else if(action==='leave'||action==='delete'){
-    if(action==='delete')await exchange(await credentials(link.code),'delete',null,link.etag,send);
-    data.atlas=link.original||{keys:[],enabled:false,stretch:false};delete data.link;conflict=null;redraw=true;
-   }else{
+   }else if(action==='enable-cloud'){
+    if(link.vault||!canInstall())throw Error('Finish editing and try again.');
+    link.vault={original:structuredClone(localStudio(data)),etag:null};
+    redraw=true;
+   }else if(action==='leave'||action==='delete'||action==='disable-cloud'){
+    if(!canInstall())throw Error('Finish editing before disconnecting.');
+    if(action!=='delete'&&link.vault){
+     const local=await plan(data).catch(()=>null);
+     if((!local||local.fingerprint!==link.vault.fingerprint)&&!confirm('Discard unsynced Studio changes on this device?')){
+      show('');return false;
+     }
+     await deviceNotes(data,await credentials(link.code),'save');
+    }
+    if(action==='delete'){
+     const auth=await credentials(link.code);
+     await exchange(auth,'delete',null,link.etag,send);
+     await deviceNotes(data,auth,'forget');
+    }
+    restoreLocal(link);
+    if(action!=='disable-cloud'){
+     data.atlas=link.original||{keys:[],enabled:false,stretch:false};delete data.link;conflict=null;
+    }
+    redraw=true;
+   }else if(!['use-device','use-cloud'].includes(action)){
     redraw=await sync(link,await credentials(link.code),action);
    }
    if((redraw||link?.etag!==oldEtag)&&!await persist())throw Error('Browser storage failed. Reload before switching accounts.');
    if(action==='leave'||action==='delete')tabs?.postMessage('signed-out');
-   changedAt=Date.now();show('');ok=true;
+   changedAt=Date.now();show('');
+   if(link?.vault&&['sync','enable-cloud','use-cloud','use-device'].includes(action)){
+    cloudWork=true;
+    redraw=await studioSync(link,action)||redraw;
+   }
+   ok=true;
   }catch(e){
-   show(e.status||e.constructor===Error?e.message:'Connection unavailable. Your changes remain on this device.');
+   const message=e.status||e.constructor===Error?e.message:'Connection unavailable. Your changes remain on this device.';
+   if(cloudWork){showCloud(message);if(collision){collision=null;redraw=true}}
+   else{show(message);if(link?.vault)showCloud('Studio sync paused. Sync again when connected.')}
   }finally{
    running=false;
    if(redraw||conflict||data.link&&location.hash==='#account'&&action!=='sync')refresh();
-   if(ok)schedule();
+   if(ok)schedule(false);
   }
   return ok;
  }
  function check(){
-  if(available()&&data.link&&!conflict&&!document.hidden&&!running&&Date.now()-changedAt>15000)run('sync');
+  if(available()&&data.link&&!conflict&&!collision&&!document.hidden&&!running&&Date.now()-changedAt>15000)run('sync');
  }
- window.addEventListener('online',check);
+ window.addEventListener('online',()=>{changedAt=0;check()});
  document.addEventListener('visibilitychange',check);
  setInterval(check,90000);
- return {run,check,schedule,statusText,get conflict(){return conflict},get busy(){return running}};
+ return {run,check,schedule,statusText,cloudText,get collision(){return collision},get conflict(){return conflict},get busy(){return running}};
 }
