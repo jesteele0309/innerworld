@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const path=name=>fileURLToPath(new URL('../innerworlds-web/'+name,import.meta.url));
 const mime={html:'text/html',svg:'image/svg+xml',css:'text/css',js:'text/javascript',webp:'image/webp'};
 export async function checkStudio(browser){
- const cloud=cloudStore();
+ let cloud;
  const server=createServer(async(req,res)=>{
   const p=req.url==='/'?'index.html':req.url.slice(1);
   try{
@@ -23,6 +23,7 @@ export async function checkStudio(browser){
   }catch{res.writeHead(404).end()}
  });
  await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
+ cloud=cloudStore('http://127.0.0.1:'+server.address().port);
  try{
  for(const width of [390,1366]){
   const page=await browser.newPage({viewport:{width,height:844},hasTouch:width===390});
@@ -1055,7 +1056,8 @@ async function checkCloud(browser,port,cloud){
  const open=async width=>{
   const page=await browser.newPage({viewport:{width,height:880}});
   page.setDefaultTimeout(10000);
-  page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+  page.on('pageerror',e=>{console.error(e.message);errors.push(e.message)});page.on('dialog',d=>d.accept());
+  page.on('response',r=>{if(r.url().includes('/api/')&&!r.ok())console.error(r.status(),r.url())});
   return page;
  };
  const go=(page,hash)=>page.goto('http://127.0.0.1:'+port+'/#'+hash);

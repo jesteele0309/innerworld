@@ -1,7 +1,7 @@
 import {handleSync} from '../innerworlds-web/api/sync.js';
 import {handleCloud} from '../innerworlds-web/api/cloud.js';
 
-export function cloudStore(){
+export function cloudStore(origin="https://studio.test"){
  const files=new Map(),ip=crypto.randomUUID();
  let rev=0;
  class BlobPreconditionFailedError extends Error{}
@@ -25,6 +25,6 @@ export function cloudStore(){
   }
  };
  const send=(path,options)=> (path==='/api/cloud'?handleCloud:handleSync)(
-  new Request('https://studio.test'+path,{...options,headers:{'x-real-ip':ip,origin:'https://studio.test',...options.headers}}),store,'test');
+  new Request(origin+path,{...options,headers:{'x-real-ip':ip,origin,...options.headers}}),store,'test');
  return {files,send,store};
 }
