@@ -64,7 +64,7 @@ export function sigTaste(cards=[]){
 }
 const esc=v=>String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const btn=(key,label,css='soft',attrs='')=>`<button class="${css}" type="button" data-sig="${key}" ${attrs}>${esc(label)}</button>`;
-export function signature({root,data,art,save,readImage,send,request,compareImages,personal,editing}){
+export function signature({root,data,art,startPair,save,commit,readImage,send,request,compareImages,personal,editing}){
  let s=data.signature??=freshStudy(),pending=null;
  const cards=data.vocabulary??=[];
  const set=state=>{s=data.signature=state;save();draw(true)};
@@ -73,7 +73,12 @@ export function signature({root,data,art,save,readImage,send,request,compareImag
   const changed=saved?JSON.stringify({...s,step:2})!==JSON.stringify(saved):
    !!(s.draft||s.words||s.choice||s.findings?.length||s.points.some(Boolean)||s.pair.some((v,i)=>v!==studies[s.index].pair[i]));
   if(changed&&!confirm('Replace your current working study? Unsaved changes will be lost. Saved studies stay in My vocabulary.'))return;
-  if(location.hash==='#patterns')history.pushState(null,'','#signature');
+  if(location.hash==='#patterns'||startPair&&location.hash==='#discover'){
+   history.pushState(null,'','#signature');
+   document.title='INNERWORLD — Signature';
+   root.ownerDocument.querySelector('nav [aria-current]')?.removeAttribute('aria-current');
+   root.ownerDocument.querySelector('nav a[href="#signature"]')?.setAttribute('aria-current','page');
+  }
   set(state);
  };
  const get=i=>typeof i==='number'?art[i]:i;
@@ -156,12 +161,14 @@ export function signature({root,data,art,save,readImage,send,request,compareImag
    <div class="sig-row">${btn('confirm','Save to vocabulary','primary')}${btn('cancel','Cancel','plain')}</div>`;
   document.body.append(dlg);dlg.onclose=()=>dlg.remove();dlg.showModal();
   dlg.querySelector('[data-sig=cancel]').onclick=()=>dlg.close();
-  dlg.querySelector('[data-sig=confirm]').onclick=()=>{
+  dlg.querySelector('[data-sig=confirm]').onclick=async e=>{
    const name=dlg.querySelector('input').value.trim();if(!name)return dlg.querySelector('input').focus();
    if(name!==u.name)s.words=name;
    s.note=dlg.querySelector('textarea').value;s.influence=personal&&dlg.querySelector('[type=checkbox]').checked;
    s.id??=crypto.randomUUID();const next=remember(cards,s,s.id);cards.splice(0,cards.length,...next);s.firstSaved=next[0].firstSaved;
-   save();dlg.close();vocabulary();
+   e.currentTarget.disabled=true;
+   await commit();
+   if(dlg.open){dlg.close();vocabulary()}
   };
  }
  function vocabulary(){
@@ -262,7 +269,7 @@ export function signature({root,data,art,save,readImage,send,request,compareImag
     case 'remove':{
      if(!confirm('Remove this saved study and its influence?'))return;
      if(cards[i].id===s.id){s=data.signature=freshStudy()}
-     cards.splice(i,1);save();return vocabulary();
+     cards.splice(i,1);await commit();if(area.isConnected)vocabulary();return;
     }
     case 'open':return replace(structuredClone(cards[i]));
     case 'new':case 'another':
@@ -296,6 +303,7 @@ export function signature({root,data,art,save,readImage,send,request,compareImag
    save();draw(true);
   };
  }
+ if(startPair)return replace({...freshStudy(),pair:[...startPair]});
  if(location.hash==='#patterns')return showPatterns({root,cards,get,describe,freshStudy,esc,replace});
  draw();
 }
