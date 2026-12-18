@@ -281,6 +281,7 @@ export async function checkStudio(browser){
   assert.equal(await page.locator('.em-main').getAttribute('src'),next);
   assert.equal(await button('Tenderness').getAttribute('aria-pressed'),'true');
   await click('Previous work');await click('Forget pairing');
+  await page.locator('.em-paths').waitFor({state:'detached'});
   assert.equal(await page.locator('.em-paths article').count(),0);
   await click('Wonder');
   const pair=await page.locator('.em-paths img').first().getAttribute('src');

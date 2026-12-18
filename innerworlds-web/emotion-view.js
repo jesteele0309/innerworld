@@ -14,7 +14,7 @@ export function emotionView({root,data,start,save,compare,esc}){
   const remembered=Object.keys(memory).length;
   root.innerHTML=`<section class="signature emotion">
    <div class="sig-top"><span>Today &nbsp; / &nbsp; Explore by feeling</span>
-   <div class="sig-row">${trail.length?action('back','← Previous work'):''}<a href="#today">Return to Today</a></div></div>
+   <div class="sig-row">${trail.length?action('back','← Previous work','aria-label="Previous work"'):''}<a href="#today">Return to Today</a></div></div>
    <div class="sig-layout">
     <figure><img class="em-main" src="${a.image}" alt="${esc(a.desc)}">
      <figcaption>${esc(a.title)} · ${a.type}</figcaption></figure>
