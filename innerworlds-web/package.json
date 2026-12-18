@@ -2,5 +2,13 @@
   "name": "innerworlds-web",
   "private": true,
   "type": "module",
-  "engines": { "node": "22.x" }
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "test:storage": "node check-storage.mjs"
+  },
+  "dependencies": {
+    "@vercel/blob": "2.9.0"
+  }
 }
