@@ -10,7 +10,7 @@ import {describe} from './signature.js';
 import {feelings} from './discovery.js';
 
 const subtitles=['Choose a visual detail to carry into future work.','See what repeats in your saved studies and favorite media.','Sample colors from the four images in your portrait.','Turn a feeling you saved into a visual decision.','Try a visual exercise from your birthday theme.'];
-const links=[null,['patterns','Explore My patterns'],null,['discover','Explore by feeling'],['today','Visit Today']];
+const links=[null,['patterns','Explore My patterns'],null,['discover','Explore by feeling'],['birthday','Browse the birthday calendar']];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const swatch=hex=>`<i style="background:${hex}"></i>`;
 const quad=(images,chosen)=>{
@@ -31,7 +31,7 @@ const quad=(images,chosen)=>{
 
 export function atlasView({root,data,save}){
  const state=data.atlas??={keys:[],enabled:false,stretch:false};
- let lane=0,featured=0,studyIndex=-1;
+ let lane=location.hash==='#birthday-atlas'?4:0,featured=0,studyIndex=-1;
  const history=[...(data.vocabulary||[])].sort((a,b)=>(b.firstSaved||0)-(a.firstSaved||0));
  const studyLabel=c=>(c.firstSaved?new Date(c.firstSaved).toLocaleDateString():'Undated')+' · '+c.medium+' · '+describe(c).name;
  const samples=new Map();
@@ -62,7 +62,7 @@ export function atlasView({root,data,save}){
   const gallery=items.sort((a,b)=>Number(b.pinned)-Number(a.pinned)).map(c=>lane===0?
     toggle(c.key,`<img alt="" src="${art[c.image].image}"><span>${esc(c.source)}${c.pinned?' · Saved':''}</span>`,'dna-tile',`title="${esc(c.phrase)}" aria-label="${esc(c.source)}"`):
     toggle(c.key,`<span><small>${lane===3?feelings[c.feeling]+' · ':''}${esc(c.source)}</small>${esc(c.phrase)}</span>`,'dna-option')).join('');
-  const empty=['','Record a quality in Signature or choose a favorite medium in Preferences.','','Remember a pairing on your feeling map to see it here.','Enable birthday curation in Today for a symbolic starting point.'];
+  const empty=['','Record a quality in Signature or choose a favorite medium in Preferences.','','Remember a pairing on your feeling map to see it here.','Choose a month and day in the birthday calendar to find a technique.'];
   const sourceLink=links[lane];
   const isExample=images.every(item=>item.label==='Studio example');
   root.innerHTML=`<section class="dna">
@@ -86,7 +86,7 @@ export function atlasView({root,data,save}){
     </div>
     <div class="dna-lanes" role="group" aria-label="Sources">${lanes.map((label,i)=>button('lane:'+i,label,'',pressed(i===lane))).join('')}</div>
     <h2>${['What catches your eye?','Your recurring choices','Your working palette','What stays with you?','A birthday motif'][lane]}</h2>
-    <p>${subtitles[lane]}</p>
+    <p>${lane===4?'Select a technique and palette to carry into discovery, the Companion and future prompts. The date and chart stay here. Turn on Atlas guidance below to use it.':subtitles[lane]}</p>
     ${lane===2?'<div class="dna-colors" aria-live="polite">Sampling your portrait…</div>':`<div class="${lane?'dna-options':'dna-tiles'}">${gallery||'<p>'+empty[lane]+'</p>'}</div>`}
     ${sourceLink?`<a class="dna-jump" href="#${sourceLink[0]}">${sourceLink[1]} →</a>`:''}
     <div class="dna-selected">

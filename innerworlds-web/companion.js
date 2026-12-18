@@ -1,3 +1,5 @@
+import {activeCues,atlasEnabled} from './atlas.js';
+import {approaches} from './calendar.js';
 import {synthesis} from './language.js';
 import {museum} from './birthday.js';
 import {patterns} from './patterns.js';
@@ -32,8 +34,10 @@ const materials={
 };
 export function signals(data){
  const taste=requestFor('','',profileFor(data,art),false).taste;
+ const method=atlasEnabled(data)?approaches[activeCues(data,art).find(c=>c.method!=null)?.method]:null;
  const language=synthesis(data);
- if(language)return {taste,detail:language.detail,evidence:language.evidence.slice(0,300),language};
+ if(language)return {taste,detail:language.detail,evidence:language.evidence.slice(0,300),language,method};
+ if(method)return {taste,method,detail:method.name,evidence:'You selected '+method.name.toLowerCase()+' in your Atlas.'};
  const group=data.variations?.enabled===false||data.variations?.exclude?.includes('elements')?null:
   patterns((data.vocabulary||[]).filter(c=>c.influence),describe)[0];
  const detail=group?.label||taste.elements?.split(', ')[0];
@@ -42,7 +46,10 @@ export function signals(data){
   taste.preferred?'Your chosen media include '+taste.preferred+'.':'';
  return {taste,detail,evidence:evidence.slice(0,300)};
 }
-export function chooseMove({offset,ref,brief,detail,goal,language}){
+export function chooseMove({offset,ref,brief,detail,goal,language,method}){
+ if(method&&offset===0&&!ref&&(!language||goal==='technique')){
+  return {quality:method.name,draft:method.phrase+'.',exercise:method.material+'. '+method.lesson,work:museum(method.index)};
+ }
  const text=(brief+' '+(detail||'')).toLowerCase();
  const learned=[/contour|edge|outline/,/light|glow|shadow/,/palette|colour|color/,/rhythm|repeat/,/stroke|mark|brush/,/collage/,/texture|surface|linen/,/gesture|motion/,/accent/,/space|scale/,/curve|echo/,/diagonal/].findIndex(r=>r.test(text));
  const first=Number.isInteger(ref?.art)?ref.art:learned>=0?learned:language?.lens.move??0;
