@@ -42,7 +42,7 @@ export async function openProfile(key,blob){
  if(raw.v!==1)throw Error('Update INNERWORLD to open this account.');
  return snapshot(raw);
 }
-const valid=/^(?:art(?:[0-9]|1[01])|#[a-f0-9]{6}|birth(?:[0-9]|1[01])|feeling(?:[0-9]|1[01])|practice-(?:light|composition|texture|palette)|medium-(?:Painting|Photography|Print|Collage|Architecture|Object))$/i;
+const valid=/^(?:art(?:[0-9]|1[01])|#[a-f0-9]{6}|(?:birth|lens)(?:[0-9]|1[01])|feeling(?:[0-9]|1[01])|practice-(?:light|composition|texture|palette)|medium-(?:Painting|Photography|Print|Collage|Architecture|Object))$/i;
 // The Atlas allowlist. Refit the model from these decisions on each device.
 export function snapshot(atlas={}){
  const keys=Array.isArray(atlas.keys)?atlas.keys.filter(k=>typeof k==='string'&&valid.test(k)):[];

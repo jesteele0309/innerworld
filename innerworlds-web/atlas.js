@@ -2,7 +2,9 @@ import {synthesis} from './language.js';
 import {visualChoices} from './visual.js';
 import {collectionFor} from './collection-memory.js';
 import {modelFor} from './learner.js';
-import {birthday} from './birthday.js';
+import {personalBirthday} from './birthday.js';
+import {approaches} from './calendar.js';
+const techniqueCue=method=>[method.phrase+' · '+method.palette.join(' '),method.matches];
 
 // The index identifies a curated reference. Only the phrase, never the source,
 // can enter a request. Neighbors are editorial links into the collection.
@@ -81,8 +83,13 @@ export function atlasOptions(data,art){
  for(const [index,n] of [...count].sort((a,b)=>b[1]-a[1])){
   add('feeling'+index,3,feelingCues[index],n+(n===1?' pairing':' pairings'),{feeling:index});
  }
- const profile=data.sky?.on&&data.sky.discovery?birthday(data.sky.date):null;
- if(profile)add('birth'+profile.month,4,birthCues[profile.month],profile.title);
+ const profile=personalBirthday(data.sky);
+ if(profile){
+  const method=profile.method;
+  add('lens'+method.index,4,techniqueCue(method),method.name,{method:method.index});
+  // Keep existing monthly cues without asking new artists to sync a birth month.
+  if(data.atlas?.keys?.includes('birth'+profile.month))add('birth'+profile.month,4,birthCues[profile.month],profile.title);
+ }
  for(const v of data.atlas?.keys||[]){
   if(hexColor(v))add(v,2,['Accent '+v,colorMatches(v)],'Chosen color');
  }
@@ -94,6 +101,10 @@ export function atlasOptions(data,art){
   if(key.startsWith('medium-')&&!excluded.has('preferred')){
    const medium=key.slice(7),matches=art.filter(a=>a.type===medium).map(a=>a.i);
    if(matches.length)add(key,1,[medium+' as a visual influence',matches],source);
+  }
+  if(/^lens(?:[0-9]|1[01])$/.test(key)){
+   const method=approaches[+key.slice(4)];
+   add(key,4,techniqueCue(method),source,{method:method.index});
   }
   if(key.startsWith('birth')&&birthCues[key.slice(5)])add(key,4,birthCues[key.slice(5)],source);
   if(key.startsWith('feeling')&&feelingCues[key.slice(7)])add(key,3,feelingCues[key.slice(7)],source,{feeling:+key.slice(7)});
@@ -132,7 +143,7 @@ export function atlasDirection(data,art,preview=false){
  const language=synthesis(data);
  if(!language&&!cues.length&&!model&&!collections&&!evolution)return '';
  const lead=data.atlas.stretch?'Keep these qualities and try a different medium or viewpoint. ':'';
- const phrases=[...new Set(cues.map(c=>c.phrase))];
+ const phrases=[...new Set([...cues].sort((a,b)=>Number(b.method!=null)-Number(a.method!=null)).map(c=>c.phrase))];
  const terms=collections?.terms||[];
  if(model){
   const conflicts=[['warm colors','cool colors'],['saturated color','muted colors'],['dark values','luminous highlights'],['luminous values','deep shadows']];
@@ -144,7 +155,7 @@ export function atlasDirection(data,art,preview=false){
  const prior=(selected+lead+(phrases.length?phrases.join('. ')+'.':'')).trim();
  if(!language)return prior;
  // Keep explicit model choices first, then fit complete artist cues in the request budget.
- const lines=[selected.trim(),lead.trim(),...language.direction.split('. '),...phrases].filter(Boolean);
+ const lines=[selected.trim(),lead.trim(),...phrases.filter(p=>p.includes(' · #')),...language.direction.split('. '),...phrases.filter(p=>!p.includes(' · #'))].filter(Boolean);
  let result='';
  for(const line of lines){
   const sentence=/[.!?]$/.test(line)?line:line+'.';

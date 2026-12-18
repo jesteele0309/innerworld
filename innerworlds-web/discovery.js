@@ -1,6 +1,6 @@
 import {art,todayArt} from './engine.js';
 import {atlasPicks} from './atlas.js';
-import {birthday,museum} from './birthday.js';
+import {personalBirthday,dailyPractice,museum} from './birthday.js';
 
 export const feelings=['Calm','Wonder','Joy','Longing','Tenderness','Unease','Energy','Solitude','Tension','Playfulness','Awe','Nostalgia'];
 // Editorial starting points for each image. A person's own associations take precedence.
@@ -17,11 +17,12 @@ const qualities={
 const dayIndex=day=>Math.floor(Date.parse(day)/86400000);
 export function dailySelection(data,day,chart,sky){
  const manual=data.days[day]?.theme;
- const profile=data.sky?.on&&data.sky.discovery?birthday(data.sky.date):null;
+ const profile=personalBirthday(data.sky);
+ const practice=dailyPractice(profile,day,data.sky,data.sky?.cycle?.day===day?data.sky.cycle.value:0);
  const fallback=todayArt(day,manual,data.taste)||todayArt(day);
  const atlas=atlasPicks(data,art).slice(0,3);
  let pick=fallback,reasons=[];
- const anniversary=!!profile&&day.slice(5)===profile.key;
+ const anniversary=!!practice?.anniversary;
  if(manual)reasons.push('You chose '+fallback.theme+'.');
  else if(atlas.length&&!anniversary){
   const slot=(dayIndex(day)+(profile?.day||0)+(profile?.month||0))%atlas.length;
@@ -37,6 +38,8 @@ export function dailySelection(data,day,chart,sky){
    const why=[];
    let score=0;
    const add=(weight,line)=>{score+=weight;why.push(line)};
+   if(profile.method.matches.includes(a.i))add(2,'Your birthday study explores '+profile.method.name.toLowerCase()+'.');
+   if(practice?.method.matches.includes(a.i))add(1,'A reference for today’s '+practice.method.name.toLowerCase()+' exercise.');
    if(themes[profile.month].includes(a.i))add(anniversary?8:3,'A study in '+profile.theme.toLowerCase()+', your birthday theme.');
    if(skyPicks[chart?.sun.element]?.includes(a.i))add(1,'Its visual theme pairs with your Sun element, '+chart.sun.element+'.');
    if(skyPicks[sky?.moon.element]?.includes(a.i))add(1,'A match for today’s Moon element, '+sky.moon.element+'.');
@@ -52,7 +55,7 @@ export function dailySelection(data,day,chart,sky){
   pick=winner.a;reasons=winner.why;
   reasons.push('The calendar day and your birth day rotate the shortlist.');
  }else reasons.push(dayIndex(day)%3===0&&data.taste.includes(pick.type)?'Today’s medium matches a favorite.':'The artwork rotates with the date.');
- return {pick,profile,anniversary,reasons,work:museum(pick.i)};
+ return {pick,profile,practice,anniversary,reasons,work:museum(pick.i)};
 }
 
 export function pathsFor(index,chosen,memory={},visited=[]){

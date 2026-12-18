@@ -85,9 +85,9 @@ export function openCompanion({data,session,version,valid,apply,remember,esc}){
  }
  async function suggest(){
   const id=++generation;
-  const {detail,evidence,language}=tip(),refs=selected();
+  const {detail,evidence,language,method}=tip(),refs=selected();
   const text=q('#cp-brief').checked?brief:'';
-  move=chooseMove({goal,offset,brief:text,detail,language,ref:refs[0]});
+  move=chooseMove({goal,offset,brief:text,detail,language,method,ref:refs[0]});
   const {work}=move;
   field.placeholder=language?.now.meaning&&offset===0&&goal==='words'?
    'How could I suggest “'+language.now.meaning+'” through '+move.quality.toLowerCase()+' without repeating the literal motif of '+language.now.motif+'?':

@@ -25,6 +25,7 @@ export async function checkStudio(browser){
  await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
  cloud=cloudStore('http://127.0.0.1:'+server.address().port);
  try{
+ for(const width of [390,1366])await checkCalendar(browser,server.address().port,width);
  for(const width of [390,1366])await checkLanguage(browser,server.address().port,width);
  for(const width of [390,1366]){
   const page=await browser.newPage({viewport:{width,height:844},hasTouch:width===390});
@@ -1146,5 +1147,56 @@ async function checkLanguage(browser,port,width){
   await q('#ml-forget').click();await q('#ml-status').filter({hasText:'removed'}).waitFor();
   assert.equal(await q('.ml-saved button').count(),0);assert.deepEqual(errors,[]);
   console.log('Visual language review, correction, consent, Companion, experiment, undo and forgetting passed at '+width);
+ }finally{await page.close()}
+}
+
+async function checkCalendar(browser,port,width){
+ const page=await browser.newPage({viewport:{width,height:880},hasTouch:width===390});
+ const errors=[],requests=[],url='http://127.0.0.1:'+port+'/';
+ const el=s=>page.locator(s);
+ const fit=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'calendar overflow at '+width);
+ page.setDefaultTimeout(9000);
+ page.on('pageerror',e=>{console.error(e.message);errors.push(e.message)});
+ page.on('dialog',d=>d.accept());
+ await page.route('**/api/**',route=>{requests.push(route.request().url());return route.fulfill({json:{}})});
+ try{
+  await page.goto(url+'#birthday');
+  await el('#bc-month').selectOption('1');
+  assert.equal(await el('[data-date]').count(),29);
+  await el('[data-date="29"]').click();
+  assert.match(await el('.bc h2').innerText(),/Extra Beat/);await fit();
+  await el('#bc-next').click();assert.equal(await el('#bc-month').inputValue(),'2');
+  await el('#bc-prev').click();
+  await el('#bc-season').selectOption('south');await el('#bc-leap').selectOption('03-01');
+  await el('#bc-try').click();await el('#prompt').waitFor();
+  assert.match(await el('#prompt').inputValue(),/luminous stitch/);
+  await el('[data-act="undoPrompt"]').click();
+  await el('nav a[href="#today"]').click();assert.equal(await el('.bd-portrait').count(),0);
+  await el('.bc-link').click();
+  await el('#bc-month').selectOption('1');await el('[data-date="29"]').click();
+  await el('#bc-season').selectOption('south');await el('#bc-leap').selectOption('03-01');
+  await el('#bc-save').click();await el('.bc-daily').waitFor();await fit();
+  await page.reload();await el('.bc-daily').waitFor();
+  assert.match(await el('.bd-portrait h2').innerText(),/Extra Beat/);
+  assert.doesNotMatch(await el('.bd-portrait').textContent(),/at birth|2000/);
+  const first=await el('.bc-daily p').first().textContent();
+  await el('[data-act=bc-another]').click();
+  await page.waitForFunction(old=>document.querySelector('.bc-daily p')?.textContent!==old,first);
+  await el('[data-act=bc-more]').click();await el('[data-act=bc-more][aria-pressed=true]').waitFor();
+  await el('[data-act=bc-clear]').click();await el('[data-act=bc-clear]').waitFor({state:'detached'});
+  await el('.bc-daily a').click();await el('[data-dna="cue:lens5"]').click();await el('#dna-live').check();
+  await el('.dna-control details summary').click();
+  assert.match(await el('.dna-control details').innerText(),/syncopated/);
+  assert.doesNotMatch(await el('.dna-control details').innerText(),/02-29|Extra Beat|February/);
+  await el('.cp-open').click();await el('[data-goal=technique]').click();
+  assert.match(await el('#cp-practice').textContent(),/Colored pencil/);
+  await el('#cp-close').click();
+  await el('nav a[href="#today"]').click();await el('.bc-link').click();
+  assert.equal(await el('#bc-leap').inputValue(),'03-01');assert.equal(await el('#bc-season').inputValue(),'south');
+  await el('#bc-off').click();await el('.bd-daily').waitFor();assert.equal(await el('.bd-portrait').count(),0);
+  await el('.bc-link').click();await el('#bc-remove').click();await el('.bd-daily').waitFor();
+  await el('nav a[href="#atlas"]').click();await el('#dna-live').waitFor();assert.equal(await el('.dna-chip').count(),0);
+  assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
+  console.log('Birthday calendar, leap day, optional month and day, feedback, Atlas, Companion and removal passed at '+width);
  }finally{await page.close()}
 }

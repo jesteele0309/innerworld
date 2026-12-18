@@ -1,3 +1,4 @@
+import {calendar,approaches,monthDays,seasonFor,anniversaryFor} from './calendar.js';
 // Original studio calendar. A month sets a visual theme and a day supplies a way
 // of working. The associations are creative prompts, never personality scores.
 const months=[
@@ -65,22 +66,23 @@ const editions={
  '03-16':['The Pragmatic Dreamweaver','Turning a surprising idea into a workable design','Leaving the final edit for the next exciting idea','Make the smallest finished version of a project that still holds its central idea.','Invite a collaborator to name what must survive the final edit.']
 };
 export function birthday(date){
- if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return null;
+ if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date))return null;
  const d=new Date(date+'T12:00:00Z');
  if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==date)return null;
  const m=d.getUTCMonth(),day=d.getUTCDate(),key=date.slice(5);
  const [theme,strength,friction,question,prompt]=months[m];
  const [name,action]=gestures[day-1],special=editions[key];
+ const study=calendar[m][day-1],method=approaches[study.focus];
  const number=(day-1)%9+1,[card,planet,symbol]=symbols[number-1];
  const monthName=d.toLocaleDateString('en-US',{month:'long',timeZone:'UTC'});
  const onThisDay='https://en.wikipedia.org/wiki/'+monthName+'_'+day+'#Births';
  const artist=key==='03-09'?['Ornette Coleman','ornette-coleman','Follow a saxophone phrase with one continuous pencil line.']:
   key==='03-16'?['Tommy Flanagan','tommy-flanagan','Paint a quiet rhythm behind a single, bright gesture.']:null;
  return {key,month:m,day,artist,onThisDay,number,card,planet,symbol,theme,gesture:name,
-  title:special?.[0]||name+' · '+theme,
-  strength:special?.[1]||strength,friction:special?.[2]||friction,question,
-  practice:special?.[3]||action,partner:special?.[4]||'Trade studies. Ask where the other person looked first, then swap one visual decision.',
-  direction:prompt+' '+action};
+  title:special?.[0]||study.title,method,study:study.practice,
+  strength:special?.[1]||strength+'. '+method.strength+'.',friction:special?.[2]||friction+'. '+method.growth+'.',question,
+  practice:special?.[3]||study.practice,partner:special?.[4]||'Trade studies. Ask where the other person looked first, then swap one visual decision.',
+  direction:study.practice+' '+method.phrase+'. '+prompt,variation:action};
 }
 
 // Each work has its own slow-looking exercise. Links go straight to The Met.
@@ -103,4 +105,32 @@ export function museum(index){
  const i=[3,9,7,0,11,8,4,1,6,10,2,5][index];
  const [id,artist,title,look]=works[i];
  return {url:'https://www.metmuseum.org/art/collection/search/'+id,artist,title,look};
+}
+
+// A leap-year anchor validates month/day without assigning a fictitious birth year
+// to a chart, weekday, account, or external request.
+export function personalBirthday(sky){
+ if(!sky?.on||!sky.discovery)return null;
+ return birthday(sky.date||('2000-'+sky.monthDay));
+}
+export function dailyPractice(profile,day,settings={},offset=0){
+ if(!profile)return null;
+ const now=monthDays.indexOf(day.slice(5)),birth=monthDays.indexOf(profile.key);
+ if(now<0||birth<0)return null;
+ const serial=Math.floor(Date.parse(day+'T12:00:00Z')/86400000);
+ const anniversary=anniversaryFor(profile.key,day,settings.leap);
+ const season=seasonFor(day,settings.hemisphere);
+ const favorites=approaches.filter(x=>settings.votes?.[x.index]===1);
+ const pool=approaches.filter(x=>settings.votes?.[x.index]!==-1);
+ const available=pool.length?pool:approaches;
+ const shift=Math.abs(serial+birth*7);
+ const useFavorite=!!favorites.length&&shift%3===0;
+ const start=useFavorite?favorites[shift%favorites.length]:available[shift%available.length];
+ const pinned=settings.cycle?.day===day&&available.find(x=>x.index===settings.cycle.method);
+ const first=pinned||(anniversary&&available.includes(profile.method)?profile.method:start);
+ const method=available[(available.indexOf(first)+offset)%available.length];
+ const page=anniversary&&!offset?profile:birthday('2000-'+monthDays[(now+birth*13+offset*37)%366]);
+ const brief=[page.study,settings.votes?.[profile.method.index]===-1?'':profile.method.phrase+'.',method.lesson,season?.exercise].filter(Boolean).join(' ');
+ return {anniversary,season,method,brief,subject:page.study,variation:page.variation,
+  why:anniversary&&!offset?'Your birthday study returns today.':method===start&&useFavorite?'You asked for more of this technique.':'Your month and day set the starting point. The exercise rotates daily.'};
 }
