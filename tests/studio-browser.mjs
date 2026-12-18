@@ -41,6 +41,11 @@ export async function checkStudio(browser){
   await click('Create');await button('Reframe').waitFor();await fit();
   assert.equal(calls[1].refs.length,7);assert.equal(calls[1].refs[0].role,'texture');
   assert.match(calls[1].direction,/Blue shadows/);
+  for(const prompt of ['zoom in more','crop a little less']){
+   await page.locator('#prompt').fill(prompt);await click('Apply edit');
+   await button('Keep crop').waitFor();await click('Cancel');
+   assert.equal(calls.length,2,prompt+' should stay local');
+  }
   await page.locator('#prompt').fill('Zoom in and reposition the horse so it is framed in an abstract view');
   await click('Apply edit');await click('Keep crop');await click('Compare');await fit();
   assert.equal(await page.locator('.stage img').count(),2);assert.equal(calls.length,2);

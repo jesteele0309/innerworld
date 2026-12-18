@@ -8,10 +8,20 @@ const request=body=>new Request('https://studio.test/api/paint',{method:'POST',h
 const img=async n=>'data:image/webp;base64,'+(await readFile(new URL('../innerworlds-web/art/study-'+n+'.webp',import.meta.url))).toString('base64');
 const refs=await Promise.all(Array.from({length:7},async(_,i)=>({role:i===0?'texture':'palette',image:await img(i)})));
 test('mixed framing and visual changes stay on the AI editing path',()=>{
- for(const change of ['zoom in and change the background to blue','crop closer and repaint the sky','reframe and redraw the horse','zoom in and recolor the background','crop and add a tree']){
+ for(const change of [
+  'zoom in and change the background to blue','crop closer and repaint the sky',
+  'reframe and redraw the horse','zoom in and recolor the background','crop and add a tree',
+  'zoom in more and change the background to blue','zoom in with more contrast',
+  'crop a little less and use less saturation'
+ ]){
   assert.equal(draftEdit(change).mode,'edit',change);
  }
- for(const change of ['zoom in','crop closer','reframe the horse','reposition to the left']){
+});
+test('framing and its degree modifiers stay in the local crop controls',()=>{
+ for(const change of [
+  'zoom in','crop closer','reframe the horse','reposition to the left',
+  'zoom in more','crop a little less','Zoom in MORE, please!','crop more of the left edge'
+ ]){
   assert.equal(draftEdit(change).mode,'crop',change);
  }
 });
