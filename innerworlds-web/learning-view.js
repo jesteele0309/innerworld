@@ -24,13 +24,14 @@ export function trainerView({root,data,manager,save}){
      <img src="${art[id].image}" alt="${art[id].desc}" id="art-${id}"><span><small>0${index+1}</small>${art[id].title}</span></button>`).join(''):''}</div>
     <div class="row between wrap">${next?'<button class="soft" id="skip">Skip pair</button>':''}${last!=null?'<button class="soft" id="undo">Undo last choice</button>':''}</div>
    </section><aside>
+    <a href="#model">Train on my artwork →</a>
     <small>Your preference model</small>
     <div aria-live="polite"><h2>${ready?model.terms.join(' · '):model.count<minimum?'Choose '+(minimum-model.count)+' more':'Keep exploring'}</h2></div>
     <p>${ready?'These qualities stand out so far. Each new choice can change the balance.':'Your first three comparisons help reveal what you return to.'}</p>
     ${ready?`<div class="learn-strip">${ranking.map(r=>`<button data-act="look:${r.i}" aria-label="Open ${r.title}"><img src="${r.image}" alt="${r.desc}"></button>`).join('')}</div>
     <label><input id="apply-model" type="checkbox" ${a.useModel&&atlasEnabled(data)?'checked':''} ${blocked?'disabled':''}> Use my model on this device</label>
     <p>${blocked?'Personalization is paused in Prompt Variations.':'Switching this on activates your Atlas for Today, Studio inspiration, AI suggestions and future images. Only visual phrases from your model go to the generator.'}</p>`:''}
-    <details><summary>How training works</summary><p>Your browser compares eight qualities across twelve collection images, including framing, texture, light and movement. It learns which combinations you prefer and offers pairs that can refine its predictions. Your artwork is never used to train an image generator.</p></details>
+    <details><summary>How training works</summary><p>Your browser compares eight qualities across twelve collection images, including framing, texture, light and movement. It learns which combinations you prefer and offers pairs that can refine its predictions. Comparison training never sends your artwork to a generator.</p></details>
     ${model.count?`<details id="history"><summary>Review ${model.count} ${model.count===1?'choice':'choices'}</summary>
      ${Object.entries(a.votes).map(([i,v])=>`<div class="learn-vote"><span>${art[v].title} over ${art[pairs[i].find(j=>j!==v)].title}</span><button class="soft" data-remove="${i}">Forget</button></div>`).join('')}
      <button class="soft" id="reset-model">Reset training</button></details>`:''}
@@ -66,7 +67,7 @@ export function trainerView({root,data,manager,save}){
 
 export function accountView({root,data,manager}){
  const link=data.link,other=manager.conflict?.profile;
- const summary=p=>p.keys.length+' influences · '+Object.keys(p.votes).length+' comparisons';
+ const summary=p=>p.keys.length+' influences · '+Object.keys(p.votes).length+' comparisons'+(p.adapter?' · FLUX job '+p.adapter.id+' ('+p.adapter.state+')':' · No FLUX model');
  const compare=p=>{
   const cues=savedCues({atlas:{...p,imported:p.keys}},art);
   const changes=pairs.flatMap((pair,i)=>{
@@ -81,8 +82,8 @@ export function accountView({root,data,manager}){
  root.innerHTML=`<section class="dna learning account">
   <div class="dna-title">${back}<a href="#train">Train my model →</a></div>
   <h1>Artist account</h1><div class="learn-state">${status}</div>
-  <p>Your Atlas selections, Stay close or Stretch setting and comparison choices sync in encrypted form. Selected motifs can reveal a birthday month or feeling. Your model rebuilds on each device.</p>
-  <p>Images, journals, birth details, saved studies and AI permissions stay on this browser. Only link a trusted browser. It remembers your key until you sign out.</p>
+  <p>Your Atlas selections, exploration setting, comparison choices and any FLUX training ID and model link sync in encrypted form. Selected motifs can reveal a birthday month or feeling. Your model rebuilds on each device.</p>
+  <p>Sync excludes images, journals, birth details, local color models and provider keys. Paid training sends only the works you approve to fal. Deleting your account leaves fal jobs and files intact. Only link a trusted browser. It remembers your key until you sign out.</p>
   ${link?`<section>
     <h2>${other?'Choose a version':'Linked on this browser'}</h2>
     <p>This device · ${summary(snapshot(data.atlas))}</p>

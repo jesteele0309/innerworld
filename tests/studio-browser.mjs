@@ -311,6 +311,7 @@ export async function checkStudio(browser){
   await checkAtlas(browser,width,server.address().port,img);
  }
  await checkSync(browser,server.address().port);
+ await checkImageTraining(browser,server.address().port);
  }finally{server.close()}
 }
 
@@ -437,4 +438,77 @@ async function checkSync(browser,port){
  await secondTab.close();
  assert.equal(accounts.size,0);assert.deepEqual(errors,[]);
  await a.context().close();await b.context().close();console.log('Two-device encrypted sync, local consent, offline conflict, reset, deletion and stale tab passed');
+}
+
+async function checkImageTraining(browser,port){
+ const page=await browser.newPage({viewport:{width:390,height:844}});
+ page.setDefaultTimeout(9000);
+ const calls=[],paints=[],errors=[],id='job-1234567890123';
+ const key='test-key:fixture';
+ const url='http://127.0.0.1:'+port+'/';
+ const go=hash=>page.goto(url+'#'+hash);
+ page.on('pageerror',e=>errors.push(e.message));
+ page.on('dialog',d=>d.accept());
+ const img='data:image/webp;base64,'+(await readFile(path('art/study-0.webp'))).toString('base64');
+ await page.route('**/api/paint',route=>{
+  paints.push(route.request().postDataJSON());
+  return route.fulfill({json:{image:img,model:'fixture'}});
+ });
+ await page.route('**/api/finetune',route=>{
+  const body=route.request().postDataJSON();
+  assert.equal(route.request().headers().authorization,'Key '+key);
+  calls.push(body);
+  if(body.action==='train')return route.fulfill({json:{id,state:'pending'}});
+  if(body.action==='status')return route.fulfill({json:{id,state:'ready',path:'https://v3b.fal.media/files/b/test/style.safetensors'}});
+  return route.fulfill({json:{image:img,model:'fixture LoRA'}});
+ });
+ await go('model');
+ const set=[0,1,2,3,0].map(i=>path('art/study-'+i+'.webp'));
+ await page.locator('#im-files').setInputFiles(set);
+ await page.getByText('Duplicate skipped.',{exact:true}).waitFor();
+ assert.equal(await page.locator('[data-remove-work]').count(),4);
+ await page.locator('#im-train').click();
+ await page.locator('.im-status').filter({hasText:/Confirm/}).waitFor();
+ await page.locator('#im-rights').check();
+ await page.locator('#im-fit').click();
+ await page.locator('#im-proof[src^="data:"]').waitFor();
+ await page.locator('#im-color').check();
+ await page.locator('#im-strength').fill('80');
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ assert.equal(calls.length+paints.length,0);
+ await go('studio');await page.locator('#prompt').fill('A painted mountain');
+ await page.getByRole('button',{name:'Create',exact:true}).click();
+ await page.getByRole('button',{name:'Version 1',exact:true}).waitFor();
+ assert.equal(paints.length,1);assert.deepEqual(paints[0].refs,[]);
+ assert.doesNotMatch(JSON.stringify(paints),/weights|pigment|data:image/);
+ await go('model');
+ await page.locator('#im-files').setInputFiles(set.slice(0,4));
+ await page.getByText('Ready for review.',{exact:true}).waitFor();
+ await page.locator('#im-rights').check();
+ await page.locator('.fal-key').fill(key);await page.locator('#im-train').click();
+ await page.locator('.im-status').filter({hasText:/Review and confirm/}).waitFor();
+ assert.equal(calls.length,0);
+ await page.locator('#im-consent').check();await page.locator('#im-train').click();
+ await page.locator('#im-status').waitFor();
+ assert.equal(calls.length,1);assert.equal(calls[0].images.length,4);
+ assert.ok(calls[0].images.every(x=>x.startsWith('data:image/jpeg;base64,')));
+ assert.equal(JSON.stringify(calls).includes(key),false);
+ await page.reload();await page.locator('#im-status').waitFor();
+ assert.equal(await page.locator('.fal-key').inputValue(),'');
+ assert.equal(await page.locator('[data-remove-work]').count(),0);
+ await page.locator('.fal-key').fill(key);await page.locator('#im-status').click();
+ await page.locator('#im-use').check();assert.equal(await page.locator('#im-color').isChecked(),false);
+ await go('studio');
+ await page.locator('[data-act="reset"]').first().click();
+ await page.locator('[data-act="replace:reset"]').click();
+ await page.locator('#prompt').fill('A bowl of lemons');
+ await page.getByRole('button',{name:'Review cost'}).click();assert.equal(calls.length,2);
+ await page.locator('dialog .fal-key').fill(key);await page.locator('#im-pay').click();
+ await page.getByRole('button',{name:'Version 1',exact:true}).waitFor();
+ assert.equal(calls.length,3);assert.equal(calls[2].action,'generate');assert.equal(calls[2].strength,80);
+ assert.match(calls[2].prompt,/bowl of lemons/);assert.equal(calls[2].images,undefined);
+ await go('model');await page.locator('#im-unlink').click();await page.locator('#im-train').waitFor();
+ await page.locator('#im-clear').click();await page.getByRole('button',{name:'Train color model',exact:true}).waitFor();
+ assert.deepEqual(errors,[]);await page.close();
+ console.log('Artwork review, on-device fitting, consent, simulated LoRA training, restore, generation and removal passed');
 }
