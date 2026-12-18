@@ -49,7 +49,7 @@
 .im-job{background:#eeeae2;padding:16px;margin-top:16px}
 .im-job p{overflow-wrap:anywhere}
 .im-grid label:has(input[type=password]),.im-grid label:has(#im-resume-id){display:block}
-.im-grid input:not([type=checkbox]),.fal-key{width:100%;min-width:0;display:block;padding:12px;margin-top:8px;border:1px solid #99978d;background:#fff;border-radius:5px;accent-color:#803e26}
+.im-grid input:not([type=checkbox],[hidden]),.fal-key{width:100%;min-width:0;display:block;padding:12px;margin-top:8px;border:1px solid #99978d;background:#fff;border-radius:5px;accent-color:#803e26}
 .im-grid .primary,.im-grid .soft{min-height:44px}
 .im-link{justify-content:flex-start;margin:10px 0;color:#7a381a;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:760px){

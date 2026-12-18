@@ -25,14 +25,21 @@ export const amount=a=>Number.isInteger(a?.strength)?a.strength:65;
 export function imageModelView({root,data,save,manager}){
  const a=data.atlas??={keys:[],enabled:false,stretch:false};
  const samples=[];
- let busy=false,preview=0,timer,serial=0;
+ let busy=false,preview=0,timer,serial=0,lastJob;
  const here=()=>data.atlas===a&&root.querySelector('.im-page')===view;
  const state=msg=>{if(here())view.querySelector('.im-status').textContent=msg};
  const view=document.createElement('section');
+ view.refreshAdapter=()=>{
+  if(!busy&&here()&&lastJob!==JSON.stringify(a.adapter)){
+   clearTimeout(timer);
+   draw('Your account model changed. Review it before continuing.');
+  }
+ };
  view.ownerAtlas=a;view.className='dna learning im-page';
  root.replaceChildren(view);
  function draw(message=''){
   if(!here())return;
+  lastJob=JSON.stringify(a.adapter);
   const job=a.adapter,ready=job?.state==='ready',running=job&&['pending','canceling'].includes(job.state);
   view.innerHTML=`<div class="dna-title"><a href="#atlas">← Artistic DNA Atlas</a><a href="#account">Artist account · <span data-sync-status></span></a></div>
    <small>Image models</small><h1>Learn from my artwork</h1>
@@ -42,7 +49,7 @@ export function imageModelView({root,data,save,manager}){
     <div class="im-set">${samples.map((src,i)=>`<button data-remove-work="${i}" aria-label="Remove work ${i+1}"><img alt="" src="${src}"><span>×</span></button>`).join('')}</div>
     <button id="im-add" class="im-add" ${samples.length>=12?'disabled':''}>+ Add artwork</button>
     <input type="file" id="im-files" multiple accept="image/jpeg,image/png,image/webp" hidden>
-    <p>Drop up to 12 JPEG, PNG or WebP images here. Use at least 512 pixels on the short side. Previews clear when you leave this page.</p>
+    <p>Drop up to 12 JPEG, PNG or WebP images here. Aim for 512 pixels or more on the short side. Previews clear when you leave this page.</p>
     <label><input type="checkbox" id="im-rights"> I created these works or have permission to train on them.</label>
     <div class="im-status" role="status"></div>
     ${a.pigment?`<div class="row between wrap"><h2>Color proof</h2><button id="im-next" class="soft">Next subject</button></div>
@@ -97,7 +104,7 @@ export function imageModelView({root,data,save,manager}){
     state(e.message);
     view.querySelector('.im-note').textContent=e.message;
    }
-  }finally{if(here())lock(false)}
+  }finally{if(here()){lock(false);view.refreshAdapter()}}
  }
  async function add(files){
   const errors=[];
@@ -122,14 +129,15 @@ export function imageModelView({root,data,save,manager}){
  }
  async function watch(key,id,action='status'){
   clearTimeout(timer);
+  const before=JSON.stringify(a.adapter);
   const result=await fal(key,{action,id});
-  if(data.atlas!==a||a.adapter&&a.adapter.id!==id)return;
+  if(data.atlas!==a||before!==JSON.stringify(a.adapter))return;
   const record=adapterRecord(result);
   if(!record||record.id!==id)throw Error('Check the training job in fal.');
   if(a.adapter?.state==='canceling'&&record.state==='pending')record.state='canceling';
   a.adapter=record;
-  await save();
-  draw(result.running?'Training in progress…':'Training status updated.');
+  const saved=await save();
+  draw(!saved?'Copy your job ID before leaving. Storage failed.':result.running?'Training in progress…':'Training status updated.');
   if(here()&&['pending','canceling'].includes(record.state)){
    timer=setTimeout(()=>{if(here()&&a.adapter?.id===id)task(()=>watch(key,id))},15000);
   }
@@ -179,10 +187,13 @@ export function imageModelView({root,data,save,manager}){
     if(!key||!confirm('Send '+samples.length+' works to fal for one paid training run?')){
      if(!key)throw Error('Enter a fal key.');return;
     }
+    view.querySelector('#im-consent').checked=false;
+    view.querySelector('.fal-key').value='';
     state('Preparing the paid training request…');
     const images=[];
     for(const src of samples)images.push(await resize(src,1200,Math.floor(3750000/samples.length)));
     if(!here()||a.adapter)return;
+    if(manager.busy||manager.conflict)throw Error('Finish account sync and resolve any conflicting changes first.');
     const record=adapterRecord(await fal(key,{action:'train',rights:true,confirmSteps:steps,images}));
     if(!record)throw Error('Check the training history in fal before retrying.');
     if(data.atlas!==a||a.adapter){alert('Save your fal training ID to resume this job: '+record.id);return}

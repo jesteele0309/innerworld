@@ -678,7 +678,12 @@ async function start(){
  try{const stored=await disk.load();if(stored){Object.assign(data,stored);s=data.s}}catch{volatile=true;warning()}
  manager=accountManager({data,persist:flush,available:()=>!volatile,currentTab:disk.current,refresh:()=>{
   lastIdea=null;atlasOffset=0;
-  if((route()==='model'&&main.querySelector('.im-page')?.ownerAtlas!==data.atlas)||['train','atlas','account'].includes(route())||(!working&&!dialog.open&&!document.querySelector('dialog[open]')&&
+  if(route()==='model'){
+   const current=main.querySelector('.im-page');
+   if(current?.ownerAtlas!==data.atlas)render();else current.refreshAdapter();
+   return;
+  }
+  if(['train','atlas','account'].includes(route())||(!working&&!dialog.open&&!document.querySelector('dialog[open]')&&
    !document.activeElement.closest('textarea,input,select')&&['studio','today'].includes(route())&&location.hash!=='#discover'))render();
  }});
  render();manager.check();

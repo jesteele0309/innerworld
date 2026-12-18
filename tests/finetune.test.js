@@ -80,6 +80,7 @@ test('generation signs private weights, applies trigger and strength, and never 
  assert.equal(calls[1].opts.headers.Authorization,'Bearer temp');
  assert.equal(calls[2].url,'https://fal.run/fal-ai/flux-lora');
  const input=JSON.parse(calls[2].opts.body);
+ assert.deepEqual(input.image_size,{width:832,height:1248});
  assert.deepEqual(input.loras,[{path:path+'?identity=short',scale:.65}]);assert.match(input.prompt,/IWRKSTYLE.*pearl/);
  assert.equal(input.enable_safety_checker,true);assert.doesNotMatch(await result.text(),/identity|user:test|temp/);
 });

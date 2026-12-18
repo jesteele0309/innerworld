@@ -88,7 +88,7 @@ export async function training(req,send){
   if(action==='generate'){
    if(!weightFile(path)||typeof prompt!=='string'||!prompt.trim()||prompt.length>6800||
       !Number.isInteger(strength)||strength<10||strength>100||input.paid!==true)return fail(400,'input');
-   const size=aspect==='portrait'?'portrait_4_3':aspect==='landscape'?'landscape_4_3':'square_hd';
+   const size=aspect==='portrait'?{width:832,height:1248}:aspect==='landscape'?{width:1248,height:832}:'square_hd';
    const link=await privateLink(path,call);
    const result=await call(generate,'POST',{prompt:'In the style of '+trigger+'. '+prompt,
     loras:[{path:link,scale:strength/100}],image_size:size,num_images:1,sync_mode:true,output_format:'jpeg',enable_safety_checker:true});
