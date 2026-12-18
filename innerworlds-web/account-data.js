@@ -1,3 +1,4 @@
+import {adapterRecord} from './adapter.js';
 import {pairs} from './learner.js';
 const encoding=new TextEncoder();
 function encode(bytes){
@@ -35,12 +36,17 @@ export function snapshot(atlas={}){
  const keys=Array.isArray(atlas.keys)?atlas.keys.filter(k=>typeof k==='string'&&valid.test(k)):[];
  const votes={};
  for(const [id,pair] of pairs.entries())if(pair.includes(atlas.votes?.[id]))votes[id]=atlas.votes[id];
- return {v:1,keys:[...new Set(keys)].slice(0,5),stretch:atlas.stretch===true,
+ const adapter=adapterRecord(atlas.adapter);
+ return {v:1,...(adapter?{adapter}:{}),keys:[...new Set(keys)].slice(0,5),stretch:atlas.stretch===true,
   epoch:typeof atlas.epoch==='string'&&/^[0-9a-f-]{36}$/.test(atlas.epoch)?atlas.epoch:'',votes};
 }
 export const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export function merge(base,local,remote){
  const out=snapshot(remote);
+ if(!same(local.adapter,base.adapter)){
+  if(!same(remote.adapter,base.adapter)&&!same(local.adapter,remote.adapter))return null;
+  out.adapter=local.adapter;
+ }
  if(local.stretch!==base.stretch)out.stretch=local.stretch;
  // Respect removals on either side and combine independent additions.
  out.keys=[...new Set([...remote.keys,...local.keys])].filter(k=>!base.keys.includes(k)||local.keys.includes(k)&&remote.keys.includes(k));

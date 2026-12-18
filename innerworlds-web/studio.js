@@ -1,3 +1,5 @@
+import {imageModelView,activeAdapter,fal,amount,keyField,priceLink} from './image-model.js';
+import {applyPigment} from './pigment.js';
 import {accountManager} from './account.js';
 import {accountView,trainerView} from './learning-view.js';
 import {atlasView} from './atlas-view.js';
@@ -39,7 +41,7 @@ const id=()=>crypto.randomUUID(),blank=()=>({...createSession(),id:id(),aspect:'
 let data={s:blank(),projects:[],pins:[],boards:[],days:{},taste:[],sky:{},defaults:'',local:false};
 let s=data.s,legacy=[],prior=null,filter='All',order=[0,9,3,2,1,5,7,8,4,11,6,10],showPins=false,search='',comparing=false,peer=null,frameImage,pan,inputs=[],saving,toastTimer,volatile=false,working=false,requestError='',readingOpen=false;
 const active=()=>s.versions.find(v=>v.id===s.active);
-const route=()=>({train:'train',account:'account',atlas:'atlas',discover:'today',patterns:'signature',signature:'signature',today:'today',folio:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
+const route=()=>({model:'model',train:'train',account:'account',atlas:'atlas',discover:'today',patterns:'signature',signature:'signature',today:'today',folio:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
 const sync=()=>{data.s=s;clearTimeout(saving);if(!volatile)saving=setTimeout(flush,160)};
 async function flush(){
  clearTimeout(saving);data.s=s;
@@ -78,8 +80,8 @@ function go(name){
 }
 function header(){
  const section=route();
- document.title='INNERWORLD — '+({train:'Train my model',account:'Artist account',atlas:'Artistic DNA Atlas',signature:'Signature',studio:'Studio',today:'Today',folio:'Folio'}[section]);
- $('nav').innerHTML=['studio','signature','atlas','today','folio'].map((n,i)=>`<a href="#${n}" ${(section===n||n==='atlas'&&['account','train'].includes(section))?'aria-current="page"':''}>${icon(n==='signature'?'mix':n)}${['Studio','Signature','Atlas','Today','Folio'][i]}</a>`).join('');
+ document.title='INNERWORLD — '+({model:'Image models',train:'Train my model',account:'Artist account',atlas:'Artistic DNA Atlas',signature:'Signature',studio:'Studio',today:'Today',folio:'Folio'}[section]);
+ $('nav').innerHTML=['studio','signature','atlas','today','folio'].map((n,i)=>`<a href="#${n}" ${(section===n||n==='atlas'&&['account','train','model'].includes(section))?'aria-current="page"':''}>${icon(n==='signature'?'mix':n)}${['Studio','Signature','Atlas','Today','Folio'][i]}</a>`).join('');
  $('#utilities').innerHTML=ib('settings','Preferences','prefs')+ib('profile','Your space','person','profile');
 }
 const dots=colors=>`<span class="swatches">${colors.map(c=>`<i title="${esc(c)}" style="background:${/^#[a-f0-9]{6}$/i.test(c)?c:'#fff'}"></i>`).join('')}</span>`;
@@ -147,6 +149,8 @@ function composer(){
  const v=active(),busy=working?'disabled':'';
  const prompt=v?'change':'draft';
  const local=data.local&&!v;
+ const adapter=activeAdapter(data.atlas),pigment=data.atlas?.usePigment&&data.atlas.pigment;
+ const canTrain=adapter&&!v&&!local&&!s.refs.length;
  const format={square:'1:1',landscape:'3:2',portrait:'2:3'}[s.aspect];
  return `<section class="composer" aria-label="Create artwork">
  ${s.refs.length?`<div class="refbar"><div class="thumbs">${s.refs.map((r,i)=>`<button data-act="direction" title="Edit ${esc(r.role)} reference"><img alt="Reference ${i+1}, ${esc(r.role)}" src="${r.image}"></button>`).join('')}</div>
@@ -157,10 +161,11 @@ function composer(){
  <label><input type="checkbox" id="autoIdea" ${data.autoIdea?'checked':''}> Auto-suggest with AI</label></div>
  ${atlasDirection(data,art)?`<a class="dna-live-link" href="#atlas">Atlas active · Review influences →</a>`:''}
  <p class="hint">AI suggestions use the current prompt and enabled taste signals. Auto-suggest requests one set per new canvas or version.</p>`:''}
+ ${!working?`<a href="#model" class="im-link">${canTrain?'Personal FLUX · '+amount(data.atlas)+'% · Paid':adapter?'FLUX paused · Start a new AI image without references':pigment&&!v?'My color model · '+amount(data.atlas)+'%':'Train on my artwork'} →</a>`:''}
  <div class="row between actions"><div class="row">
  ${s.refs.length===7?btn('board','Save board','save','soft',busy):btn('upload',s.refs.length?'Add':'References','plus','soft',busy)}
  ${v?'':btn('controls',local?s.mark:format,'prefs','plain',busy+' aria-label="Format and art direction"')+ib('tools','More creative tools','more')}
- </div>${btn('make',working|| (v?'Apply edit':local?'Paint studies':'Create'),working?'':'studio','primary',busy)}</div>
+ </div>${btn('make',working|| (v?'Apply edit':local?'Paint studies':canTrain?'Review cost':'Create'),working?'':'studio','primary',busy)}</div>
  ${previousDraft?.session===s&&previousDraft.version===s.active?`<div class="pv-undo">Prompt replaced ${btn('undoPrompt','Restore draft','','')}</div>`:''}
  ${requestError?`<div class="error" role="alert">${esc(requestError)} ${btn('local','Try local studies','','plain')}</div>`:''}
  </section>`;
@@ -323,7 +328,7 @@ function signaturePage(startPair){
 let lastIdea,manager;
 function render(){
  const props={root:main,data,manager,save:()=>{lastIdea=null;atlasOffset=0;return flush()}};
- header();({studio,account:()=>accountView(props),train:()=>trainerView(props),atlas:()=>atlasView(props),signature:signaturePage,today,folio}[route()])();
+ header();({studio,model:()=>imageModelView(props),account:()=>accountView(props),train:()=>trainerView(props),atlas:()=>atlasView(props),signature:signaturePage,today,folio}[route()])();
  const bar=main.querySelector('.iw-ghost'),field=$('#prompt');
  if(!bar||!field)return;
  const v=active(),key=s.id+':'+s.active;
@@ -381,27 +386,52 @@ function request(action){
  intent:active()?s.intent:s.draft,taste:[s.medium!=='Automatic'?s.medium:'',data.defaults,profileFor(data,art).elements].filter(Boolean).join('. '),
  refs:s.refs.map(({role,image,details})=>({role,image,details}))};
 }
-async function make(analyze=false){
+async function make(analyze=false,paid=null){
  if(working)return;
  const parent=active(),words=(parent?s.change:s.draft).trim();
  if(!analyze&&words.length<3){$('#prompt').focus();notice('Add a few words about your idea.');return}
  if(!analyze&&parent&&!previousDraft?.refs&&draftEdit(words).mode==='crop')return crop(true);
  if(!analyze&&data.local&&!parent)return local();
+ const adapter=!analyze&&!parent&&!s.refs.length&&activeAdapter(data.atlas);
+ const tint=!analyze&&!parent&&data.atlas?.usePigment&&data.atlas.pigment;
+ const strength=amount(data.atlas);
+ if(paid&&(!adapter||adapter.id!==paid.id||strength!==paid.strength))throw Error('Your model changed. Review the new settings.');
+ if(adapter&&!paid){
+  modal('Generate with personal FLUX',`<p>Your prompt, active art direction, enabled visual preferences and LoRA link go to fal. One image at ${strength}% strength costs about $0.04 at current rates. fal bills your account.</p>
+   ${priceLink}${keyField}<p>Your key is used for this request only.</p><button class="primary" id="im-pay">Generate one paid image</button>`);
+  const field=dialog.querySelector('.fal-key');
+  dialog.addEventListener('close',()=>field.value='',{once:true});
+  dialog.querySelector('#im-pay').onclick=()=>{
+   const key=field.value.trim();field.value='';
+   make(false,{id:adapter.id,strength,key}).catch(fail);
+  };
+  return;
+ }
  const action=analyze?'analyze':parent?'edit':'generate',body=request(action);
  if(dialog.open)dialog.close();requestError='';working=analyze?'Reading…':parent?'Editing…':'Creating…';render();
  try{
   body.refs=await Promise.all(body.refs.map(async r=>({...r,image:await resize(r.image,900,315000)})));
   if(parent)body.parent=await resize(parent.image,1536,1300000);
+  let result;
+  if(adapter){
+   result=await fal(paid.key,{action:'generate',path:adapter.path,prompt:buildPrompt(body),strength,aspect:s.aspect,paid:true});
+  }else{
   const response=await fetch('/api/paint',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(112000)});
   if(!response.ok)throw Error(({402:'The provider has no image credit.',413:'These images are too large together.',429:'The hourly studio limit was reached. Try later.',422:'The provider could not use that request. Try different wording or a different image.'})[response.status]||'The image service is unavailable. Your work is still here.');
-  const result=await response.json();
+  result=await response.json();
+  }
   if(analyze){
    if(!result.direction)throw Error('No reading returned. The local reading is still available.');
    s.direction=result.direction.slice(0,3200).replace(/\s+([2-5]\) )/g,'\n$1');s.source='Read by '+result.model;sync();
   }else{
    await photo(result.image);
    if(!parent)s.intent=words;
-   version(result.image,action,words,result.model,{prompt:buildPrompt(body),reviewDetails:s.pendingDetails||[]});
+   if(tint){
+    result.image=await applyPigment(result.image,tint,strength);
+    result.model+=' · color model';
+   }
+   version(result.image,action,words,result.model,{prompt:buildPrompt(body),reviewDetails:s.pendingDetails||[],
+    ...((adapter||tint)?{modelStrength:strength}:{})});
    s.pendingDetails=[];sync();
   }
  }catch(e){requestError=e.name==='TimeoutError'?'Timed out. The provider may still finish. No automatic retry was sent.':e.name==='TypeError'?'Connection interrupted. Your work is still here.':e.message}
@@ -411,6 +441,9 @@ async function local(){
  const colors=s.refs.length?palette(s.refs):active()?(await measure(active().image)).palette:(await measure(dailyContext(localDay()).pick.image)).palette;
  const accents=atlasEnabled(data)?activeCues(data,art).filter(c=>c.lane===2).map(c=>c.key):[];
  inputs=studies((active()?s.change:s.draft)||localDay(),[...new Set([...accents,...colors])],s.mark);
+ if(!active()&&data.atlas?.usePigment&&data.atlas.pigment){
+  for(const [i,img] of inputs.entries())inputs[i]=await applyPigment(img,data.atlas.pigment,amount(data.atlas));
+ }
  modal('Local studies',`<p>Four abstract compositions from your palette and phrase. Made on this device.</p>${dots(colors)}
  <div class="row">${choices('mark',['wash','grain','line'],s.mark)}</div>
  <div class="choices">${inputs.map((img,i)=>`<button data-act="study:${i}"><img src="${img}" alt="Study ${i+1}"></button>`).join('')}</div>`);
@@ -602,7 +635,7 @@ document.addEventListener('input',({target:t})=>{
  else if(t.id==='find'){search=t.value;updateWall();return}
  else if(t.id==='journal')(data.days[localDay()]??={}).note=t.value;
  else if(t.id==='taste')data.defaults=t.value;
- else if(t.type==='range'){redraw();return}
+ else if(t.type==='range'&&t.closest('dialog')){redraw();return}
  else return;
  sync();
 });
@@ -632,8 +665,8 @@ document.addEventListener('change',({target:t})=>{
  sync();render();
 });
 document.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault()});
-document.addEventListener('drop',e=>{if(e.dataTransfer.files.length){e.preventDefault();if(route()==='signature'){notice('Use Upload below a reference.');return}upload([...e.dataTransfer.files]).catch(fail)}});
-document.addEventListener('paste',e=>{if(e.clipboardData.files.length){e.preventDefault();if(route()==='signature'){notice('Use Upload below a reference.');return}upload([...e.clipboardData.files]).catch(fail)}});
+document.addEventListener('drop',e=>{if(e.dataTransfer.files.length){e.preventDefault();if(route()==='model')return;if(route()==='signature'){notice('Use Upload below a reference.');return}upload([...e.dataTransfer.files]).catch(fail)}});
+document.addEventListener('paste',e=>{if(e.clipboardData.files.length){e.preventDefault();if(route()==='model')return;if(route()==='signature'){notice('Use Upload below a reference.');return}upload([...e.clipboardData.files]).catch(fail)}});
 window.addEventListener('hashchange',()=>{dialog.close();$('.iw-blend')?.close();$('.pv-panel')?.close();render();window.scrollTo(0,0)});
 window.addEventListener('pagehide',()=>{if(!volatile)flush()});
 document.addEventListener('visibilitychange',()=>{
@@ -645,6 +678,11 @@ async function start(){
  try{const stored=await disk.load();if(stored){Object.assign(data,stored);s=data.s}}catch{volatile=true;warning()}
  manager=accountManager({data,persist:flush,available:()=>!volatile,currentTab:disk.current,refresh:()=>{
   lastIdea=null;atlasOffset=0;
+  if(route()==='model'){
+   const current=main.querySelector('.im-page');
+   if(current?.ownerAtlas!==data.atlas)render();else current.refreshAdapter();
+   return;
+  }
   if(['train','atlas','account'].includes(route())||(!working&&!dialog.open&&!document.querySelector('dialog[open]')&&
    !document.activeElement.closest('textarea,input,select')&&['studio','today'].includes(route())&&location.hash!=='#discover'))render();
  }});
