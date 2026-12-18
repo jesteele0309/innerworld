@@ -41,7 +41,7 @@ export function collection(view,here,task,data,save){
   if(choice){
    a.useCollections=choice.checked;
    if(choice.checked)a.enabled=true;
-   else if(!a.useModel&&!a.useEvolution&&!a.keys?.length)a.enabled=false;
+   else if(!a.useModel&&!a.useEvolution&&!a.visual?.length&&!a.keys?.length)a.enabled=false;
   }
   const ok=await save();
   if(!here())return;

@@ -174,7 +174,7 @@ export function evolutionView({root,data,save,manager}){
    delete a.evolution;a.useEvolution=false;
   }
   if(a.useEvolution)a.enabled=true;
-  else if(!a.useCollections&&!a.keys?.length&&!a.useModel)a.enabled=false;
+  else if(!a.useCollections&&!a.visual?.length&&!a.keys?.length&&!a.useModel)a.enabled=false;
   const after=a.evolution;
   const ok=await save();
   if(!ok&&a.evolution===after)Object.assign(a,before);

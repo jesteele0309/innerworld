@@ -39,6 +39,7 @@ export async function checkStudio(browser){
     await route.fulfill({json:body.action==='analyze'?{direction:'AI sample reading',model:'fixture'}:{image:img,model:'fixture'}});
   });
   await page.goto('http://127.0.0.1:'+server.address().port+'/');
+  await page.locator('.vs-head a').click();
   await button('Create').waitFor();await fit();
   const rewrites=[];
   const options=['Ivory horse, a fine line of gold','Ivory horse at dusk','Ivory horse made of starlight'];
@@ -308,6 +309,7 @@ export async function checkStudio(browser){
   await click('Practice');await page.getByText(/light · 2 studies/).waitFor();
   await fit();assert.deepEqual(errors,[]);
   await page.close();
+  await checkVisual(browser,width,server.address().port);
   await checkAtlas(browser,width,server.address().port,img);
  }
  await checkSync(browser,server.address().port);
@@ -884,4 +886,53 @@ async function checkCompanion(browser,port,width){
  assert.doesNotMatch(JSON.stringify(calls),/PRIVATE/);assert.ok(calls.every(x=>x.action==='companion'));
  await click('#cp-close');assert.deepEqual(errors,[]);await page.close();
  console.log('Companion consent, local exercise, follow-up, protection, memory, undo and limits passed at '+width);
+}
+
+async function checkVisual(browser,width,port){
+ const page=await browser.newPage({viewport:{width,height:844},hasTouch:width===390});
+ const errors=[],requests=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ page.setDefaultTimeout(7000);
+ await page.route('**/api/**',r=>{requests.push(r.request().url());return r.abort()});
+ const el=x=>page.locator(x),click=x=>el(x).click();
+ const fit=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'visual overflow at '+width);
+ const base='http://127.0.0.1:'+port+'/';
+ await page.goto(base);
+ await el('.vs-grid').waitFor();await fit();
+ await click('[data-next]');await click('[data-back]');
+ for(const id of ['horse','ink','linen','hush','couture','block']){
+  const tile='[data-pick="'+id+'"]';
+  await el(tile).press('Enter');await fit();
+  assert.equal(await el(tile).getAttribute('aria-pressed'),'true');
+  await click('[data-next]');
+ }
+ await el('#vs-live').waitFor();await fit();
+ assert.equal(await el('#vs-live').isChecked(),false);
+ await click('.vs-list [data-step="1"]');await click('[data-pick="dust"]');await click('[data-next]');
+ const brief=await el('.vs-copy p').innerText();
+ assert.match(brief,/dusty rose/);assert.doesNotMatch(brief,/Wistful|copper/);
+ await click('[data-save="draft"]');
+ assert.equal(await el('#prompt').inputValue(),brief);
+ await click('.vs-entry');
+ await el('.vs-list').waitFor();assert.equal(await el('[data-save="draft"]').count(),0);
+ await el('#vs-live').check();await click('[data-save="atlas"]');
+ await el('.dna-next').first().waitFor();await page.reload();
+ assert.equal(await el('#dna-live').isChecked(),true);
+ assert.match(await el('.vs-saved').innerText(),/Dust & rose/);
+ await click('[data-dna="cue:art2"]');await click('[data-dna="cue:art2"]');
+ assert.equal(await el('#dna-live').isChecked(),true);
+ await click('.vs-entry');await click('.vs-list [data-step="1"]');await click('[data-pick="ink"]');
+ await click('.vs-head a');assert.equal(await el('#prompt').inputValue(),brief);
+ await page.goto(base);await el('#prompt').waitFor();
+ assert.equal(await el('#prompt').inputValue(),brief);
+ await click('.vs-entry');await el('.vs-list').waitFor();
+ assert.match(await el('.vs-copy p').innerText(),/dusty rose/);
+ for(let i=0;i<6;i++){
+  await click('.vs-list [data-step="'+i+'"]');await click('.vs-grid [aria-pressed="true"]');await click('[data-next]');
+ }
+ await click('[data-save="atlas"]');await el('#dna-live').waitFor();
+ assert.equal(await el('#dna-live').isChecked(),false);
+ assert.equal(await el('#dna-live').isDisabled(),true);
+ assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);await page.close();
+ console.log('Visual onboarding, revision, opt-in, draft continuity, cancel and removal passed at '+width);
 }

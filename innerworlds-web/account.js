@@ -47,6 +47,7 @@ export function accountManager({data,persist,refresh,available=()=>true,currentT
   const imported=profile.keys.filter(k=>a.imported?.includes(k)||!a.keys?.includes(k));
   if(profile.adapter?.id!==a.adapter?.id)a.useAdapter=null;
   if(!same(profile.evolution,a.evolution))a.useEvolution=false;
+  if(!profile.visual)delete a.visual;
   if(!profile.evolution)delete a.evolution;
   if(!profile.replacement)delete a.replacement;
   if(!profile.adapter)delete a.adapter;
@@ -54,7 +55,7 @@ export function accountManager({data,persist,refresh,available=()=>true,currentT
   if(!profile.collectionEpoch)delete a.collectionEpoch;
   Object.assign(a,structuredClone(profile),{imported});
   if(!modelFor(data))a.useModel=false;
-  if(!profile.keys.length&&!a.useModel&&!a.useCollections&&!a.useEvolution)a.enabled=false;
+  if(!profile.visual?.length&&!profile.keys.length&&!a.useModel&&!a.useCollections&&!a.useEvolution)a.enabled=false;
  }
  async function sync(link,auth,mode){
   for(let attempt=0;attempt<3;attempt++){

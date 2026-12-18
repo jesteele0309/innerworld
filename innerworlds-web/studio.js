@@ -1,3 +1,5 @@
+import {visualView} from './visual-view.js';
+import {visualChoices} from './visual.js';
 import {openCompanion} from './companion-view.js';
 import {imageModelView,activeAdapter,fal,amount,keyField,priceLink} from './image-model.js';
 import {applyPigment} from './pigment.js';
@@ -45,7 +47,7 @@ const id=()=>crypto.randomUUID(),blank=()=>({...createSession(),id:id(),aspect:'
 let data={s:blank(),projects:[],pins:[],boards:[],days:{},taste:[],sky:{},defaults:'',local:false};
 let s=data.s,legacy=[],prior=null,filter='All',order=[0,9,3,2,1,5,7,8,4,11,6,10],showPins=false,search='',comparing=false,peer=null,frameImage,pan,inputs=[],saving,toastTimer,volatile=false,working=false,requestError='',readingOpen=false;
 const active=()=>s.versions.find(v=>v.id===s.active);
-const route=()=>({evolution:'evolution',model:'model',train:'train',account:'account',atlas:'atlas',discover:'today',patterns:'signature',signature:'signature',today:'today',folio:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
+const route=()=>({start:'start',evolution:'evolution',model:'model',train:'train',account:'account',atlas:'atlas',discover:'today',patterns:'signature',signature:'signature',today:'today',folio:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
 const sync=()=>{data.s=s;clearTimeout(saving);if(!volatile)saving=setTimeout(flush,160)};
 async function flush(){
  clearTimeout(saving);data.s=s;
@@ -53,7 +55,7 @@ async function flush(){
  if(data.atlas?.keys?.length){
   const current=savedCues(data,art).map(c=>c.key);
   if(current.length!==data.atlas.keys.length){
-   data.atlas.keys=current;if(!current.length&&!data.atlas.useModel&&!data.atlas.useCollections&&!data.atlas.useEvolution)data.atlas.enabled=false;
+   data.atlas.keys=current;if(!current.length&&!data.atlas.visual?.length&&!data.atlas.useModel&&!data.atlas.useCollections&&!data.atlas.useEvolution)data.atlas.enabled=false;
    lastIdea=null;
   }
  }
@@ -89,7 +91,7 @@ function header(){
  $('#canvas-context').innerHTML=resume?`<a href="#studio">${thumb?`<img alt="" src="${esc(thumb)}">`:icon('studio')}
   <span>Return to canvas · ${esc(s.title||'Unfinished brief')}</span><small>${s.refs.length} refs${active()?' · V'+(s.versions.indexOf(active())+1):''} →</small></a>`:'';
 
- document.title='INNERWORLD — '+({evolution:'Model Evolution Studio',model:'Image models',train:'Train my model',account:'Artist account',atlas:'Artistic DNA Atlas',signature:'Signature',studio:'Studio',today:'Today',folio:'Folio'}[section]);
+ document.title='INNERWORLD — '+({start:'Visual choices',evolution:'Model Evolution Studio',model:'Image models',train:'Train my model',account:'Artist account',atlas:'Artistic DNA Atlas',signature:'Signature',studio:'Studio',today:'Today',folio:'Folio'}[section]);
  $('nav').innerHTML=['studio','signature','atlas','today','folio'].map((n,i)=>`<a href="#${n}" ${(section===n||n==='atlas'&&['account','train','model','evolution'].includes(section))?'aria-current="page"':''}>${icon(n==='signature'?'mix':n)}${['Studio','Signature','Atlas','Today','Folio'][i]}</a>`).join('');
  $('#utilities').innerHTML=`<button class="cp-open" data-act="companion" aria-label="Open Creative Companion" title="Creative Companion">${icon('companion')}<span>Companion</span></button>`+ib('settings','Preferences','prefs')+ib('profile','Your space','person','profile');
 }
@@ -242,7 +244,8 @@ function studio(){
  </div>
  <aside class="ws-desk"><div class="row between wrap ws-heading"><small>New canvas</small>
  ${btn('wsFocus',focusMode?'Show library':'Focus','frame','plain',`aria-pressed="${focusMode}"`)}</div>
- <h1>What would you like to make?</h1>${composer()}
+ <h1>What would you like to make?</h1>
+ <a class="vs-entry" href="#start">${data.atlas?.visual?.length?'Revisit visual choices':'Start with images'} →</a>${composer()}
  <div class="ws-shortcuts"><a href="#signature">Find your artistic signature →</a><a href="#patterns">My patterns →</a></div>
  </aside></div>${mobileReturn()}</div>`;
  library();
@@ -408,7 +411,14 @@ function observeBrief(){
 }
 function render(){
  const props={root:main,data,manager,save:()=>{lastIdea=null;atlasOffset=0;return flush()}};
- header();({studio,evolution:()=>evolutionView(props),model:()=>imageModelView(props),account:()=>accountView(props),train:()=>trainerView(props),atlas:()=>atlasView(props),signature:signaturePage,today,folio}[route()])();
+ const canDraft=()=>!active()&&!working&&!s.draft&&!s.refs.length&&!s.direction&&!s.keep;
+ const openVisual=()=>visualView({...props,canDraft,go:draft=>{
+  if(!draft||!canDraft())return go('atlas');
+  previousDraft={session:s,version:s.active,field:'draft',text:s.draft};
+  s.draft=draft;requestError='';sync();go('studio');
+  $('#prompt')?.focus();
+ }});
+ header();({studio,start:openVisual,evolution:()=>evolutionView(props),model:()=>imageModelView(props),account:()=>accountView(props),train:()=>trainerView(props),atlas:()=>atlasView(props),signature:signaturePage,today,folio}[route()])();
  observeBrief();
  const bar=main.querySelector('.iw-ghost'),field=$('#prompt');
  if(!bar||!field)return;
@@ -554,6 +564,7 @@ async function make(analyze=false,paid=null){
 async function local(){
  const colors=s.refs.length?palette(s.refs):active()?(await measure(active().image)).palette:(await measure(dailyContext(localDay()).pick.image)).palette;
  const accents=atlasEnabled(data)?activeCues(data,art).filter(c=>c.lane===2).map(c=>c.key):[];
+ if(atlasEnabled(data))accents.push(...(visualChoices(data.atlas.visual).find(c=>c.colors)?.colors||[]));
  inputs=studies((active()?s.change:s.draft)||localDay(),[...new Set([...accents,...colors])],s.mark);
  if(!active()&&data.atlas?.usePigment&&data.atlas.pigment){
   for(const [i,img] of inputs.entries())inputs[i]=await applyPigment(img,data.atlas.pigment,amount(data.atlas));
@@ -875,7 +886,8 @@ document.addEventListener('visibilitychange',()=>{
  if(route()==='today'&&location.hash!=='#discover')render();
 });
 async function start(){
- try{const stored=await disk.load();if(stored){Object.assign(data,stored);s=data.s}}catch{volatile=true;warning()}
+ try{const stored=await disk.load();if(stored){Object.assign(data,stored);s=data.s}
+ else if(!location.hash)history.replaceState(null,'','#start');}catch{volatile=true;warning()}
  if(active())source='canvas';
  manager=accountManager({data,persist:flush,available:()=>!volatile,currentTab:disk.current,refresh:()=>{
   lastIdea=null;atlasOffset=0;

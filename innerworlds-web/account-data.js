@@ -1,3 +1,4 @@
+import {visualIds} from './visual.js';
 import {cleanChoices} from './evolution.js';
 import {collectionSnapshot,mergeCollections} from './collection-memory.js';
 import {adapterRecord} from './adapter.js';
@@ -43,12 +44,18 @@ export function snapshot(atlas={}){
  const staged=adapter?.state==='ready'&&next&&next.id!==adapter.id&&atlas.replacement.parent===adapter.id?
   {replacement:{...next,parent:adapter.id}}:{};
  const evolution=cleanChoices(atlas.evolution);
- return {v:1,...(evolution?{evolution}:{}),...staged,...collectionSnapshot(atlas),...(adapter?{adapter}:{}),keys:[...new Set(keys)].slice(0,5),stretch:atlas.stretch===true,
+ const visual=visualIds(atlas.visual);
+ return {v:1,...(visual.length?{visual}:{}),...(evolution?{evolution}:{}),...staged,...collectionSnapshot(atlas),...(adapter?{adapter}:{}),keys:[...new Set(keys)].slice(0,5),stretch:atlas.stretch===true,
   epoch:typeof atlas.epoch==='string'&&/^[0-9a-f-]{36}$/.test(atlas.epoch)?atlas.epoch:'',votes};
 }
 export const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export function merge(base,local,remote){
  const out=snapshot(remote);
+ // A reviewed portrait is one decision. Never silently combine conflicting edits.
+ if(!same(local.visual,base.visual)){
+  if(!same(remote.visual,base.visual)&&!same(local.visual,remote.visual))return null;
+  out.visual=local.visual;
+ }
  const collections=mergeCollections(base,local,remote);
  if(!collections)return null;
  delete out.collections;delete out.collectionEpoch;Object.assign(out,collections);

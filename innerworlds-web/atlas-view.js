@@ -1,3 +1,4 @@
+import {visualChoices} from './visual.js';
 import {describeChoices} from './evolution.js';
 import {changeCard} from './retraining-view.js';
 import {historyOf,collectionProfile,describeWeights,dimensions} from './collection-memory.js';
@@ -49,7 +50,8 @@ export function atlasView({root,data,save}){
   const memories=historyOf(state),learned=collectionProfile(state);
   const usesHistory=!!learned&&!!state.useCollections;
   const direction=describeChoices(state.evolution),using=!!direction&&state.useEvolution;
-  const model=modelFor(data),hasDirection=using||!!active.size||!!model||usesHistory;
+  const visual=visualChoices(state.visual),colors=visual.find(c=>c.colors)?.colors;
+  const model=modelFor(data),hasDirection=!!visual.length||using||!!active.size||!!model||usesHistory;
   const live=atlasEnabled(data)&&hasDirection;
   const items=choices.filter(c=>c.lane===lane);
   const button=(id,label,cls,attrs='')=>`<button type="button" class="${cls}" data-dna="${esc(id)}" ${attrs}>${label}</button>`;
@@ -65,7 +67,7 @@ export function atlasView({root,data,save}){
    <div class="dna-title"><h1 tabindex="-1">Artistic DNA Atlas</h1>
     <div class="row wrap"><a href="#model">Train on my artwork →</a><a href="#train">Train my model →</a><a href="#account">Artist account</a><a href="#patterns">My patterns ↗</a></div></div>
    <div class="dna-main"><div class="dna-plate">
-    <div class="dna-caption"><small>${isExample?'Studio examples':'Your visual portrait'}</small><small>${chosen.length} / ${maxCues} selected</small></div>
+    <div class="dna-caption"><small>${isExample?'Studio examples':'Your visual portrait'}</small><small>${visual.length?visual.length+' visual · ':''}${chosen.length} / ${maxCues} extra</small></div>
     ${quad(images,chosen)}
     <div class="dna-film" role="group" aria-label="Feature an image in your portrait">${portraits.map((p,i)=>button('feature:'+i,`<img alt="" src="${esc(p.image)}">`,'dna-mini',pressed(i===featured)+` aria-label="Feature ${esc(p.title)}"`)).join('')}</div>
     <p class="dna-source">${esc(images[0].title)} · ${esc(images[0].label)}</p>
@@ -75,6 +77,11 @@ export function atlasView({root,data,save}){
     </select></label>`:''}
    </div>
    <section class="dna-editor">
+    <div class="vs-saved">
+     <a class="vs-entry" href="#start">${visual.length?'Edit visual choices':'Start with images'} →</a>
+     ${visual.length?visual.map(c=>c.label).join(' · '):'Choose a starting point without writing a prompt.'}
+     ${colors?'<div class="vs-color">'+colors.map(swatch).join('')+'</div>':''}
+    </div>
     <div class="dna-lanes" role="group" aria-label="Sources">${lanes.map((label,i)=>button('lane:'+i,label,'',pressed(i===lane))).join('')}</div>
     <h2>${['What catches your eye?','Your recurring choices','Your working palette','What stays with you?','A birthday motif'][lane]}</h2>
     <p>${subtitles[lane]}</p>
@@ -89,7 +96,7 @@ export function atlasView({root,data,save}){
      <label><input type="checkbox" id="dna-live" ${state.enabled?'checked':''} ${!state.enabled&&(!hasDirection||blocked)?'disabled':''}> Guide discovery and AI with my Atlas</label>
      <p>${blocked||chosen.length&&!hasDirection?'Personalization is paused in Prompt Variations.':live?'Active for Today, inspiration, AI suggestions and future artwork.':'Preview only. Your existing Studio preferences still apply.'}</p>
      ${model?`<a href="#train">Model · ${model.terms.join(', ')}</a>`:''}
-     ${chosen.length||model||usesHistory?`<div class="dna-modes" role="group" aria-label="Creative direction">${button('mode:close','Stay close','soft',pressed(!state.stretch))}${button('mode:stretch','Stretch','soft',pressed(!!state.stretch))}</div>`:''}
+     ${visual.length||chosen.length||model||usesHistory?`<div class="dna-modes" role="group" aria-label="Creative direction">${button('mode:close','Stay close','soft',pressed(!state.stretch))}${button('mode:stretch','Stretch','soft',pressed(!!state.stretch))}</div>`:''}
      <details><summary>What does the AI receive?</summary>
       <p>${esc(atlasDirection(data,art))||'No Atlas instructions are active.'}</p>
       <p>Active Atlas instructions join your usual prompt and enabled preferences. The portrait, birth details, feelings and private notes stay in this browser. Your instructions take priority.</p>
@@ -129,7 +136,7 @@ export function atlasView({root,data,save}){
     <div>${preview.map(r=>`<article>${button('view:'+r.index,`<img src="${art[r.index].image}" alt="${esc(art[r.index].desc)}"><small>${r.change?'A change of direction':'Shared quality'}</small><strong>${esc(art[r.index].title)}</strong><span>${esc(r.why)}</span>`,'dna-next',`data-act="look:${r.index}"`)}</article>`).join('')}</div>
    </section>`:''}
    <details class="dna-about"><summary>How your portrait evolves</summary>
-    <p>The four images draw first from your selected artwork, then your model favorite, liked work, saved Signature references, bookmarks, feeling pairings, Folio and birthday curation. Studio examples fill unused spaces. Choose a thumbnail to inspect its source. Each dot on the ring represents one selection.</p>
+    <p>The four images draw first from your selected artwork, then your opening image, model favorite, liked work, saved Signature references, bookmarks, feeling pairings, Folio birthday curation and other visual choices. Studio examples fill unused spaces. Choose a thumbnail to inspect its source. Each dot on the ring represents one selection.</p>
     <p>Study counts, pairings and images refresh each time you visit. New work never switches on sharing. Your selected color accents remain until you remove them.</p>
    </details>
   </section>`;
@@ -147,7 +154,7 @@ export function atlasView({root,data,save}){
   if(past)past.ontoggle=()=>{if(past.isConnected)historyOpen=past.open};
   if(use)use.onchange=()=>{
    state.useCollections=use.checked;
-   if(!keys.length&&!model&&!using)state.enabled=use.checked&&!!learned;
+   if(!visual.length&&!keys.length&&!model&&!using)state.enabled=use.checked&&!!learned;
    save();draw('dna-collections');
   };
   view.querySelector('#dna-live').onchange=e=>{
@@ -165,7 +172,7 @@ export function atlasView({root,data,save}){
     state.collections=op==='forget'?memories.filter(r=>r.id!==k):[];
     if(!state.collections.length){
      state.collectionEpoch=crypto.randomUUID();state.useCollections=false;
-     if(!keys.length&&!model&&!using)state.enabled=false;
+     if(!visual.length&&!keys.length&&!model&&!using)state.enabled=false;
     }
     const saved=await save();
     if(!saved)Object.assign(state,before);
@@ -184,7 +191,7 @@ export function atlasView({root,data,save}){
     if(!remove&&keys.length>=maxCues){view.querySelector('[role=status]').textContent='Remove an influence to make room for another.';return}
     state.keys=remove?keys.filter(key=>key!==k):[...keys,k];
     if(remove&&state.imported)state.imported=state.imported.filter(key=>key!==k);
-    if(!state.keys.length&&!model&&!usesHistory&&!using)state.enabled=false;
+    if(!visual.length&&!state.keys.length&&!model&&!usesHistory&&!using)state.enabled=false;
     if(!remove&&lane===0){featured=0;studyIndex=-1}
     message=remove?'Influence removed.':'Influence added.';
    }
