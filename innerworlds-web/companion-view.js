@@ -1,3 +1,4 @@
+import {studioRequest,limitMessage} from './membership.js';
 import {signals,chooseMove,questionFor,localStudy,protectedText,modes} from './companion.js';
 import {readAnswer} from './companion-ai.js';
 import {photo,resize} from './engine.js';
@@ -67,7 +68,7 @@ export function openCompanion({data,session,version,valid,apply,remember,esc}){
     <button id="cp-reset" hidden>Clear conversation</button></div>
    <div id="cp-status" role="status"></div>
    <p class="cp-hint" id="cp-sharing"></p>
-   <p class="cp-hint">Ask AI sends the selected context through Vercel. Journal entries and birth details stay private. Conversation clears when closed.</p>
+   <p class="cp-hint">Each Ask AI reply uses 1 credit and sends the selected context through Vercel. Journal entries and birth details stay private. Conversation clears when closed.</p>
   </div>
  </section>`;
  document.body.append(d);
@@ -138,11 +139,11 @@ export function openCompanion({data,session,version,valid,apply,remember,esc}){
   try{
    for(const r of chosen)body.refs.push({role:r.role,image:await resize(r.image,640,160000)});
    if(controller.signal.aborted||!usable())throw Error('Context changed or request stopped.');
-   const response=await fetch('/api/paint',{method:'POST',headers:{'Content-Type':'application/json'},
+   const response=await studioRequest('/api/paint',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify(body),cache:'no-store',redirect:'error',signal:controller.signal});
    const answer=response.ok?readAnswer(JSON.stringify(await response.json())):null;
    if(!usable()||controller.signal.aborted)throw Error('Your canvas changed. Reopen the companion.');
-   if(!answer)throw Error(response.status===429?'AI limit reached. Try the on-device exercise.':'AI unavailable. Your question is still here. Try the on-device exercise.');
+   if(!answer)throw Error(limitMessage(response)||(response.status===429?'AI limit reached. Try the on-device exercise.':'AI unavailable. Your question is still here. Try the on-device exercise.'));
    turns.push({question,...answer});
    q('#cp-turns').innerHTML=turns.map(t=>`<details><summary>${esc(t.question)}</summary><p>${esc(t.observation)}</p><p>${esc(t.exercise)}</p><p>${esc(t.draft)}</p></details>`).join('');
    q('#cp-reset').hidden=q('#cp-history').hidden=false;

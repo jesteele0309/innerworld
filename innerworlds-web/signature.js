@@ -113,7 +113,7 @@ export function signature({root,data,art,startPair,save,commit,readImage,send,re
     <p>Choose a quality or ask for words to describe what you see.</p>
     <div class="sig-lookup">
      ${suggestions?`<small>AI observations · Choose one</small>${suggestions}`:`${btn('compare','Find words with AI')}
-     <p class="sig-caption">Sends ${s.points.map((p,i)=>(p?'the marked area of ':'all of ')+(i?'B':'A')).join(' and ')} for comparison. Your notes stay private.</p>`}
+     <p class="sig-caption">1 credit. Sends ${s.points.map((p,i)=>(p?'the marked area of ':'all of ')+(i?'B':'A')).join(' and ')} for comparison. Your notes stay private.</p>`}
      <span role="status"></span>
     </div>
     <div class="sig-opts">${opts.slice(0,3).map(choice).join('')}</div>
@@ -127,7 +127,7 @@ export function signature({root,data,art,startPair,save,commit,readImage,send,re
     <details><summary>Learn from Degas · 10 minutes</summary><p><a href="https://www.metmuseum.org/art/collection/search/436138" target="_blank" rel="noopener">Study the angled wall at The Met ↗</a>Frame a mug beside a cloth. Add the diagonal edge of a book in the foreground. Which view moves your eye more deliberately?</p></details>`:
    `<h1 tabindex="-1">${esc(u.name)}</h1>
     <label>Your ${esc(s.medium.toLowerCase())} brief<textarea maxlength="650" id="sig-brief" rows="5" placeholder="${esc(s.idea||u.prompt)}">${esc(s.draft)}</textarea></label>
-    <div class="sig-opts" id="sig-suggestions" ${s.draft?'hidden':''}>${btn('use','Use suggestion')}${btn('cycle','Another')}${btn('ai','Personalize with AI','plain')}</div>
+    <div class="sig-opts" id="sig-suggestions" ${s.draft?'hidden':''}>${btn('use','Use suggestion')}${btn('cycle','Another')}${btn('ai','Personalize with AI','plain')}<small>1 credit</small></div>
     ${s.previousDrafts?.[s.medium]&&!s.draft?btn('restore','Restore previous brief','plain'):''}
     <details><summary>Why this suggestion?</summary><p>${s.idea?'AI rewrite based on the study brief and enabled taste settings.':finding?'Based on the AI observation you chose for A and B.':'A written exercise based on '+esc(u.term)+' in '+esc(s.medium)+'.'} Personalize sends this exercise and enabled preferences. This rewrite excludes images and private notes.</p></details>
     <label class="sig-check"><input id="sig-attach" type="checkbox" ${s.attach?'checked':''}> Attach both references to Studio</label>
@@ -252,7 +252,7 @@ export function signature({root,data,art,startPair,save,commit,readImage,send,re
       if(job.signal.aborted||!area.isConnected)return;
       s.findings=rows;s.selected=null;save();draw();q('.sig-finding').focus();
      }catch(err){
-      status(err.message==='limit'?'AI limit reached. Choose a quality or use your own words.':'Comparison unavailable. Choose a quality or use your own words.');
+      status(!['limit','unavailable'].includes(err.message)&&err.message?.includes('credits')?err.message:err.message==='limit'?'AI limit reached. Choose a quality or use your own words.':'Comparison unavailable. Choose a quality or use your own words.');
      }finally{clearTimeout(timer);b.disabled=false}
      return;
     }

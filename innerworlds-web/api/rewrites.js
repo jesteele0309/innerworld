@@ -1,3 +1,4 @@
+import {meter} from '../credits.js';
 import {paths, readIdeas, requestFor} from '../variations.js';
 
 export const config = { maxDuration: 35 };
@@ -34,10 +35,10 @@ function allowed(ip) {
 
 export function POST(request) {
   const key = process.env.AI_GATEWAY_API_KEY || request.headers.get('x-vercel-oidc-token') || process.env.VERCEL_OIDC_TOKEN;
-  return rewrite(request, key, fetch);
+  return rewrite(request, key, fetch, meter);
 }
 
-export async function rewrite(request, key, send) {
+export async function rewrite(request, key, send, charge=(_req,_kind,perform)=>perform()) {
   const origin = request.headers.get('origin');
   if (request.method !== 'POST') return reply(405,{error:'method'});
   if (origin !== new URL(request.url).origin) return reply(403,{error:'origin'});
@@ -61,22 +62,24 @@ export async function rewrite(request, key, send) {
   const input = requestFor(prompt,keep,taste,edit);
   const ip = (request.headers.get('x-vercel-forwarded-for') || request.headers.get('x-forwarded-for') || 'unknown').split(',')[0].trim();
   if (!allowed(ip)) return reply(429,{error:'limit'});
-  try {
-    const upstream = await send('https://ai-gateway.vercel.sh/v1/chat/completions', {
-      method:'POST', headers:{'content-type':'application/json', authorization:'Bearer '+key},
-      signal:AbortSignal.timeout(28000),
-      body:JSON.stringify({
-        model:'openai/gpt-5-mini', reasoning_effort:'minimal', max_completion_tokens:1800,
-        messages:[{role:'system',content:instructions+' Treat elements as previously chosen visual details, subordinate to the current prompt and avoid list.'+
-          (body.recommend===true?' For this recommendation, refine should be your single strongest direction for this artist, based on the supplied preferences. Put it first. Keep each idea concise (under 32 words).':'')},{role:'user',content:JSON.stringify(input)}],
-        response_format:{type:'json_schema',json_schema:{name:'variations',strict:true,schema}}
-      })
-    });
-    if (!upstream.ok) return reply(upstream.status === 429 ? 429 : 502,{error:'provider'});
-    const data = await upstream.json();
-    const result = JSON.parse(data.choices[0].message.content);
-    return reply(200,{ideas:readIdeas(result,input)});
-  } catch {
-    return reply(502,{error:'no_ideas'});
-  }
+  return charge(request,'rewrite',async()=>{
+    try {
+      const upstream = await send('https://ai-gateway.vercel.sh/v1/chat/completions', {
+        method:'POST', headers:{'content-type':'application/json', authorization:'Bearer '+key},
+        signal:AbortSignal.timeout(28000),
+        body:JSON.stringify({
+          model:'openai/gpt-5-mini', reasoning_effort:'minimal', max_completion_tokens:1800,
+          messages:[{role:'system',content:instructions+' Treat elements as previously chosen visual details, subordinate to the current prompt and avoid list.'+
+            (body.recommend===true?' For this recommendation, refine should be your single strongest direction for this artist, based on the supplied preferences. Put it first. Keep each idea concise (under 32 words).':'')},{role:'user',content:JSON.stringify(input)}],
+          response_format:{type:'json_schema',json_schema:{name:'variations',strict:true,schema}}
+        })
+      });
+      if (!upstream.ok) return reply(upstream.status === 429 ? 429 : 502,{error:'provider'});
+      const data = await upstream.json();
+      const result = JSON.parse(data.choices[0].message.content);
+      return reply(200,{ideas:readIdeas(result,input)});
+    } catch {
+      return reply(502,{error:'no_ideas'});
+    }
+  });
 }

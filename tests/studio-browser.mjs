@@ -309,6 +309,7 @@ export async function checkStudio(browser){
   await click('Practice');await page.getByText(/light · 2 studies/).waitFor();
   await fit();assert.deepEqual(errors,[]);
   await page.close();
+  await checkMembership(browser,width,server.address().port,img);
   await checkComfort(browser,width,server.address().port);
   await checkVisual(browser,width,server.address().port);
   await checkAtlas(browser,width,server.address().port,img);
@@ -999,4 +1000,43 @@ async function checkComfort(browser,width,port){
  assert.equal(await el('[data-pick=horse]').getAttribute('aria-pressed'),'true');
  assert.deepEqual(calls,[]);assert.deepEqual(errors,[]);await page.close();
  console.log('Comfort preview, keyboard, focus, guidance, import, reset and visual choice continuity passed at '+width);
+}
+
+async function checkMembership(browser,width,port,img){
+ const page=await browser.newPage({viewport:{width,height:844},hasTouch:width===390});
+ const errors=[],account=[],paid=[];
+ page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(7000);
+ const el=s=>page.locator(s),click=s=>el(s).click();
+ const fit=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&
+  document.querySelector('.mb-panel').scrollWidth<=document.querySelector('.mb-panel').clientWidth));
+ const close=async()=>{await page.keyboard.press('Escape');await el('.mb-panel').waitFor({state:'detached'})};
+ await page.route('**/api/membership',async route=>{
+  const req=route.request();
+  account.push([req.postDataJSON(),req.headers()['x-iw-browser']]);
+  assert.deepEqual(req.postDataJSON(),{action:'status'});
+  return route.fulfill({json:{scope:'browser',plan:'free',billing:'closed',limit:12,spent:2,held:0,left:10,available:230,
+   reset:Date.now()+3600000,history:[{at:Date.now(),kind:'generate',state:'used'}]}});
+ });
+ await page.route('**/api/paint',async route=>{
+  const req=route.request();paid.push(req.headers());
+  if(paid.length===1)return route.fulfill({headers:{'x-iw-limit':'credits'},status:429,json:{error:'credits'}});
+  return route.fulfill({headers:{'x-iw-left':'8','x-iw-cost':'2'},json:{image:img,model:'fixture'}});
+ });
+ await page.goto('http://127.0.0.1:'+port+'/#membership');
+ await el('.mb-history').filter({hasText:/Image/}).waitFor();await fit();
+ assert.match(await el('.mb-balance').innerText(),/10 of 12/);
+ assert.equal(await el('.mb-billing button').count(),0);
+ await el('#mb-pause').check();await close();
+ await el('#prompt').fill('A quiet shore');await click('[data-act=make]');
+ await el('.composer .error').filter({hasText:/paused/}).waitFor();assert.equal(paid.length,0);
+ assert.equal(await el('#prompt').inputValue(),'A quiet shore');
+ await click('.mb-entry');await el('#mb-pause').uncheck();await close();
+ await click('[data-act=make]');await el('.composer .error').filter({hasText:/Not enough credits/}).waitFor();
+ assert.equal(await el('#prompt').inputValue(),'A quiet shore');
+ await click('[data-act=make]');await el('.stage img').waitFor();
+ assert.equal(await el('[data-balance]').innerText(),'8 credits left');
+ assert.equal(paid.length,2);assert.equal(paid[0]['x-iw-browser'],account[0][1]);
+ assert.match(account[0][1],/^[a-f0-9-]{36}$/);assert.notEqual(paid[0]['x-iw-attempt'],paid[1]['x-iw-attempt']);
+ assert.equal(paid[0].authorization,undefined);assert.deepEqual(errors,[]);
+ await page.close();console.log('Membership costs, guest usage, pause, failure recovery and balance updates passed at '+width);
 }

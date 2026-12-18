@@ -1,3 +1,4 @@
+import {studioRequest,limitMessage,creditLink,membershipContext,membershipView} from './membership.js';
 import {readComfort,saveComfort} from './comfort.js';
 import {applyReading,updateGuide,openComfort} from './comfort-view.js';
 import {visualView} from './visual-view.js';
@@ -176,6 +177,7 @@ function composer(){
  const canTrain=adapter&&!v&&!local&&!s.refs.length;
  const format={square:'1:1',landscape:'3:2',portrait:'2:3'}[s.aspect];
  return `${working?'':'<section class="iw-guide" aria-label="Suggested next step" hidden></section>'}
+ ${creditLink(local?'Local studies · Free':canTrain?'Personal FLUX · Separate billing':v?'AI edit · 2 credits':'AI image · 2 credits')}
  <section class="composer" aria-label="Create artwork">
  <textarea id="prompt" data-field="${prompt}" aria-label="${v?'What would you like to change?':'What would you like to make?'}" maxlength="${v?800:1650}" placeholder="${v?'What would you like to change?':local?'A feeling or phrase for a local abstract study…':'Describe an image, a feeling, or a question…'}" ${busy}>${esc(s[prompt])}</textarea>
  ${!local&&!working?`<div class="iw-ghost"></div>`:''}
@@ -185,7 +187,7 @@ function composer(){
  </div>${btn('make',working|| (v?'Apply edit':local?'Paint studies':canTrain?'Review cost':'Create'),working?'':'studio','primary',busy)}</div>
  ${!local&&!working?`<div class="row wrap blend-tools">
  ${btn('blend','Combine variations','mix','plain')}
- <label class="iw-auto"><input type="checkbox" id="autoIdea" ${data.autoIdea?'checked':''}> Auto-suggest with AI</label></div>`:''}
+ <label class="iw-auto"><input type="checkbox" id="autoIdea" ${data.creditAuto?'checked':''}> Auto-suggest with AI · 1 credit per request</label></div>`:''}
  ${previousDraft?.session===s&&previousDraft.version===s.active?`<div class="pv-undo">Prompt replaced ${btn('undoPrompt','Restore draft','','')}</div>`:''}
  ${requestError?`<div class="error" role="alert">${esc(requestError)} ${btn('local','Try local studies','','plain')}</div>`:''}
  </section>
@@ -390,9 +392,9 @@ function signaturePage(startPair){
   editing:!!parent,save:()=>{lastIdea=null;sync()},commit:()=>{lastIdea=null;return flush()},
   compareImages:async(inputs,signal)=>{
    const refs=await Promise.all(inputs.map(async input=>({image:await resize(await detailImage(input),900,315000)})));
-   const response=await fetch('/api/paint',{method:'POST',headers:{'Content-Type':'application/json'},
+   const response=await studioRequest('/api/paint',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({action:'compare',refs}),signal});
-   if(!response.ok)throw Error(response.status===429?'limit':'unavailable');
+   if(!response.ok)throw Error(limitMessage(response)||(response.status===429?'limit':'unavailable'));
    const {qualities}=await response.json();
    if(!Array.isArray(qualities)||qualities.length!==3)throw Error('unavailable');
    return qualities;
@@ -480,7 +482,7 @@ function render(){
   if(!signal.aborted&&field.isConnected)lastIdea={key,text:ideas[0]};
   return ideas;
  },initial);
- if(location.hash!=='#comfort'&&!comfort.focus&&data.autoIdea&&!field.value&&lastIdea?.key!==key){
+ if(!['#comfort','#membership'].includes(location.hash)&&!comfort.focus&&data.creditAuto&&!field.value&&lastIdea?.key!==key){
   lastIdea={key,text:''};bar.querySelectorAll('button')[1].click();
  }
 }
@@ -512,7 +514,7 @@ function companion(){
 function controls(){
  modal('Art direction',`<div class="fields">${s.refs.map((r,i)=>`<div class="row"><img width="50" height="50" alt="Reference ${i+1}" src="${r.image}"><select data-role="${i}" aria-label="Reference ${i+1} role">${options(roles,r.role)}</select>${dots(r.stats.palette)}${ib('drop:'+i,'Remove reference '+(i+1),'close')}</div>`).join('')}
  <div class="row wrap">${s.refs.length<7?btn('upload','References','plus'):''}${s.refs.length?btn('analyze','Analyze with AI','image'):''}${s.refs.length?btn('board','Save board','save'):''}</div>
- ${s.refs.length?`<p class="hint">${esc(s.source||'Measured on device')}. Analyze sends the references and roles to AI for a closer reading.</p>`:''}
+ ${s.refs.length?`<p class="hint">${esc(s.source||'Measured on device')}. Analyze uses 1 credit and sends the references and roles to AI for a closer reading.</p>`:''}
  ${label('direction','Visual language','Light, color, surface, movement…',3200)}
  ${label('keep','What should stay?','Identity, palette, marks…',800)}
  <div class="row wrap"><label>Format<select data-field="aspect">${options(['square','portrait','landscape'],s.aspect)}</select></label>
@@ -591,8 +593,8 @@ async function make(analyze=false,paid=null){
   if(adapter){
    result=await fal(paid.key,{action:'generate',path:adapter.path,prompt:buildPrompt(body),strength,aspect:s.aspect,paid:true});
   }else{
-  const response=await fetch('/api/paint',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(112000)});
-  if(!response.ok)throw Error(({402:'The provider has no image credit.',413:'These images are too large together.',429:'The hourly studio limit was reached. Try later.',422:'The provider could not use that request. Try different wording or a different image.'})[response.status]||'The image service is unavailable. Your work is still here.');
+  const response=await studioRequest('/api/paint',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(112000)});
+  if(!response.ok)throw Error(limitMessage(response)||({402:'The provider has no image credit.',413:'These images are too large together.',429:'The hourly studio limit was reached. Try later.',422:'The provider could not use that request. Try different wording or a different image.'})[response.status]||'The image service is unavailable. Your work is still here.');
   result=await response.json();
   }
   if(analyze){
@@ -706,6 +708,7 @@ async function act(command,force=false){
  case 'skip':{
   const target=$('#prompt')||main;target.focus();target.scrollIntoView({block:'center'});return;
  }
+ case 'membership':if(dialog.open)dialog.close();return membershipView();
  case 'comfort':return comfortPanel();
  case 'extras':extras=!extras;layout();return;
  case 'guide':
@@ -781,7 +784,7 @@ async function act(command,force=false){
   s[previousDraft.field]=previousDraft.text;previousDraft=null;sync();render();$('#prompt').focus();return;
  case 'removeDetail':data.elements.splice(+key,1);lastIdea=null;sync();settings();return;
  case 'settings':return settings();
- case 'profile':return modal('Your space',`<p>${data.projects.length} saved works · ${data.boards.length} moodboards</p><p>Artwork stays in this browser. Sharing sends only the selected image.</p><a class="soft" href="#account">Artist account &amp; Atlas sync</a><div class="fields">${btn('archive','Open Folio','folio')}${btn('settings','Preferences','prefs')}${btn('sky','Birth chart','today')}${link('world','Earlier artwork & backups')}${link('explore','Museum collection')}</div>`);
+ case 'profile':return modal('Your space',`<p>${data.projects.length} saved works · ${data.boards.length} moodboards</p><p>Artwork stays in this browser. Sharing sends only the selected image.</p><button class="soft" data-act="membership">Membership &amp; credits</button><a class="soft" href="#account">Artist account &amp; Atlas sync</a><div class="fields">${btn('archive','Open Folio','folio')}${btn('settings','Preferences','prefs')}${btn('sky','Birth chart','today')}${link('world','Earlier artwork & backups')}${link('explore','Museum collection')}</div>`);
  case 'archive':go('folio');return;
  case 'controls':case 'direction':return controls();
  case 'brief':return modal('Visual brief',`<textarea id="brief" readonly>${esc(buildPrompt(request(v?'edit':'generate')))}</textarea><p class="hint">Copy this for Midjourney. Attach your images separately, then import a result to continue here.</p><div class="row">${btn('copy','Copy brief','','primary')}${btn('import','Import result','image')}</div>`);
@@ -918,7 +921,7 @@ document.addEventListener('change',({target:t})=>{
  }
  if(t.id==='filter'){filter=t.value;updateWall();return}
  if(t.id==='theme')(data.days[localDay()]??={}).theme=t.value==='Daily pick'?'':t.value;
- else if(t.id==='autoIdea'){data.autoIdea=t.checked;lastIdea=null}
+ else if(t.id==='autoIdea'){data.creditAuto=t.checked;lastIdea=null}
  else if(t.id==='mode')data.local=t.value!=='AI image';
  else if(t.id==='peer')peer=t.value;
  else if(t.dataset.role!=null){s.refs[t.dataset.role].role=t.value;updateDirection();controls()}
@@ -952,7 +955,8 @@ main.addEventListener('drop',e=>{
 document.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault()});
 document.addEventListener('drop',e=>{if(e.dataTransfer.files.length){e.preventDefault();if(['model','evolution'].includes(route()))return;if(route()==='signature'){notice('Use Upload below a reference.');return}upload([...e.dataTransfer.files]).catch(fail)}});
 document.addEventListener('paste',e=>{if(e.clipboardData.files.length){e.preventDefault();if(['model','evolution'].includes(route()))return;if(route()==='signature'){notice('Use Upload below a reference.');return}upload([...e.clipboardData.files]).catch(fail)}});
-window.addEventListener('hashchange',()=>{$('.comfort-panel')?.close();dialog.close();$('.iw-blend')?.close();$('.pv-panel')?.close();render();window.scrollTo(0,0);
+window.addEventListener('hashchange',()=>{$('.mb-panel')?.close();$('.comfort-panel')?.close();dialog.close();$('.iw-blend')?.close();$('.pv-panel')?.close();render();window.scrollTo(0,0);
+ if(location.hash==='#membership'){history.replaceState(null,'','#studio');membershipView()}
  if(location.hash==='#comfort'){history.replaceState(null,'','#studio');comfortPanel()}
  if(location.hash==='#companion'){history.replaceState(null,'','#studio');companion()}});
 window.addEventListener('pagehide',()=>{if(!volatile)flush()});
@@ -962,6 +966,7 @@ document.addEventListener('visibilitychange',()=>{
  if(route()==='today'&&location.hash!=='#discover')render();
 });
 async function start(){
+ membershipContext(()=>data.link?.code||null);
  try{const stored=await disk.load();if(stored){Object.assign(data,stored);s=data.s}
  else if(!location.hash)history.replaceState(null,'','#start');}catch{volatile=true;warning()}
  if(active())source='canvas';
@@ -981,6 +986,7 @@ async function start(){
    !document.activeElement.closest('textarea,input,select')&&['studio','today'].includes(route())&&location.hash!=='#discover'))render();
  }});
  render();manager.check();
+ if(location.hash==='#membership'){history.replaceState(null,'','#studio');membershipView()}
  if(location.hash==='#comfort'){history.replaceState(null,'','#studio');comfortPanel()}
  if(location.hash==='#companion'){history.replaceState(null,'','#studio');companion()}
  if(location.hash==='#sky')skySettings();

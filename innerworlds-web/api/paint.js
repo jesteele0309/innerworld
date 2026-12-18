@@ -1,3 +1,4 @@
+import {meter} from '../credits.js';
 import {companionContext,companionPayload,readAnswer} from '../companion-ai.js';
 import {termsForCodes} from '../collection-memory.js';
 import {visionReview,parseReview} from '../curator-vision.js';
@@ -122,10 +123,10 @@ export function GET(request) {
 }
 
 export async function POST(request) {
-  return handle(request,credential(request),fetch);
+  return handle(request,credential(request),fetch,meter);
 }
 
-export async function handle(request,key,fetcher) {
+export async function handle(request,key,fetcher,charge=(_req,_kind,perform)=>perform()) {
     if(request.method!=='POST') return reply(405,{error:'method'});
     const origin=request.headers.get('origin');
     const host=request.headers.get('x-forwarded-host') || request.headers.get('host') || new URL(request.url).host;
@@ -176,28 +177,30 @@ export async function handle(request,key,fetcher) {
         providerOptions:{blackForestLabs:{outputFormat:"jpeg"}}
       });
     }
-    try{
-      const upstream=await fetcher(API+path,{method:'POST',headers,body:payload,signal:AbortSignal.timeout(100000)});
-      if(!upstream.ok)return reply([402,400,422,429].includes(upstream.status)?upstream.status:502,{error:'provider',providerStatus:upstream.status});
-      const data=await upstream.json();
-      if(visual) {
-        const direction=data.output?.flatMap(x=>x.content||[]).filter(x=>x.type==='output_text').map(x=>x.text).join('\n');
-        if(coaching){
-          const answer=readAnswer(direction);
-          return answer?reply(200,answer):reply(502,{error:'invalid_companion'});
+    return charge(request,body.action,async()=>{
+      try{
+        const upstream=await fetcher(API+path,{method:'POST',headers,body:payload,signal:AbortSignal.timeout(100000)});
+        if(!upstream.ok)return reply([402,400,422,429].includes(upstream.status)?upstream.status:502,{error:'provider',providerStatus:upstream.status});
+        const data=await upstream.json();
+        if(visual) {
+          const direction=data.output?.flatMap(x=>x.content||[]).filter(x=>x.type==='output_text').map(x=>x.text).join('\n');
+          if(coaching){
+            const answer=readAnswer(direction);
+            return answer?reply(200,answer):reply(502,{error:'invalid_companion'});
+          }
+          if(curating){
+            const review=parseReview(direction,pics.length,body.anchor);
+            return review?reply(200,review):reply(502,{error:'invalid_review'});
+          }
+          if(comparing){
+            const qualities=readComparison(direction);
+            return qualities?reply(200,{qualities}):reply(502,{error:'invalid_comparison'});
+          }
+          return direction ?reply(200,{direction:direction.slice(0,3200),model:vision}):reply(502,{error:'empty'});
         }
-        if(curating){
-          const review=parseReview(direction,pics.length,body.anchor);
-          return review?reply(200,review):reply(502,{error:'invalid_review'});
-        }
-        if(comparing){
-          const qualities=readComparison(direction);
-          return qualities?reply(200,{qualities}):reply(502,{error:'invalid_comparison'});
-        }
-        return direction ?reply(200,{direction:direction.slice(0,3200),model:vision}):reply(502,{error:'empty'});
-      }
-      const image=data.data?.[0]?.b64_json;
-      const result=typeof image==='string' && ['jpeg','png','webp'].map(type=>picture('data:image/'+type+';base64,'+image)).find(Boolean);
-      return result ?reply(200,{image:result.src,model}):reply(502,{error:'empty'});
-    } catch {return reply(502,{error:'provider'});}
+        const image=data.data?.[0]?.b64_json;
+        const result=typeof image==='string' && ['jpeg','png','webp'].map(type=>picture('data:image/'+type+';base64,'+image)).find(Boolean);
+        return result ?reply(200,{image:result.src,model}):reply(502,{error:'empty'});
+      } catch {return reply(502,{error:'provider'});}
+    });
 }

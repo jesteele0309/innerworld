@@ -3334,7 +3334,7 @@ function html(ctx) {
           <button type="button" class="chip${state.prefs.painter === 'local' ? ' is-on' : ''}"
             data-painter="local" aria-pressed="${state.prefs.painter === 'local'}">On this device</button>
           <button type="button" class="chip${state.prefs.painter === 'model' ? ' is-on' : ''}"
-            data-painter="model" aria-pressed="${state.prefs.painter === 'model'}">Painting model</button>
+            data-painter="model" aria-pressed="${state.prefs.painter === 'model'}">Painting model · 2 guest credits</button>
         </div>
       </fieldset>`
     : '';
@@ -4688,6 +4688,12 @@ async function aiDetect() {
   if (state.route === 'journal') render();
 }
 
+// Classic has no linked artist key. Use this browser's guest balance.
+async function guestRequest(path,opts) {
+  const {membershipContext,studioRequest}=await import('./membership.js');
+  membershipContext(()=>null);
+  return studioRequest(path,opts);
+}
 async function aiAsk() {
   const entries = aiEntries();
   if (ai.busy || !entries.length) return;
@@ -4697,7 +4703,7 @@ async function aiAsk() {
   try {
     let text = '';
     if (APP.hosted) {
-      const response = await fetch('/api/insight', {
+      const response = await guestRequest('/api/insight', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ entries }),
@@ -4755,7 +4761,7 @@ function aiPanel() {
       ai.denied || !count
         ? `<p class="muted-sm">${count ? '' : 'Write an entry or a note first.'}</p>`
         : `<button type="button" id="ai-ask" class="button primary"${ai.busy ? ' disabled' : ''}>${ai.busy ? 'Writing…' : 'Ask for a reflection'}</button>
-           <p class="muted-sm">Pressing this sends your ${count} most recent ${count === 1 ? 'entry or note' : 'entries and notes'} to Claude.</p>`
+           <p class="muted-sm">One guest credit. Pressing this sends your ${count} most recent ${count === 1 ? 'entry or note' : 'entries and notes'} to Claude.</p>`
     }
     <button type="button" id="ai-off" class="button ghost">Turn AI reflections off</button>
   </section>`;
@@ -5313,7 +5319,7 @@ async function artistMake() {
   await Promise.all(
     artist.cells.map(async (_, i) => {
       try {
-        const response = await fetch('/api/paint', {
+        const response = await guestRequest('/api/paint', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ prompt, style: artist.style, palette }),
@@ -5432,7 +5438,7 @@ const artistView = (() => {
       </div>
 
       <div class="pane-actions">
-        <p class="disclosure">${icon('info', 'icon-sm')}<span>Pressing the button sends the prompt above${artist.usePalette ? ', your palette' : ''} and the style to FLUX, an AI image model, through Vercel. Nothing is sent until you press it.</span></p>
+        <p class="disclosure">${icon('info', 'icon-sm')}<span>2 guest credits per completed image, up to 8. Pressing the button sends the prompt above${artist.usePalette ? ', your palette' : ''} and the style to FLUX, an AI image model, through Vercel. Nothing is sent until you press it.</span></p>
         ${artist.picked >= 0 && !artist.busy ? '<button type="button" id="artist-keep" class="button primary">Keep this as today’s portrait</button>' : ''}
         <button type="button" id="artist-make" class="button ${artist.picked >= 0 && !artist.busy ? 'ghost' : 'primary'}"${artist.busy ? ' disabled' : ''}>${
           artist.busy ? 'Painting four…' : artist.cells.length ? 'Make four more' : 'Make four paintings'
@@ -6278,7 +6284,7 @@ async function paintOnDevice(piece, palette) {
 
 async function paintWithModel(piece, palette) {
   const prompt = scenePrompt(state.content, palette, piece.mark);
-  const response = await fetch('/api/paint', {
+  const response = await guestRequest('/api/paint', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ prompt }),

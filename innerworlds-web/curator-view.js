@@ -1,3 +1,4 @@
+import {studioRequest,limitMessage} from './membership.js';
 import {collectionFor,historyOf,describeWeights,personalize,recordBoard,summarize} from './collection-memory.js';
 import {assessChange,shortlist,visualMean} from './retraining.js';
 import {changeCard,reviewSet} from './retraining-view.js';
@@ -123,7 +124,7 @@ export function collection(view,here,task,data,save){
      ${summary.colors.length?`<div class="cu-spectrum" aria-label="Colors in the selected works">${summary.colors.map(c=>`<span style="background:${c}" title="${c}" role="img" aria-label="${c}"></span>`).join('')}</div>`:''}
     </section>
     <section><small>Optional · Studio vision</small><h2>${review?'Revisit the set':'Ask the AI curator'}</h2>
-     <p>Study brushwork, framing and light across different subjects. Choose an anchor below to guide the review.</p>
+     <p>Each AI review uses 1 credit. Study brushwork, framing and light across different subjects. Choose an anchor below to guide the review.</p>
      ${count>=2?`<label><input id="curator-consent" type="checkbox">Send only the ${count} included previews${profile?' and the Atlas qualities shown below':''} to Studio AI for this review. I have permission to share them.</label>
       <button class="primary" id="curator-ai">${review?'Review again':'Review with AI'}</button>`:'<p>Include at least two works to use AI review.</p>'}
      ${review?'<button class="soft" id="curator-local">Return to local review</button>':''}
@@ -191,10 +192,10 @@ export function collection(view,here,task,data,save){
    // previews are being resized. Recheck consent context before transfer.
    if(profileKey!==fingerprint())return;
    const pin=ids.indexOf(anchor)+1;
-   const response=await fetch('/api/paint',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',redirect:'error',
+   const response=await studioRequest('/api/paint',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',redirect:'error',
     body:JSON.stringify({action:'curate',refs,anchor:pin,consent:true,...(guidance?{guidance}:{})}),signal:AbortSignal.timeout(110000)});
    if(!here())return;
-   if(!response.ok){notify(response.status===429?'Studio limit reached. Review locally or try later.':'AI review unavailable. Your selection is unchanged.');return}
+   if(!response.ok){notify(limitMessage(response)||(response.status===429?'Studio limit reached. Review locally or try later.':'AI review unavailable. Your selection is unchanged.'));return}
    const result=parseReview(JSON.stringify(await response.json()),ids.length,pin);
    if(profileKey!==fingerprint())return;
    if(!result)throw Error();

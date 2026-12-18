@@ -1,3 +1,4 @@
+import {studioRequest,limitMessage} from './membership.js';
 import {art,measure} from './engine.js';
 import {influences,tasteOf,requestFor} from './variations.js';
 
@@ -27,10 +28,10 @@ function stamp(i) {
 }
 
 async function generate(input,signal) {
-  const response = await fetch('/api/rewrites',{
+  const response = await studioRequest('/api/rewrites',{
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),signal
   });
-  if (!response.ok) throw Error(String(response.status));
+  if (!response.ok) throw Object.assign(Error(String(response.status)),{limit:limitMessage(response)});
   return (await response.json()).ideas;
 }
 
@@ -174,7 +175,7 @@ export function openVariations({source,data,savePreferences,use,combine,request=
     q('.pv-profile').hidden=!personal.checked;
     q('.pv-generic').hidden=personal.checked;
     q('.pv-disclosure').textContent=preview ? 'Sample ideas only. No data leaves this preview.' :
-      'AI receives the source text'+(personal.checked?' and selected preferences':'')+'. Images and private entries stay here.';
+      '1 credit per request. AI receives the source text'+(personal.checked?' and selected preferences':'')+'. Images and private entries stay here.';
   }
   personal.onchange=personalize;
   personalize();
@@ -302,7 +303,7 @@ export function openVariations({source,data,savePreferences,use,combine,request=
     } catch(e) {
       if (!view.open)return;
       error.hidden=false;
-      error.textContent=e.message==='429'?'You’ve reached the request limit. Try again later.':
+      error.textContent=e.limit?e.limit:e.message==='429'?'You’ve reached the request limit. Try again later.':
         e.message==='503'?'AI rewrites are unavailable here. You can still copy or use the original.':
         'Couldn’t get all three ideas. Your original is safe. Please try again.';
     } finally {
