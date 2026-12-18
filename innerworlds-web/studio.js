@@ -1,6 +1,8 @@
+import {dailySelection} from './discovery.js';
+import {emotionView} from './emotion-view.js';
 import {region} from './detail.js';
 import {createSession,restoreSession,addVersion,roles,buildPrompt,draftEdit} from './atelier-state.js';
-import {art,localDay,todayArt,measure,palette,reading,photo,frame,studies,readImage,resize} from './engine.js';
+import {art,localDay,measure,palette,reading,photo,frame,studies,readImage,resize} from './engine.js';
 import {birthChart,skyForDay,skyRelation,PLACES} from './sky.js';
 import * as disk from './storage.js';
 import {appearanceVotes,sourceFor} from './variations.js';
@@ -32,7 +34,7 @@ const id=()=>crypto.randomUUID(),blank=()=>({...createSession(),id:id(),aspect:'
 let data={s:blank(),projects:[],pins:[],boards:[],days:{},taste:[],sky:{},defaults:'',local:false};
 let s=data.s,legacy=[],prior=null,filter='All',order=[0,9,3,2,1,5,7,8,4,11,6,10],showPins=false,search='',comparing=false,peer=null,frameImage,pan,inputs=[],saving,toastTimer,volatile=false,working=false,requestError='',readingOpen=false;
 const active=()=>s.versions.find(v=>v.id===s.active);
-const route=()=>({patterns:'signature',signature:'signature',today:'today',folio:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
+const route=()=>({discover:'today',patterns:'signature',signature:'signature',today:'today',folio:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
 const sync=()=>{data.s=s;clearTimeout(saving);if(!volatile)saving=setTimeout(flush,160)};
 async function flush(){
  clearTimeout(saving);data.s=s;
@@ -197,17 +199,54 @@ function proof(){
  </details></aside></div></div>`;
 }
 function choices(action,opts,current){return opts.map(c=>btn(action+':'+c,c,'',current===c?'primary':'soft',`aria-pressed="${current===c}"`)).join('')}
+function dailyContext(date){
+ const sky=skyForDay(date),chart=data.sky.on?birthChart(data.sky):null;
+ return {...dailySelection(data,date,chart,sky),sky,chart};
+}
+function portrait(profile,chart,sky,anniversary,pick){
+ const date=new Date(data.sky.date+'T12:00:00Z');
+ const label=date.toLocaleDateString(undefined,{month:'long',day:'numeric',timeZone:'UTC'});
+ const placements=chart?[['Sun',chart.sun.name],['Moon',chart.moon.name+(chart.moonOther?' or '+chart.moonOther.name:'')],['Rising',chart.rising?.name],['Mercury',chart.mercury.name],['Venus',chart.venus.name],['Mars',chart.mars.name]]:[];
+ return `<section class="bd-portrait">
+  <div class="meta">${anniversary?'Happy birthday':'Birthday portrait'} · ${esc(label)}</div>
+  <h2>${esc(profile.title)}</h2>
+  <p>${esc(profile.practice)}</p><p class="bd-bridge">Today with <em>${esc(pick.title)}</em> · ${esc(profile.question)}</p>
+  <details><summary>Explore your birthday</summary>
+   <p class="hint">An original creative exercise for your month and day. Take what feels useful. Use these symbols as starting points for making art.</p>
+   <dl>${[['Strength to try',profile.strength],['Watch for',profile.friction],['Visual exercise',profile.gesture],['Work together',profile.partner]].map(([title,value])=>`<dt>${title}</dt><dd>${esc(value)}</dd>`).join('')}</dl>
+   <p><b>${profile.number} · ${profile.planet} · ${profile.card}</b><br>${esc(profile.symbol)}</p>
+   <p class="hint">Add the digits of your birth day until one remains. Each number has a planet and a tarot image in this studio exercise.</p>
+   <p><b>${esc(date.toLocaleDateString(undefined,{weekday:'long',timeZone:'UTC'}))} at birth</b>${chart?' · '+esc(chart.birthPhase)+' moon at the chart time':''}</p>
+   ${profile.artist?`<p><b>Birthday in common · ${profile.artist[0]}</b><br>${profile.artist[2]}</p><a class="bd-link" target="_blank" rel="noreferrer" href="https://www.arts.gov/honors/jazz/${profile.artist[1]}">Meet ${profile.artist[0]} at the NEA ↗</a>`:''}
+   <a class="bd-link" target="_blank" rel="noreferrer" href="${profile.onThisDay}">Who shares this birthday? ↗</a>
+   <p class="hint">Opening Wikipedia shares the month and day in the link. Your birth year stays here.</p>
+   ${chart?`<p>${placements.filter(([,value])=>value).map(([name,value])=>esc(name+' in '+value)).join(' · ')}</p>`:''}
+   ${sky&&chart?`<p>${esc(skyRelation(sky,chart))}</p>`:''}
+   <p><b>Studio direction</b><br>${esc(profile.direction)}</p>
+   ${btn('birthdayStudy','Try this in Studio','studio','primary')}
+   <p class="hint">Only the artwork and visual direction move to Studio.</p>
+  </details></section>`;
+}
 function today(){
- const date=localDay(),entry=data.days[date]||{},a=todayArt(date,entry.theme,data.taste),sky=skyForDay(date),chart=data.sky.on?birthChart(data.sky):null;
- main.innerHTML=`<div class="workgrid daily"><figure><img src="${a.image}" alt="${esc(a.desc)}"><figcaption>${esc(a.title)} · ${a.type}</figcaption></figure>
- <section class="panel"><span class="meta">${new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</span>
- <h1>Inner weather</h1><div class="row between"><select aria-label="Theme for today" id="theme">${options(['Daily pick',...art.map(a=>a.theme)],entry.theme||'Daily pick')}</select>${btn('sky',chart?chart.sun.name+' Sun':'Add a birth chart','today','plain')}</div>
- ${sky&&chart?`<p>${esc(skyRelation(sky,chart))}</p>`:''}
+ const date=localDay(),entry=data.days[date]||{};
+ const {pick:a,profile,chart,sky,anniversary,reasons,work}=dailyContext(date);
+ if(location.hash==='#discover'){
+  emotionView({root:main,data,start:a.i,save:sync,esc,compare:pair=>signaturePage(pair)});
+  return;
+ }
+ main.innerHTML=`<div class="workgrid daily bd-daily"><div>
+ <figure><img src="${a.image}" alt="${esc(a.desc)}"><figcaption>${esc(a.title)} · ${a.type}</figcaption></figure>
+ <a class="primary bd-explore" href="#discover">Explore by feeling →</a>
+ </div><section class="panel"><span class="meta">${new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</span>
+ <h1>Inner weather</h1><div class="row between wrap"><select aria-label="Theme for today" id="theme">${options(['Daily pick',...art.map(a=>a.theme)],entry.theme||'Daily pick')}</select>${btn('sky',chart?chart.sun.name+' Sun':'Add a birth chart','today','plain')}</div>
+ ${profile?portrait(profile,chart,sky,anniversary,a):chart&&sky?`<p>${esc(skyRelation(sky,chart))}</p>${btn('sky','Explore birthday curation')}`:'<p class="hint">Add a birthday for a creative portrait and daily art picks, or explore without one.</p>'}
  <p class="line">${a.line}</p><label>${a.question}<textarea id="journal" maxlength="4000" placeholder="Write privately…">${esc(entry.note)}</textarea></label>
  <div class="row wrap">${promptKey(a.i,a.title)}${btn('paintday','Make from today','studio','primary')}${btn('saveDay','Save in Folio','save')}</div>
  <p class="hint">Your words stay here. Only the visual theme and image move into the studio.</p>
- <details><summary>Why this?</summary><p>${entry.theme?'You chose '+a.theme+'.':data.taste.includes(a.type)?'Today’s medium matches your preferred '+a.type.toLowerCase()+'.':'Today’s selection rotates with the date.'} ${a.desc}. Your journal and birth details stay on this device.</p></details>
- <div class="row wrap">${link('journal','Journal archive')}${link('sky','Full sky chart')}</div></section></div>`;
+ <details><summary>Why this?</summary><p>${esc(reasons.join(' '))} ${a.desc}. Journal and chart data stay out of AI requests.</p></details>
+ <div class="row wrap">${link('journal','Journal archive')}${link('sky','Full sky chart')}</div></section>
+ <section class="bd-museum"><div><span class="meta">A minute at The Met</span><h2>${esc(work.title)}</h2><p>${esc(work.artist)}</p></div>
+ <div><p>${esc(work.look)}</p><a href="${work.url}" rel="noreferrer" target="_blank">View at The Met ↗</a></div></section></div>`;
 }
 function folio(){
  const saved=data.projects.map(p=>({p,v:p.versions.find(v=>v.id===p.active)}));
@@ -234,9 +273,9 @@ async function sampleReference(input,info){
  const image=await detailImage(input);
  return {image,role:info.role,details:info.name,stats:await measure(image)};
 }
-function signaturePage(){
+function signaturePage(startPair){
  const parent=active(),session=s;
- signature({root:main,data,art,readImage,personal:data.variations?.enabled!==false,
+ signature({root:main,data,art,readImage,startPair,personal:data.variations?.enabled!==false,
   editing:!!parent,save:()=>{lastIdea=null;sync()},
   compareImages:async(inputs,signal)=>{
    const refs=await Promise.all(inputs.map(async input=>({image:await resize(await detailImage(input),900,315000)})));
@@ -346,7 +385,7 @@ async function make(analyze=false){
  finally{working=false;render();if(analyze&&!requestError)controls();else if(!requestError)window.scrollTo(0,0);else if(route()!=='studio')notice(requestError)}
 }
 async function local(){
- const colors=s.refs.length?palette(s.refs):active()?(await measure(active().image)).palette:(await measure(todayArt(localDay(),data.days[localDay()]?.theme,data.taste).image)).palette;
+ const colors=s.refs.length?palette(s.refs):active()?(await measure(active().image)).palette:(await measure(dailyContext(localDay()).pick.image)).palette;
  inputs=studies((active()?s.change:s.draft)||localDay(),colors,s.mark);
  modal('Local studies',`<p>Four abstract compositions from your palette and phrase. Made on this device.</p>${dots(colors)}
  <div class="row">${choices('mark',['wash','grain','line'],s.mark)}</div>
@@ -394,12 +433,14 @@ function settings(){
 }
 function skySettings(){
  const c=data.sky.on?birthChart(data.sky):null;
- modal('Birth chart',`<p>Optional symbolism for Today. Calculated in this browser. With no time, we use noon. With no city, the time is UTC.</p>
+ modal('Birth chart',`<p>Optional and saved in this browser. With no time, we use noon. With no city, the time is UTC. You can remove this information here.</p>
  <label>Birth date<input id="date" type="date" value="${esc(data.sky.date)}" max="${localDay()}" min="1900-01-01" required></label>
  <label>Birth time (optional)<input type="time" id="time" value="${esc(data.sky.time)}"></label>
  <label>City (optional)<select id="place"><option value="">UTC</option>${Object.entries(PLACES).map(([k,p])=>`<option value="${k}" ${data.sky.place===k?'selected':''}>${p[0]}</option>`).join('')}</select></label>
  ${c?`<p>Sun in ${c.sun.name} · Moon in ${c.moon.name}${c.moonOther?' or '+c.moonOther.name:''}${c.rising?' · '+c.rising.name+' rising':''}</p>`:''}
- <div class="row between">${c?btn('unsign','Remove data'):''}${btn('sign','Use in Today','today','primary')}</div>`);
+ <label class="bd-check"><input id="bd-discovery" type="checkbox" ${!data.sky.on||data.sky.discovery?'checked':''}> Use my birthday for a creative portrait and daily art picks</label>
+ <p class="hint">The chart stays available if you turn curation off. Birth details, feelings and journal entries stay out of AI requests.</p>
+ <div class="row between">${data.sky.on?btn('unsign','Remove data'):''}${btn('sign','Use in Today','today','primary')}</div>`);
 }
 async function output(share){
  const image=active().image,blob=await (await fetch(image)).blob(),type=blob.type,filename='innerworld.'+type.split('/')[1];
@@ -424,7 +465,7 @@ async function act(command,force=false){
  const [op,key]=command.split(':'),a=art[+key],v=active(),day=localDay();
  if(working&&op!=='close'){notice('Wait for the current request to finish.');return}
  if(op==='replace')return act(command.slice(8),true);
- if(['reset','open','paintday','edit','prior'].includes(op)&&!force&&confirmDiscard(command))return;
+ if(['reset','open','paintday','birthdayStudy','edit','prior'].includes(op)&&!force&&confirmDiscard(command))return;
  if(op==='import'&&active()&&!force&&confirmDiscard(command))return;
  switch(op){
  case 'close':dialog.close();return;
@@ -503,12 +544,12 @@ async function act(command,force=false){
  case 'download':case 'share':return output(op==='share');
  case 'sky':return skySettings();
  case 'sign':if(!$('#date').reportValidity())return;
- data.sky={on:true,date:$('#date').value,time:$('#time').value,place:$('#place').value};sync();go('today');return;
+ data.sky={on:true,discovery:$('#bd-discovery').checked,date:$('#date').value,time:$('#time').value,place:$('#place').value};sync();go('today');return;
  case 'unsign':data.sky={};dialog.close();break;
  case 'saveDay':(data.days[day]??={}).saved=true;if(await flush())notice('Saved privately in Folio.');return;
- case 'paintday':{
- const pick=todayArt(day,data.days[day]?.theme,data.taste);
- reset();await reference(pick.image,pick.i);s.draft='A new scene about '+pick.theme.toLowerCase()+'. '+pick.desc+'.';sync();go('studio');return}
+ case 'birthdayStudy':case 'paintday':{
+ const {pick,profile}=dailyContext(day);
+ reset();await reference(pick.image,pick.i);s.draft=op==='birthdayStudy'&&profile?profile.direction:'A new scene about '+pick.theme.toLowerCase()+'. '+pick.desc+'.';sync();go('studio');return}
  case 'entry':return modal(key,`<p class="note">${esc(data.days[key].note||data.days[key].theme||'Today’s work')}</p>`);
  case 'forget':return modal('Delete journal entry?',btn('erase:'+key,'Delete entry','','primary'));
  case 'erase':delete data.days[key];dialog.close();break;

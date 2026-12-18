@@ -164,6 +164,7 @@ function birthChart(sky) {
     sun: signOf(Astronomy.SunPosition(at).elon),
     moon,
     moonOther,
+    birthPhase: phaseName(Astronomy.MoonPhase(at)),
     mercury: planet('Mercury'),
     venus: planet('Venus'),
     mars: planet('Mars'),
@@ -206,7 +207,7 @@ const KIN = { fire: 'air', air: 'fire', earth: 'water', water: 'earth' };
 function skyRelation(today, chart) {
   if (!today || !chart) return '';
   if (chart.sun.name === today.moon.name) return 'The Moon is in your Sun sign today. Work in your most familiar colour and look for what is new in it.';
-  if (chart.moon.name === today.moon.name) return 'The Moon is back in the sign it was in when you were born. Make something only you will see.';
+  if (!chart.moonOther && chart.moon.name === today.moon.name) return 'The Moon is back in the sign it was in when you were born. Make something only you will see.';
   const mine = chart.sun.element;
   const theirs = today.moon.element;
   if (mine === theirs) return `Today’s Moon and your Sun are both in ${mine} signs. Stay with what comes easily.`;
