@@ -8,6 +8,7 @@ export const dimensions=[
 export const historyLimit=10;
 const validId=v=>typeof v==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(v);
 const integer=(n,lo,hi)=>Number.isInteger(n)&&n>=lo&&n<=hi;
+const neutral=[.5,.38,.54,.5,.32,.38];
 const round=x=>Math.max(-100,Math.min(100,Math.round(x*100)));
 export function historyOf(a){
  const records=new Map();
@@ -52,14 +53,14 @@ export function summarize(works,rows,anchor=-1){
   const w=works[i],vote=w.decision;
   if(!w.included&&(!vote||w.ignore||twin!=null||vote==='neutral'))continue;
   const override=vote==='override';
-  const importance=override?2:i===anchor?1.6:vote==='batch' ? .6 : 1;
+  const importance=override?2:i===anchor?1.6:vote==='batch'?0.6:1;
   if(override)overrides++;
   if(w.included){kept++;yes+=importance}else{aside++;no+=importance}
   w.stats.vector.forEach((v,k)=>{(w.included?positive:negative)[k]+=v*importance});
  }
  if(!kept)return null;
  const weights=positive.map((total,k)=>{
-  const center=[.5,.38,.54,.5,.32,.38][k],preferred=total/yes;
+  const center=neutral[k],preferred=total/yes;
   const contrast=no?(preferred-negative[k]/no)*Math.min(1,no*.65):0;
   return round((preferred-center)*1.4+contrast*.85);
  });
@@ -98,7 +99,7 @@ export function collectionProfile(a,omit){
  const top=describeWeights(weights);
  if(!top.length)return null;
  const norm=Math.max(30,weights.reduce((sum,v)=>sum+Math.abs(v),0));
- const affinity=vector=>weights.reduce((score,w,i)=>score+w*(vector[i]-[.5,.38,.54,.5,.32,.38][i]),0)/norm;
+ const affinity=vector=>weights.reduce((score,w,i)=>score+w*(vector[i]-neutral[i]),0)/norm;
  return {weights,terms:top.map(t=>t.term),codes:top.map(t=>t.code),affinity,
   scores:references.map(v=>affinity(v.map(x=>x/100))*4)};
 }

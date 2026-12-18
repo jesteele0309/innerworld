@@ -413,6 +413,9 @@ async function checkSync(browser,port){
  await go(b,'atlas');
  assert.equal(await b.locator('#dna-collections').isChecked(),false);
  assert.equal(await b.locator('#dna-live').isChecked(),false);
+ await b.locator('#dna-collections').check();
+ assert.equal(await b.locator('#dna-live').isChecked(),true);
+ await b.locator('#dna-collections').uncheck();
  await go(b,'train');assert.equal(await b.locator('aside h2').innerText(),terms);
  assert.equal(await b.locator('#apply-model').isChecked(),false);
  await b.locator('[data-pick]').first().click();

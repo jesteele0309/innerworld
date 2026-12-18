@@ -53,18 +53,19 @@ test('only consented, bounded JPEG previews and the anchor enter the vision requ
  const request=patch=>handle(new Request('https://studio.test/api/paint',{method:'POST',
   headers:{origin:'https://studio.test','content-type':'application/json'},body:JSON.stringify({...body,...patch})}),'fixture',async(url,opts)=>{
    calls++;
+   assert.match(opts.body,/previously favored warm colors/);
    assert.ok(url.endsWith('/responses'));assert.doesNotMatch(opts.body,/PRIVATE/);
    const data=JSON.parse(opts.body);
    assert.equal(data.store,false);assert.equal(data.text.format.strict,true);
    assert.deepEqual(data.input[0].content.filter(c=>c.type==='input_image').map(p=>p.image_url),refs.map(r=>r.image));
    return Response.json({output:[{content:[{type:'output_text',text:calls===1?JSON.stringify(review):'malformed'}]}]});
   });
- for(const patch of [{consent:false},{refs:refs.slice(1)},{refs:Array(13).fill(refs[0])},{anchor:3},{anchor:'1'},
+ for(const patch of [{guidance:['PRIVATE']},{guidance:[0]},{guidance:[1,2,3,4]},{consent:false},{refs:refs.slice(1)},{refs:Array(13).fill(refs[0])},{anchor:3},{anchor:'1'},
   {refs:[refs[0],{image:'https://example.org'}]},{refs:[refs[0],{image:'data:image/jpeg;base64,'+'a'.repeat(156000)}]}]){
   assert.equal((await request(patch)).status,400);
  }
  assert.equal(calls,0);
- assert.deepEqual(await (await request({})).json(),review);
- assert.equal((await request({})).status,502);
+ assert.deepEqual(await (await request({anchor:0,guidance:[1]})).json(),review);
+ assert.equal((await request({anchor:0,guidance:[1]})).status,502);
  assert.equal(calls,2);
 });

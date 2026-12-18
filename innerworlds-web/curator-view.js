@@ -44,7 +44,9 @@ export function collection(view,here,task,data,save){
   const ok=await save();
   if(!here())return;
   if(!ok)Object.assign(a,backup);
+  const before=profile?.codes.join();
   dirty=!ok;recalculate();
+  if(before!==profile?.codes.join()){review=null;previous=null;focus=[]}
   update('','#cu-save');
   if(byId('cu-saved'))byId('cu-saved').textContent=ok?'Saved to your Atlas. No images were saved.':'Could not save. Check browser storage.';
  }
@@ -58,7 +60,8 @@ export function collection(view,here,task,data,save){
    <h2>What should carry forward?</h2>
    <p id="cu-counts">${summary.kept} included · ${summary.aside} set aside for style · ${summary.overrides} ${summary.overrides===1?'override':'overrides'}</p>
    <strong>${terms.join(' · ')||'No clear direction yet'}</strong>
-   <p>Overrides count more than accepted picks. Duplicate and overflow exclusions don’t count against your style. Save only the visual tendencies and counts from this board. Your last ten summaries sync when linked.</p>
+   <p>Saving confirms the included works. Overrides count more than accepted picks. Duplicate and overflow exclusions don’t count against your style.</p>
+   <p>Only visual tendencies and counts are remembered. Your last ten summaries sync when linked. Use “Ignore for style” if a piece was set aside for another reason.</p>
    ${blocked?'<p>Atlas guidance is paused in Prompt Variations.</p>':`<label><input type="checkbox" id="cu-use" ${a.useCollections&&a.enabled?'checked':''}> Activate Atlas guidance with my collection choices for discovery, AI suggestions and future images on this device when I save.</label>`}
    <div class="row wrap"><button class="primary" id="cu-save">${saved?'Update Atlas':'Remember in Atlas'}</button>
     <span id="cu-saved" role="status"></span></div>
@@ -116,7 +119,7 @@ export function collection(view,here,task,data,save){
     </section>
     <section><small>Optional · Studio vision</small><h2>${review?'Revisit the set':'Ask the AI curator'}</h2>
      <p>Study brushwork, framing and light across different subjects. Choose an anchor below to guide the review.</p>
-     ${count>=2?`<label><input id="curator-consent" type="checkbox">Send only the ${count} included previews${profile?' and the three or fewer Atlas qualities shown below':''} to Studio AI for this review. I have permission to share them.</label>
+     ${count>=2?`<label><input id="curator-consent" type="checkbox">Send only the ${count} included previews${profile?' and the Atlas qualities shown below':''} to Studio AI for this review. I have permission to share them.</label>
       <button class="primary" id="curator-ai">${review?'Review again':'Review with AI'}</button>`:'<p>Include at least two works to use AI review.</p>'}
      ${review?'<button class="soft" id="curator-local">Return to local review</button>':''}
      <p>Review is separate from training. This board and its notes clear when you leave.</p>
@@ -154,7 +157,6 @@ export function collection(view,here,task,data,save){
    }).join('')}</div>
    <div class="cu-final"><strong>Training set · ${count} / ${limit}</strong>
    <p>${count?'Works '+numbers(selected.map(r=>r.index))+' included.':'Choose at least one work for the color model.'} ${count<4?'FLUX needs '+(4-count)+' more.':'Enough for FLUX training.'}</p></div>${lesson()}`}`;
-  profileKey=fingerprint();
   byId('im-add').disabled=works.length>=capacity;
   if(byId('im-add').disabled)byId('im-add').textContent='Board full';
   const restore=target&&area.querySelector(target);
@@ -179,12 +181,16 @@ export function collection(view,here,task,data,save){
     refs.push({image:await resize(works[i].src,512,150000)});
    }
    if(!here())return;
+   // A connected device can remove or replace a saved board while the
+   // previews are being resized. Recheck consent context before transfer.
+   if(profileKey!==fingerprint())return;
    const pin=ids.indexOf(anchor)+1;
    const response=await fetch('/api/paint',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',redirect:'error',
     body:JSON.stringify({action:'curate',refs,anchor:pin,consent:true,...(guidance?{guidance}:{})}),signal:AbortSignal.timeout(110000)});
    if(!here())return;
    if(!response.ok){notify(response.status===429?'Studio limit reached. Review locally or try later.':'AI review unavailable. Your selection is unchanged.');return}
    const result=parseReview(JSON.stringify(await response.json()),ids.length,pin);
+   if(profileKey!==fingerprint())return;
    if(!result)throw Error();
    review={...result,ids,pieces:result.pieces.map(p=>({...p,index:ids[p.work-1]}))};
    previous=null;focus=[];
@@ -203,7 +209,10 @@ export function collection(view,here,task,data,save){
  }
  function click(b){
   const d=b.dataset;
-  if(b.id==='cu-save')return task(remember);
+  if(b.id==='cu-save'){
+   if(profileKey!==fingerprint())return refresh();
+   return task(remember);
+  }
   if(b.id==='cu-learn-jump'){
    byId('cu-save').scrollIntoView({block:'center'});byId('cu-save').focus({preventScroll:true});return;
   }

@@ -142,7 +142,7 @@ export function atlasView({root,data,save}){
   if(past)past.ontoggle=()=>{if(past.isConnected)historyOpen=past.open};
   if(use)use.onchange=()=>{
    state.useCollections=use.checked;
-   if(!use.checked&&!keys.length&&!model)state.enabled=false;
+   if(!keys.length&&!model)state.enabled=use.checked&&!!learned;
    save();draw('dna-collections');
   };
   view.querySelector('#dna-live').onchange=e=>{
