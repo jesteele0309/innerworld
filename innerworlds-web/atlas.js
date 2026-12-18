@@ -90,6 +90,11 @@ export function activeCues(data,art){
  const map=new Map(atlasOptions(data,art).map(c=>[c.key,c]));
  return [...new Set(keys)].map(key=>map.get(key)).filter(Boolean).slice(0,maxCues);
 }
+// Validate saved selections against the sources themselves. A temporary
+// preference exclusion suppresses use, without deleting the artist's choices.
+export function savedCues(data,art){
+ return activeCues({...data,variations:null},art);
+}
 export function atlasEnabled(data){
  return !!data.atlas?.enabled&&data.variations?.enabled!==false&&!data.variations?.exclude?.includes('atlas');
 }

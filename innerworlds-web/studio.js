@@ -1,5 +1,5 @@
 import {atlasView} from './atlas-view.js';
-import {atlasPicks,atlasDirection,activeCues,atlasEnabled} from './atlas.js';
+import {atlasPicks,atlasDirection,activeCues,savedCues,atlasEnabled} from './atlas.js';
 import {dailySelection} from './discovery.js';
 import {emotionView} from './emotion-view.js';
 import {region} from './detail.js';
@@ -43,7 +43,7 @@ async function flush(){
  clearTimeout(saving);data.s=s;
  // Discard an approved mapping when its underlying private source is removed.
  if(data.atlas?.keys?.length){
-  const current=activeCues(data,art).map(c=>c.key);
+  const current=savedCues(data,art).map(c=>c.key);
   if(current.length!==data.atlas.keys.length){
    data.atlas.keys=current;if(!current.length)data.atlas.enabled=false;
    lastIdea=null;

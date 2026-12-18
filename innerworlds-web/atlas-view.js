@@ -1,4 +1,4 @@
-import {activeCues,atlasEnabled,atlasOptions,atlasDirection,atlasPicks,portraitImages,lanes,hexColor,maxCues} from './atlas.js';
+import {activeCues,savedCues,atlasEnabled,atlasOptions,atlasDirection,atlasPicks,portraitImages,lanes,hexColor,maxCues} from './atlas.js';
 import {art,measure} from './engine.js';
 import {describe} from './signature.js';
 import {feelings} from './discovery.js';
@@ -34,13 +34,14 @@ export function atlasView({root,data,save}){
   return samples.get(picture);
  };
  function draw(focus,announce=''){
-  const choices=atlasOptions(data,art),chosen=activeCues(data,art);
+  const choices=atlasOptions(data,art),chosen=savedCues(data,art);
+  const active=new Set(activeCues(data,art).map(c=>c.key));
   const keys=chosen.map(c=>c.key);
   const portraits=portraitImages(data,art,history[studyIndex]);
   const images=portraits.slice(featured).concat(portraits.slice(0,featured));
   const preview=atlasPicks(data,art,true).slice(0,3);
   const blocked=data.variations?.enabled===false||data.variations?.exclude?.includes('atlas');
-  const live=atlasEnabled(data)&&!!chosen.length;
+  const live=atlasEnabled(data)&&!!active.size;
   const items=choices.filter(c=>c.lane===lane);
   const button=(id,label,cls,attrs='')=>`<button type="button" class="${cls}" data-dna="${esc(id)}" ${attrs}>${label}</button>`;
   const pressed=value=>`aria-pressed="${value}"`;
@@ -72,12 +73,12 @@ export function atlasView({root,data,save}){
     ${sourceLink?`<a class="dna-jump" href="#${sourceLink[0]}">${sourceLink[1]} →</a>`:''}
     <div class="dna-selected">
      <small>Carry forward</small>
-     <div>${chosen.map(c=>button('drop:'+c.key,`${hexColor(c.key)?swatch(c.key):''}${esc(c.phrase)} <span aria-hidden="true">×</span>`,'dna-chip',`aria-label="Remove ${esc(c.phrase)}"`)).join('')||'<p>Choose up to five influences. You can change them at any time.</p>'}</div>
+     <div>${chosen.map(c=>button('drop:'+c.key,`${hexColor(c.key)?swatch(c.key):''}${esc(c.phrase)}${active.has(c.key)?'':' · Paused'} <span aria-hidden="true">×</span>`,'dna-chip',`aria-label="Remove ${esc(c.phrase)}"`)).join('')||'<p>Choose up to five influences. You can change them at any time.</p>'}</div>
     </div>
     <p class="dna-status" role="status">${esc(announce)}</p>
     <div class="dna-control">
-     <label><input type="checkbox" id="dna-live" ${live?'checked':''} ${!chosen.length||blocked?'disabled':''}> Guide discovery and AI with my Atlas</label>
-     <p>${blocked?'Personalization is paused in Prompt Variations.':live?'Active for Today, inspiration, AI suggestions and future artwork.':'Preview only. Your existing Studio preferences still apply.'}</p>
+     <label><input type="checkbox" id="dna-live" ${state.enabled?'checked':''} ${!state.enabled&&(!active.size||blocked)?'disabled':''}> Guide discovery and AI with my Atlas</label>
+     <p>${blocked||chosen.length&&!active.size?'Personalization is paused in Prompt Variations.':live?'Active for Today, inspiration, AI suggestions and future artwork.':'Preview only. Your existing Studio preferences still apply.'}</p>
      ${chosen.length?`<div class="dna-modes" role="group" aria-label="Creative direction">${button('mode:close','Stay close','soft',pressed(!state.stretch))}${button('mode:stretch','Stretch','soft',pressed(!!state.stretch))}</div>`:''}
      <details><summary>What does the AI receive?</summary>
       <p>${esc(atlasDirection(data,art))||'No Atlas instructions are active.'}</p>

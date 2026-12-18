@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {art} from '../innerworlds-web/engine.js';
-import {activeCues,atlasDirection,atlasPicks,portraitImages} from '../innerworlds-web/atlas.js';
+import {activeCues,savedCues,atlasDirection,atlasPicks,portraitImages} from '../innerworlds-web/atlas.js';
 import {dailySelection} from '../innerworlds-web/discovery.js';
 import {requestFor} from '../innerworlds-web/variations.js';
 import {profileFor} from '../innerworlds-web/blend.js';
@@ -65,4 +65,18 @@ test('exploration mode changes ranking and art direction while manual themes win
  assert.match(atlasDirection(data,art),/different medium/);
  data.days['2026-04-22'].theme='Courage';
  assert.equal(dailySelection(data,'2026-04-22').pick.i,0);
+});
+
+test('temporarily excluded choices survive saves while deleted sources are removed',()=>{
+ const data=workspace();data.taste=['Painting'];
+ data.atlas.keys=['medium-Painting','practice-light','birth2','feeling3'];
+ data.variations={exclude:['elements','preferred']};
+ assert.deepEqual(activeCues(data,art).map(c=>c.key),['birth2','feeling3']);
+ assert.doesNotMatch(atlasDirection(data,art),/Painting|thin layers/);
+ data.atlas.keys=savedCues(data,art).map(c=>c.key);
+ assert.equal(data.atlas.keys.length,4);
+ data.variations.exclude=[];
+ assert.match(atlasDirection(data,art),/Painting.*thin layers/);
+ data.vocabulary=[];data.resonance={};data.sky={};data.taste=[];
+ assert.deepEqual(savedCues(data,art),[]);
 });
