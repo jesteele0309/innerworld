@@ -25,6 +25,7 @@ export async function checkStudio(browser){
  await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
  cloud=cloudStore('http://127.0.0.1:'+server.address().port);
  try{
+ for(const width of [390,1366])await checkLanguage(browser,server.address().port,width);
  for(const width of [390,1366]){
   const page=await browser.newPage({viewport:{width,height:844},hasTouch:width===390});
   const errors=[],calls=[],comparisons=[];
@@ -1098,4 +1099,52 @@ async function checkCloud(browser,port,cloud){
   assert.equal(cloud.files.size,0);assert.deepEqual(errors,[]);
   console.log('Private cloud sign-in, encrypted references, two-way draft sync, sign-out and deletion passed');
  }finally{await a.close();await b.close()}
+}
+
+async function checkLanguage(browser,port,width){
+ const page=await browser.newPage({viewport:{width,height:880},hasTouch:width===390});
+ const errors=[],calls=[],url='http://127.0.0.1:'+port+'/';
+ const q=s=>page.locator(s);
+ page.setDefaultTimeout(8000);
+ page.on('pageerror',e=>{console.error(e.message);errors.push(e.message)});
+ page.on('dialog',dialog=>dialog.accept());
+ const fit=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ try{
+  await page.route('**/api/paint',route=>{
+   const body=route.request().postDataJSON();calls.push(body);
+   return route.fulfill({json:{observation:'Fine strokes on the left.',motif:'Copper feather',meaning:'Freedom',alternate:'A burden',technique:'Dry brush',intent:'Tension',expression:'Leave one edge open.',lens:'motion'}});
+  });
+  await page.goto(url+'#meaning');
+  await q('#ml-title').waitFor();await fit();
+  assert.ok(await q('#ml-read').isDisabled());
+  await q('#ml-file').setInputFiles(path('art/study-0.webp'));
+  await q('#ml-read:enabled').waitFor();
+  await q('#ml-title').fill('PRIVATE study');
+  await q('#ml-intent').fill('Quiet resolve');
+  assert.equal(calls.length,0);await q('#ml-read').click();
+  await q('[data-hint=meaning] button').last().waitFor();
+  assert.equal(calls.length,1);assert.equal(calls[0].goal,'reading');
+  assert.doesNotMatch(JSON.stringify(calls[0]),/PRIVATE|Quiet resolve/);
+  assert.equal(await q('#ml-meaning').inputValue(),'');assert.equal(await q('#ml-intent').inputValue(),'Quiet resolve');
+  for(const key of ['motif','meaning','technique','expression','lens'])await q('[data-hint='+key+'] button').last().click();
+  assert.equal(await q('#ml-meaning').inputValue(),'A burden');
+  await q('#ml-meaning').fill('Starting again');
+  await q('#ml-use').check();await q('#ml-form [type=submit]').click();
+  await q('#ml-status').filter({hasText:'Reading saved'}).waitFor();await fit();
+  await q('nav a[href="#atlas"]').click();await q('#dna-live').check();
+  await q('.dna-control details summary').click();
+  assert.match(await q('.dna-control details').innerText(),/Starting again/);
+  assert.doesNotMatch(await q('.dna-control details').innerText(),/A burden|PRIVATE/);
+  await q('.cp-open').click();
+  assert.match(await q('#cp-question').getAttribute('placeholder'),/Starting again/);
+  await q('#cp-close').click();await q('.dna-title a[href="#meaning"]').click();
+  await q('#ml-try').click();await q('#prompt').waitFor();
+  assert.match(await q('#prompt').inputValue(),/Quiet resolve/);
+  await q('[data-act="undoPrompt"]').click();assert.equal(await q('#prompt').inputValue(),'');
+  await page.goto(url+'#meaning');await page.reload();await q('[data-reading="0"]').click();
+  assert.equal(await q('#ml-meaning').inputValue(),'Starting again');
+  await q('#ml-forget').click();await q('#ml-status').filter({hasText:'removed'}).waitFor();
+  assert.equal(await q('.ml-saved button').count(),0);assert.deepEqual(errors,[]);
+  console.log('Visual language review, correction, consent, Companion, experiment, undo and forgetting passed at '+width);
+ }finally{await page.close()}
 }

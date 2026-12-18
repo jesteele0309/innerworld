@@ -1,0 +1,30 @@
+.ml{max-width:1160px;margin:28px auto;overflow-wrap:anywhere}
+.ml [hidden]{display:none!important}
+.ml h1{font-size:clamp(2.8rem,6vw,5.4rem);margin:28px 0 12px}
+.ml h2{margin:12px 0}
+.ml p{max-width:70ch;line-height:1.55;margin:10px 0 17px}
+.ml a,.ml summary,.ml-entry{color:#813e25;text-decoration:underline;text-underline-offset:4px;min-height:40px}
+.ml-layout{display:grid;grid-template-columns:1fr 1fr;gap:clamp(28px,6vw,86px);margin-top:32px}
+.ml-layout>*{min-width:0}
+.ml-image{position:relative;margin-bottom:16px}
+.ml-image img{display:block;width:100%;aspect-ratio:1/1;object-fit:contain;background:#edeae4;border-radius:8px}
+.ml-image small{display:block;margin-top:12px}
+.ml small{font-size:.76rem;letter-spacing:.095em;text-transform:uppercase;color:#774028}
+.ml label{display:block;font-weight:500;font-size:.91rem;margin:16px 0 6px}
+.ml input:not([type=checkbox]),.ml select{font-size:1rem;width:100%;padding:10px 12px;min-height:46px;background:white;border:1px solid #cdc8bd;border-radius:8px}
+.ml label.ml-use{display:flex;align-items:flex-start;gap:12px;line-height:1.5}
+.ml-use input{accent-color:#813e25;width:20px;height:20px;flex:none;margin:0}
+.ml-ai,.ml-test{margin-top:22px;background:#eeeae1;padding:clamp(14px,2vw,26px);border-radius:10px}
+.ml-ai h2{font-size:2rem;margin-top:0}
+.ml :is([data-hint] button,summary){min-height:40px;padding:8px 0;text-align:left;color:#813e25;line-height:1.4}
+.ml [data-hint] button:hover{text-decoration:underline}
+.ml [role=status]{color:#74361e;font-size:.94rem}
+.ml [role=status]:empty{margin:0}
+.ml-history{margin-top:40px;padding:32px 0;border-top:1px solid var(--rule)}
+.ml-saved{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:16px}
+.ml-saved button{display:grid;justify-content:start;align-content:start;border-top:1px solid #b9b1a4;padding:18px 0;text-align:left;line-height:1.45}
+.ml-saved strong{font:500 1.8rem/1.05 var(--book)}
+.ml-saved button:hover strong{text-decoration:underline}
+@media(max-width:740px){.ml-layout{grid-template-columns:minmax(0,1fr);margin-top:18px}.ml-image img{aspect-ratio:4/3;max-height:42vh}.ml h1{margin-top:14px}}
+.ml-summary{margin:26px 0;padding:20px clamp(16px,3vw,36px);border-left:3px solid #394c60;background:#eceff0}
+.ml-summary a{justify-content:flex-start}

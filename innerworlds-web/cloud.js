@@ -43,7 +43,7 @@ export async function passwordLogin(email,password,code=null,send=fetch){
  return result.code;
 }
 
-const fields=['s','projects','boards','pins','taste','defaults','elements','variations','signature','vocabulary'];
+const fields=['s','projects','boards','pins','taste','defaults','elements','variations','signature','vocabulary','language'];
 const privateFields=new Set(['reflection','fit','note','journal','sky','days','resonance','apiKey','providerKey','link','creditAuto']);
 export function localStudio(data){
  return Object.fromEntries(fields.filter(k=>data[k]!==undefined).map(k=>[k,data[k]]));

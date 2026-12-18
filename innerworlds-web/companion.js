@@ -1,3 +1,4 @@
+import {synthesis} from './language.js';
 import {museum} from './birthday.js';
 import {patterns} from './patterns.js';
 import {describe} from './signature.js';
@@ -31,6 +32,8 @@ const materials={
 };
 export function signals(data){
  const taste=requestFor('','',profileFor(data,art),false).taste;
+ const language=synthesis(data);
+ if(language)return {taste,detail:language.detail,evidence:language.evidence.slice(0,300),language};
  const group=data.variations?.enabled===false||data.variations?.exclude?.includes('elements')?null:
   patterns((data.vocabulary||[]).filter(c=>c.influence),describe)[0];
  const detail=group?.label||taste.elements?.split(', ')[0];
@@ -39,12 +42,17 @@ export function signals(data){
   taste.preferred?'Your chosen media include '+taste.preferred+'.':'';
  return {taste,detail,evidence:evidence.slice(0,300)};
 }
-export function chooseMove({offset,ref,brief,detail,goal}){
+export function chooseMove({offset,ref,brief,detail,goal,language}){
  const text=(brief+' '+(detail||'')).toLowerCase();
  const learned=[/contour|edge|outline/,/light|glow|shadow/,/palette|colour|color/,/rhythm|repeat/,/stroke|mark|brush/,/collage/,/texture|surface|linen/,/gesture|motion/,/accent/,/space|scale/,/curve|echo/,/diagonal/].findIndex(r=>r.test(text));
- const first=Number.isInteger(ref?.art)?ref.art:learned>=0?learned:0;
+ const first=Number.isInteger(ref?.art)?ref.art:learned>=0?learned:language?.lens.move??0;
  const index=(first+offset*5+(goal==='experiment'?5:0))%moves.length;
  const [quality,draft,exercise]=moves[index];
+ if(language&&offset===0){
+  const {intent,technique,now,test}=language;
+  const direction=[intent&&'Evoke '+intent+'.',technique&&'Explore '+technique+'.',now.expression,draft].filter(Boolean).join(' ');
+  return {quality,draft:direction,exercise:goal==='experiment'?test:exercise,work:museum(index)};
+ }
  return {quality,draft,exercise,work:museum(index)};
 }
 export function questionFor(goal,move,detail,editing){

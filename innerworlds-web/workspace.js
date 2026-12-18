@@ -71,7 +71,7 @@ export function workspaceLibrary({source,data,day,feeling,esc,btn,gallery,option
   return `<div class="ws-editorial"><small>Artistic DNA Atlas</small>
    <h2>${direction?'Your current direction':'Find your visual language'}</h2>
    <p>${esc(direction||'Choose artwork, colors and qualities in your Atlas. Enable guidance to see suggestions here.')}</p>
-   <div class="row wrap"><a href="#atlas">Review influences →</a><a href="#signature">Compare details →</a><a href="#patterns">See recurring choices →</a></div>
+   <div class="row wrap"><a href="#meaning">My visual language →</a><a href="#atlas">Review influences →</a><a href="#signature">Compare details →</a><a href="#patterns">See recurring choices →</a></div>
    ${picks.map(p=>{const a=art[p.index];return entry(a.image,(p.change?'Try a shift · ':'Stay close · ')+a.title,p.why,add(a)+btn('look:'+a.i,'Inspect','','plain'))}).join('')}
    <div class="ws-lesson"><small>Personal models</small><h3>Learn from your artwork</h3>
     <div class="row wrap"><a href="#train">Taste comparisons →</a><a href="#model">Collection curator &amp; training →</a><a href="#evolution">Compare models →</a></div></div></div>`;

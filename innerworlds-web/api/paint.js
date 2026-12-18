@@ -1,3 +1,4 @@
+import {readingPayload,parseReading} from '../language-ai.js';
 import {meter} from '../credits.js';
 import {companionContext,companionPayload,readAnswer} from '../companion-ai.js';
 import {termsForCodes} from '../collection-memory.js';
@@ -137,7 +138,10 @@ export async function handle(request,key,fetcher,charge=(_req,_kind,perform)=>pe
     try{const raw=await boundedText(request);if(raw===null)return reply(413,{error:'size'});body=JSON.parse(raw);}
     catch{return reply(400,{error:'body'});}
     if(body && !body.action) body=legacy(body);
-    const coaching=body?.action==='companion';
+    const reading=body?.action==='companion'&&body.goal==='reading';
+    if(reading&&(body.consent!==true||body.imageConsent!==true||!Array.isArray(body.refs)||body.refs.length!==1||
+       typeof body.refs[0]?.image!=='string'||body.refs[0].image.length>165000||!body.refs[0].image.startsWith('data:image/jpeg;base64,')))return reply(400,{error:'inputs'});
+    const coaching=body?.action==='companion'&&!reading;
     const context=coaching?companionContext(body):null;
     if(coaching&&!context)return reply(400,{error:'inputs'});
     const curating=body?.action==='curate';
@@ -154,15 +158,15 @@ export async function handle(request,key,fetcher,charge=(_req,_kind,perform)=>pe
        (body.action==='generate' && !wording(body.intent,3))) return reply(400,{error:'inputs'});
     const ip=(request.headers.get('x-vercel-forwarded-for')||request.headers.get('x-forwarded-for')||'unknown').split(',')[0].trim();
     if(!allowed(ip))return reply(429,{error:'limit'});
-    const prompt=coaching||curating?'':comparing?comparisonPrompt:buildPrompt({...body,refs:body.refs});
-    const visual=coaching||curating||comparing||body.action==='analyze';
+    const prompt=reading||coaching||curating?'':comparing?comparisonPrompt:buildPrompt({...body,refs:body.refs});
+    const visual=reading||coaching||curating||comparing||body.action==='analyze';
     const pics=body.action==='edit'?[parent,...refs]:refs;
     const headers={authorization:'Bearer '+key};
     let payload,path;
     if(visual) {
       path='/responses';
       headers['content-type']='application/json';
-      payload=coaching?JSON.stringify({model:vision,...companionPayload(context,pics)}):curating?JSON.stringify({model:vision,...visionReview(pics,body.anchor,guidance)}):JSON.stringify({model:vision,store:false,reasoning:{effort:"minimal"},max_output_tokens:1100,
+      payload=reading?JSON.stringify({model:vision,...readingPayload(pics[0])}):coaching?JSON.stringify({model:vision,...companionPayload(context,pics)}):curating?JSON.stringify({model:vision,...visionReview(pics,body.anchor,guidance)}):JSON.stringify({model:vision,store:false,reasoning:{effort:"minimal"},max_output_tokens:1100,
         ...(comparing?{text:{format:comparisonFormat}}:{}),input:[{role:'user',content:[
         {type:'input_text',text:prompt},...pics.map(p=>({type:'input_image',image_url:p.src,detail:'low'}))
       ]}]});
@@ -184,6 +188,10 @@ export async function handle(request,key,fetcher,charge=(_req,_kind,perform)=>pe
         const data=await upstream.json();
         if(visual) {
           const direction=data.output?.flatMap(x=>x.content||[]).filter(x=>x.type==='output_text').map(x=>x.text).join('\n');
+          if(reading){
+            const result=parseReading(direction);
+            return result?reply(200,result):reply(502,{error:'invalid_reading'});
+          }
           if(coaching){
             const answer=readAnswer(direction);
             return answer?reply(200,answer):reply(502,{error:'invalid_companion'});

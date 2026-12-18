@@ -123,7 +123,7 @@ export function accountManager({data,persist,refresh,available=()=>true,currentT
   if(!profile.collectionEpoch)delete a.collectionEpoch;
   Object.assign(a,structuredClone(profile),{imported});
   if(!modelFor(data))a.useModel=false;
-  if(!profile.visual?.length&&!profile.keys.length&&!a.useModel&&!a.useCollections&&!a.useEvolution)a.enabled=false;
+  if(!profile.visual?.length&&!profile.keys.length&&!a.useModel&&!a.useCollections&&!a.useEvolution&&!data.language?.some(r=>r.use))a.enabled=false;
  }
  async function sync(link,auth,mode){
   for(let attempt=0;attempt<3;attempt++){

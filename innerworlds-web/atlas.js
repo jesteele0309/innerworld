@@ -1,3 +1,4 @@
+import {synthesis} from './language.js';
 import {visualChoices} from './visual.js';
 import {collectionFor} from './collection-memory.js';
 import {modelFor} from './learner.js';
@@ -128,7 +129,8 @@ export function atlasDirection(data,art,preview=false){
  const cues=[...activeCues(data,art),...visualChoices(data.atlas?.visual)];
  const model=modelFor(data),collections=collectionFor(data);
  const evolution=data.atlas.useEvolution?describeChoices(data.atlas.evolution):'';
- if(!cues.length&&!model&&!collections&&!evolution)return '';
+ const language=synthesis(data);
+ if(!language&&!cues.length&&!model&&!collections&&!evolution)return '';
  const lead=data.atlas.stretch?'Keep these qualities and try a different medium or viewpoint. ':'';
  const phrases=[...new Set(cues.map(c=>c.phrase))];
  const terms=collections?.terms||[];
@@ -139,18 +141,30 @@ export function atlasDirection(data,art,preview=false){
  }
  if(terms.length)phrases.push('Favor '+terms.join(', '));
  const selected=evolution?'Prioritize these artist selections over other style suggestions: '+evolution+'. ':'';
- return (selected+lead+(phrases.length?phrases.join('. ')+'.':'')).trim();
+ const prior=(selected+lead+(phrases.length?phrases.join('. ')+'.':'')).trim();
+ if(!language)return prior;
+ // Keep explicit model choices first, then fit complete artist cues in the request budget.
+ const lines=[selected.trim(),lead.trim(),...language.direction.split('. '),...phrases].filter(Boolean);
+ let result='';
+ for(const line of lines){
+  const sentence=/[.!?]$/.test(line)?line:line+'.';
+  if(result.length+sentence.length+1<=660)result+=(result?' ':'')+sentence;
+ }
+ return result;
 }
 export function atlasPicks(data,art,preview=false){
  if(!preview&&!atlasEnabled(data))return [];
  const cues=[...activeCues(data,art),...visualChoices(data.atlas?.visual)];
+ const language=synthesis(data,preview);
+ if(language)cues.push(language.cue);
  const model=ranking(data);
  if(!cues.length&&!model)return [];
  const rows=art.map(a=>{
   const shared=cues.filter(c=>c.matches.includes(a.i));
   return {a,shared,source:cues.some(c=>(c.step===undefined||c.step===0)&&c.image===a.i)};
  });
- const near=rows.filter(r=>!r.source).sort((a,b)=>b.shared.length-a.shared.length||(model?model.scores[b.a.i]-model.scores[a.a.i]:0)||a.a.i-b.a.i);
+ const weight=i=>language?language.cue.matches.indexOf(i):-1;
+ const near=rows.filter(r=>!r.source).sort((a,b)=>b.shared.length-a.shared.length||(model?model.scores[b.a.i]-model.scores[a.a.i]:0)||weight(a.a.i)-weight(b.a.i)||a.a.i-b.a.i);
  const matches=near.filter(r=>r.shared.length||model);
  const related=matches.map(r=>({index:r.a.i,why:r.shared[0]?.phrase||(model.source||'Your model')+' · '+model.terms.join(', '),change:false}));
  const anchor=matches[0]||near[0];

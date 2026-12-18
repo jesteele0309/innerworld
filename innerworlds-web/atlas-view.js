@@ -1,3 +1,4 @@
+import {synthesis} from './language.js';
 import {visualChoices} from './visual.js';
 import {describeChoices} from './evolution.js';
 import {changeCard} from './retraining-view.js';
@@ -51,7 +52,8 @@ export function atlasView({root,data,save}){
   const usesHistory=!!learned&&!!state.useCollections;
   const direction=describeChoices(state.evolution),using=!!direction&&state.useEvolution;
   const visual=visualChoices(state.visual),colors=visual.find(c=>c.colors)?.colors;
-  const model=modelFor(data),hasDirection=!!visual.length||using||!!active.size||!!model||usesHistory;
+  const language=synthesis(data,true);
+  const model=modelFor(data),hasDirection=!!language||!!visual.length||using||!!active.size||!!model||usesHistory;
   const live=atlasEnabled(data)&&hasDirection;
   const items=choices.filter(c=>c.lane===lane);
   const button=(id,label,cls,attrs='')=>`<button type="button" class="${cls}" data-dna="${esc(id)}" ${attrs}>${label}</button>`;
@@ -65,7 +67,7 @@ export function atlasView({root,data,save}){
   const isExample=images.every(item=>item.label==='Studio example');
   root.innerHTML=`<section class="dna">
    <div class="dna-title"><h1 tabindex="-1">Artistic DNA Atlas</h1>
-    <div class="row wrap"><a href="#model">Train on my artwork →</a><a href="#train">Train my model →</a><a href="#account">Artist account</a><a href="#patterns">My patterns ↗</a></div></div>
+    <div class="row wrap"><a href="#meaning">My visual language →</a><a href="#model">Train on my artwork →</a><a href="#train">Train my model →</a><a href="#account">Artist account</a><a href="#patterns">My patterns ↗</a></div></div>
    <div class="dna-main"><div class="dna-plate">
     <div class="dna-caption"><small>${isExample?'Studio examples':'Your visual portrait'}</small><small>${visual.length?visual.length+' visual · ':''}${chosen.length} / ${maxCues} extra</small></div>
     ${quad(images,chosen)}
@@ -96,13 +98,14 @@ export function atlasView({root,data,save}){
      <label><input type="checkbox" id="dna-live" ${state.enabled?'checked':''} ${!state.enabled&&(!hasDirection||blocked)?'disabled':''}> Guide discovery and AI with my Atlas</label>
      <p>${blocked||chosen.length&&!hasDirection?'Personalization is paused in Prompt Variations.':live?'Active for Today, inspiration, AI suggestions and future artwork.':'Preview only. Your existing Studio preferences still apply.'}</p>
      ${model?`<a href="#train">Model · ${model.terms.join(', ')}</a>`:''}
-     ${visual.length||chosen.length||model||usesHistory?`<div class="dna-modes" role="group" aria-label="Creative direction">${button('mode:close','Stay close','soft',pressed(!state.stretch))}${button('mode:stretch','Stretch','soft',pressed(!!state.stretch))}</div>`:''}
+     ${language||visual.length||chosen.length||model||usesHistory?`<div class="dna-modes" role="group" aria-label="Creative direction">${button('mode:close','Stay close','soft',pressed(!state.stretch))}${button('mode:stretch','Stretch','soft',pressed(!!state.stretch))}</div>`:''}
      <details><summary>What does the AI receive?</summary>
       <p>${esc(atlasDirection(data,art))||'No Atlas instructions are active.'}</p>
       <p>Active Atlas instructions join your usual prompt and enabled preferences. The portrait, birth details, feelings and private notes stay in this browser. Your instructions take priority.</p>
      </details>
     </div>
    </section></div>
+   <div class="ml-summary"><a href="#meaning">Meaning &amp; technique →</a><p>${language?esc(language.evidence):'Teach your Atlas what a motif means to you and how you want the work to feel.'}</p></div>
    <div class="ev-entry"><a href="#evolution">Model Evolution Studio →</a><p>${direction?(using&&live?'In your prompts · ':'Saved · ')+direction:'Compare two studies and carry your favorite qualities into future briefs.'}</p></div>
    ${changeCard(data)}
    ${memories.length?`<section class="cu-history">
@@ -154,7 +157,7 @@ export function atlasView({root,data,save}){
   if(past)past.ontoggle=()=>{if(past.isConnected)historyOpen=past.open};
   if(use)use.onchange=()=>{
    state.useCollections=use.checked;
-   if(!visual.length&&!keys.length&&!model&&!using)state.enabled=use.checked&&!!learned;
+   if(!visual.length&&!keys.length&&!model&&!using&&!language)state.enabled=use.checked&&!!learned;
    save();draw('dna-collections');
   };
   view.querySelector('#dna-live').onchange=e=>{
@@ -172,7 +175,7 @@ export function atlasView({root,data,save}){
     state.collections=op==='forget'?memories.filter(r=>r.id!==k):[];
     if(!state.collections.length){
      state.collectionEpoch=crypto.randomUUID();state.useCollections=false;
-     if(!visual.length&&!keys.length&&!model&&!using)state.enabled=false;
+     if(!visual.length&&!keys.length&&!model&&!using&&!language)state.enabled=false;
     }
     const saved=await save();
     if(!saved)Object.assign(state,before);
@@ -191,7 +194,7 @@ export function atlasView({root,data,save}){
     if(!remove&&keys.length>=maxCues){view.querySelector('[role=status]').textContent='Remove an influence to make room for another.';return}
     state.keys=remove?keys.filter(key=>key!==k):[...keys,k];
     if(remove&&state.imported)state.imported=state.imported.filter(key=>key!==k);
-    if(!visual.length&&!state.keys.length&&!model&&!usesHistory&&!using)state.enabled=false;
+    if(!visual.length&&!state.keys.length&&!model&&!usesHistory&&!using&&!language)state.enabled=false;
     if(!remove&&lane===0){featured=0;studyIndex=-1}
     message=remove?'Influence removed.':'Influence added.';
    }
