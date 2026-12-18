@@ -293,6 +293,7 @@ export async function checkStudio(browser){
   assert.equal(await page.locator('#sig-words').inputValue(),'');
   await page.getByRole('link',{name:'Today',exact:true}).click();await click('Pisces Sun');
   await page.locator('#bd-discovery').uncheck();await click('Use in Today');
+  await button('Explore birthday curation').waitFor();
   assert.equal(await page.locator('.bd-portrait').count(),0);
   await click('Pisces Sun');await click('Remove data');await button('Add a birth chart').waitFor();
   assert.equal(requestCount(),before,'birthday curation and feelings must not call AI');
