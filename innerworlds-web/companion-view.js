@@ -85,11 +85,13 @@ export function openCompanion({data,session,version,valid,apply,remember,esc}){
  }
  async function suggest(){
   const id=++generation;
-  const {detail,evidence}=tip(),refs=selected();
+  const {detail,evidence,language}=tip(),refs=selected();
   const text=q('#cp-brief').checked?brief:'';
-  move=chooseMove({goal,offset,brief:text,detail,ref:refs[0]});
+  move=chooseMove({goal,offset,brief:text,detail,language,ref:refs[0]});
   const {work}=move;
-  field.placeholder=questionFor(goal,move,detail,editing);
+  field.placeholder=language?.now.meaning&&offset===0&&goal==='words'?
+   'How could I suggest “'+language.now.meaning+'” through '+move.quality.toLowerCase()+' without repeating the literal motif of '+language.now.motif+'?':
+   questionFor(goal,move,detail,editing);
   q('#cp-next').hidden=q('#cp-use').hidden=!!field.value;
   q('#cp-title-move').textContent=move.quality;
   q('#cp-museum').innerHTML=`<a rel="noreferrer" target="_blank" href="${work.url}">${esc(work.artist)} · ${esc(work.title)} ↗</a><p>${esc(work.look)}</p>`;

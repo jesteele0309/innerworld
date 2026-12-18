@@ -1,3 +1,4 @@
+import {languageView} from './language-view.js';
 import {studioRequest,limitMessage,creditLink,membershipContext,membershipView} from './membership.js';
 import {readComfort,saveComfort} from './comfort.js';
 import {applyReading,updateGuide,openComfort} from './comfort-view.js';
@@ -53,7 +54,7 @@ const id=()=>crypto.randomUUID(),blank=()=>({...createSession(),id:id(),aspect:'
 let data={s:blank(),projects:[],pins:[],boards:[],days:{},taste:[],sky:{},defaults:'',local:false};
 let s=data.s,legacy=[],prior=null,filter='All',order=[0,9,3,2,1,5,7,8,4,11,6,10],showPins=false,search='',comparing=false,peer=null,frameImage,pan,inputs=[],saving,toastTimer,volatile=false,working=false,requestError='',readingOpen=false;
 const active=()=>s.versions.find(v=>v.id===s.active);
-const route=()=>({start:'start',evolution:'evolution',model:'model',train:'train',account:'account',atlas:'atlas',discover:'today',patterns:'signature',signature:'signature',today:'today',folio:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
+const route=()=>({meaning:'meaning',start:'start',evolution:'evolution',model:'model',train:'train',account:'account',atlas:'atlas',discover:'today',patterns:'signature',signature:'signature',today:'today',folio:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
 const sync=()=>{data.s=s;clearTimeout(saving);if(!volatile)saving=setTimeout(flush,160)};
 async function flush(internal=false){
  clearTimeout(saving);saving=undefined;data.s=s;
@@ -61,7 +62,7 @@ async function flush(internal=false){
  if(data.atlas?.keys?.length){
   const current=savedCues(data,art).map(c=>c.key);
   if(current.length!==data.atlas.keys.length){
-   data.atlas.keys=current;if(!current.length&&!data.atlas.visual?.length&&!data.atlas.useModel&&!data.atlas.useCollections&&!data.atlas.useEvolution)data.atlas.enabled=false;
+   data.atlas.keys=current;if(!current.length&&!data.atlas.visual?.length&&!data.atlas.useModel&&!data.atlas.useCollections&&!data.atlas.useEvolution&&!data.language?.some(r=>r.use))data.atlas.enabled=false;
    lastIdea=null;
   }
  }
@@ -97,8 +98,8 @@ function header(){
  $('#canvas-context').innerHTML=resume?`<a href="#studio">${thumb?`<img alt="" src="${esc(thumb)}">`:icon('studio')}
   <span>Return to canvas · ${esc(s.title||'Unfinished brief')}</span><small>${s.refs.length} refs${active()?' · V'+(s.versions.indexOf(active())+1):''} →</small></a>`:'';
 
- document.title='INNERWORLD — '+({start:'Visual choices',evolution:'Model Evolution Studio',model:'Image models',train:'Train my model',account:'Artist account',atlas:'Artistic DNA Atlas',signature:'Signature',studio:'Studio',today:'Today',folio:'Folio'}[section]);
- $('nav').innerHTML=['studio','signature','atlas','today','folio'].map((n,i)=>`<a href="#${n}" ${(section===n||n==='atlas'&&['account','train','model','evolution'].includes(section))?'aria-current="page"':''}>${icon(n==='signature'?'mix':n)}${['Studio','Signature','Atlas','Today','Folio'][i]}</a>`).join('');
+ document.title='INNERWORLD — '+({meaning:'My visual language',start:'Visual choices',evolution:'Model Evolution Studio',model:'Image models',train:'Train my model',account:'Artist account',atlas:'Artistic DNA Atlas',signature:'Signature',studio:'Studio',today:'Today',folio:'Folio'}[section]);
+ $('nav').innerHTML=['studio','signature','atlas','today','folio'].map((n,i)=>`<a href="#${n}" ${(section===n||n==='atlas'&&['account','train','model','evolution','meaning'].includes(section))?'aria-current="page"':''}>${icon(n==='signature'?'mix':n)}${['Studio','Signature','Atlas','Today','Folio'][i]}</a>`).join('');
  $('#utilities').innerHTML=`<button class="cp-open" data-act="companion" aria-label="Open Creative Companion" title="Creative Companion">${icon('companion')}<span>Companion</span></button>`+ib('comfort','Studio comfort','comfort')+ib('settings','Preferences','prefs')+ib('profile','Your space','person','profile');
 }
 const dots=colors=>`<span class="swatches">${colors.map(c=>`<i title="${esc(c)}" style="background:${/^#[a-f0-9]{6}$/i.test(c)?c:'#fff'}"></i>`).join('')}</span>`;
@@ -292,6 +293,7 @@ function proof(){
  <div class="row wrap">${sourceFor(v)?promptKey('version','Version '+(s.versions.indexOf(v)+1)):''}${btn('crop','Reframe','frame')}${s.refs.length?'':btn('direction','Art direction','prefs')}${ib('tools','More creative tools','more')}</div>
  ${composer()}<p class="hint iw-extra">Reframe works on this device. AI edits use this version and the attached references.</p>
  ${v.reviewDetails?.length?`<div class="fields"><strong>Which details worked?</strong><p class="hint">Choose a detail to remember on this device for future AI prompts.</p><div class="row wrap">${v.reviewDetails.map((x,i)=>btn('rememberDetail:'+i,x)).join('')}${btn('dismissDetails','Done reviewing','','plain')}</div></div>`:''}
+ <a href="#meaning" class="ml-entry">Explore meaning &amp; technique →</a>
  <details><summary>Why this image?</summary><p>${esc(v.prompt||v.label)}</p>
  ${v.parent?'Based on version '+(s.versions.findIndex(a=>a.id===v.parent)+1)+'. ':''}${esc(v.model||v.kind)} · ${new Date(v.created).toLocaleDateString()}</details>
  <details ${s.fit==='I see something different'?'open':''}><summary>Private reflection</summary>
@@ -364,9 +366,9 @@ function today(){
 function folio(){
  const saved=data.projects.map(p=>({p,v:p.versions.find(v=>v.id===p.active)}));
  const card=(img,title,action,detail,remove='')=>`<article><button class="card" data-act="${esc(action)}">${img?`<img src="${img}" alt="">`:''}<strong>${esc(title)}</strong><span>${esc(detail)}</span></button>${remove?btn(remove,'Remove','','plain'):''}</article>`;
- main.innerHTML=`<section class="archive"><div class="row between"><h1>Folio</h1>${btn('reset','New work','plus','primary')}</div><p>Private to this browser. Download pieces you want to keep elsewhere.</p>
+ main.innerHTML=`<section class="archive"><div class="row between"><h1>Folio</h1>${btn('reset','New work','plus','primary')}</div><p>${data.link?.vault?'Encrypted Studio sync is on.':'Private to this browser until you enable Studio sync.'} Download pieces you want to keep elsewhere.</p>
  <div class="row wrap">${btn('boards','Moodboards','folio')}${btn('print','Print chapter')}${link('world','Earlier chapters')}${link('journal','Journal archive')}</div>
- <a class="sig-entry" href="#signature">Signature · ${data.vocabulary?.length||0} saved studies →</a><a class="sig-entry" href="#patterns">My patterns →</a><h2>Saved work</h2><div class="shelf">${saved.filter(x=>x.v).map(({p,v})=>card(v.image,p.title,'open:'+p.id,p.versions.length+' versions · '+p.day,'remove:'+p.id)).join('')}
+ <a class="sig-entry" href="#signature">Signature · ${data.vocabulary?.length||0} saved studies →</a><a class="sig-entry" href="#patterns">My patterns →</a><a class="sig-entry" href="#meaning">My visual language →</a><h2>Saved work</h2><div class="shelf">${saved.filter(x=>x.v).map(({p,v})=>card(v.image,p.title,'open:'+p.id,p.versions.length+' versions · '+p.day,'remove:'+p.id)).join('')}
  ${legacy.map(p=>card(p.image,p.title,'legacy:'+p.id,p.day)).join('')}
  ${prior?.versions?.length?btn('prior','Import earlier reference session'):''}</div>
  ${!saved.length&&!legacy.length?`<p>Save a piece from Studio to keep the image, its references and every revision together.</p>${btn('start','Open Studio')}`:''}
@@ -471,7 +473,14 @@ function render(){
   s.draft=draft;requestError='';sync();go('studio');
   $('#prompt')?.focus();
  }});
- header();({studio,start:openVisual,evolution:()=>evolutionView(props),model:()=>imageModelView(props),account:()=>accountView(props),train:()=>trainerView(props),atlas:()=>atlasView(props),signature:signaturePage,today,folio}[route()])();
+ const meaning=()=>languageView({...props,apply:text=>{
+  const v=active(),field=v?'change':'draft';
+  if(working)throw Error('Wait for Studio to finish.');
+  const next=appendPhrase(s[field],text,!!v);
+  previousDraft={session:s,version:s.active,field,text:s[field]};
+  s[field]=next;lastIdea=null;requestError='';sync();go('studio');$('#prompt')?.focus();
+ }});
+ header();({studio,meaning,start:openVisual,evolution:()=>evolutionView(props),model:()=>imageModelView(props),account:()=>accountView(props),train:()=>trainerView(props),atlas:()=>atlasView(props),signature:signaturePage,today,folio}[route()])();
  layout();observeBrief();
  const bar=main.querySelector('.iw-ghost'),field=$('#prompt');
  if(!bar||!field)return;
@@ -953,8 +962,8 @@ main.addEventListener('drop',e=>{
  e.preventDefault();act('ref:'+key).catch(fail);
 });
 document.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault()});
-document.addEventListener('drop',e=>{if(e.dataTransfer.files.length){e.preventDefault();if(['model','evolution'].includes(route()))return;if(route()==='signature'){notice('Use Upload below a reference.');return}upload([...e.dataTransfer.files]).catch(fail)}});
-document.addEventListener('paste',e=>{if(e.clipboardData.files.length){e.preventDefault();if(['model','evolution'].includes(route()))return;if(route()==='signature'){notice('Use Upload below a reference.');return}upload([...e.clipboardData.files]).catch(fail)}});
+document.addEventListener('drop',e=>{if(e.dataTransfer.files.length){e.preventDefault();if(['model','evolution','meaning'].includes(route()))return;if(route()==='signature'){notice('Use Upload below a reference.');return}upload([...e.dataTransfer.files]).catch(fail)}});
+document.addEventListener('paste',e=>{if(e.clipboardData.files.length){e.preventDefault();if(['model','evolution','meaning'].includes(route()))return;if(route()==='signature'){notice('Use Upload below a reference.');return}upload([...e.clipboardData.files]).catch(fail)}});
 window.addEventListener('hashchange',()=>{$('.mb-panel')?.close();$('.comfort-panel')?.close();dialog.close();$('.iw-blend')?.close();$('.pv-panel')?.close();render();window.scrollTo(0,0);
  if(location.hash==='#membership'){history.replaceState(null,'','#studio');membershipView()}
  if(location.hash==='#comfort'){history.replaceState(null,'','#studio');comfortPanel()}
@@ -972,9 +981,9 @@ async function start(){
  if(active())source='canvas';
  manager=accountManager({data,persist:()=>flush(true),
   empty:()=>!data.projects.length&&!data.pins.length&&!data.boards.length&&!data.taste.length&&!data.defaults&&
-   !data.elements?.length&&!data.variations&&!data.signature&&!data.vocabulary?.length&&
+   !data.elements?.length&&!data.language?.length&&!data.variations&&!data.signature&&!data.vocabulary?.length&&
    JSON.stringify({...blank(),id:s.id,reflection:s.reflection})===JSON.stringify(s),
-  canInstall:()=>!working&&!document.querySelector('dialog[open]')&&!document.activeElement.closest('textarea,input,select'),
+  canInstall:()=>!working&&!main.querySelector('.ml[data-editing="true"]')&&!document.querySelector('dialog[open]')&&!document.activeElement.closest('textarea,input,select'),
   installed:leaving=>{
    s=data.s;source=active()?'canvas':'explore';previousDraft=null;lastIdea=null;
    comparing=false;peer=null;inputs=[];frameImage=null;requestError='';readingOpen=false;

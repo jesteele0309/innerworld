@@ -81,7 +81,7 @@ export function visualView({root,data,save,go,canDraft}){
     if(ids.length){state.visual=visualIds(ids);if(!blocked)state.enabled=guide}
     else{
      delete state.visual;
-     if(!state.keys?.length&&!state.useModel&&!state.useCollections&&!state.useEvolution)state.enabled=false;
+     if(!state.keys?.length&&!state.useModel&&!state.useCollections&&!state.useEvolution&&!data.language?.some(r=>r.use))state.enabled=false;
     }
     view.inert=true;
     if(!await save()){

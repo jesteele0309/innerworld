@@ -61,7 +61,7 @@ export function trainerView({root,data,manager,save}){
     a.useModel=b.checked;if(b.checked)a.enabled=true;focus='#apply-model';
    }else return;
    if(Object.keys(a.votes).length<minimum)a.useModel=false;
-   if(!a.useModel&&!a.visual?.length&&!a.keys.length&&!a.useCollections&&!a.useEvolution)a.enabled=false;
+   if(!a.useModel&&!a.visual?.length&&!a.keys.length&&!a.useCollections&&!a.useEvolution&&!data.language?.some(r=>r.use))a.enabled=false;
    save();draw(focus);
   };
  }
