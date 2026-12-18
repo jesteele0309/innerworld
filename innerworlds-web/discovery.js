@@ -1,4 +1,5 @@
 import {art,todayArt} from './engine.js';
+import {atlasPicks} from './atlas.js';
 import {birthday,museum} from './birthday.js';
 
 export const feelings=['Calm','Wonder','Joy','Longing','Tenderness','Unease','Energy','Solitude','Tension','Playfulness','Awe','Nostalgia'];
@@ -18,9 +19,15 @@ export function dailySelection(data,day,chart,sky){
  const manual=data.days[day]?.theme;
  const profile=data.sky?.on&&data.sky.discovery?birthday(data.sky.date):null;
  const fallback=todayArt(day,manual,data.taste)||todayArt(day);
+ const atlas=atlasPicks(data,art).slice(0,3);
  let pick=fallback,reasons=[];
  const anniversary=!!profile&&day.slice(5)===profile.key;
  if(manual)reasons.push('You chose '+fallback.theme+'.');
+ else if(atlas.length&&!anniversary){
+  const slot=(dayIndex(day)+(profile?.day||0)+(profile?.month||0))%atlas.length;
+  const chosen=atlas[slot];pick=art[chosen.index];
+  reasons.push('Your Atlas · '+chosen.why+'.',profile?'Your birthday and today’s date rotate your Atlas picks.':'Your Atlas picks rotate daily.');
+ }
  else if(profile){
   const n=dayIndex(day),personal=data.variations?.enabled!==false;
   const enabled=field=>personal&&!data.variations?.exclude?.includes(field);
