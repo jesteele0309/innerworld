@@ -55,3 +55,34 @@ div.sig-art{cursor:default}
 .sig-finding[aria-pressed=true]{background:#253144;color:#fff}
 .sig-finding[aria-pressed=true] b{color:#f8cca3}
 .sig-finding[aria-pressed=true] strong::after{content:' ✓'}
+
+/* A visual record of the artist's choices */
+.signature .sig-top a{margin:0;min-height:42px;padding:0 6px;text-underline-offset:4px}
+.sp-title,.sp-detail{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.sp-title h1{max-width:100%}
+.sp-list{margin:22px 0 32px}
+.sp-list button,.sp-read button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.sp-detail{margin-top:20px;border-top:1px solid var(--rule);padding-top:18px}
+.sp-detail div{min-width:0;flex:1 1 200px}
+.sp-detail h2,.sp-read h2{font-size:clamp(2.1rem,3vw,3.2rem);margin-top:6px}
+.sp-history{display:flex;gap:14px;overflow:auto;margin-top:22px;padding:4px 4px 12px}
+.sp-history button{display:block;text-align:left;border-bottom:3px solid transparent;padding:0 0 9px;font-size:.83rem;line-height:1.45;color:var(--muted);flex:none}
+.sp-history button[aria-pressed=true]{border-color:#904026;color:var(--ink);font-weight:600}
+.sp-history button:hover{background:#f0ede5}
+.sp-history span{display:flex;gap:3px;margin-bottom:9px}
+.sp-history img{width:65px;height:70px;object-fit:cover}
+.sp-read p[role=status]{font:500 clamp(1.5rem,2.3vw,2.2rem)/1.12 var(--book);color:var(--ink);text-wrap:pretty}
+.sp-read .sig-note{margin-top:25px;padding:clamp(18px,2.35vw,34px)}
+.sp-read .sig-note p{color:#443f39}
+.sp-read .sig-opts{margin:20px 0 15px;gap:6px}
+.sp-read .soft{border-color:#c7c2b8;padding-inline:14px}
+.sp-trend{border-block:1px solid var(--rule);padding-block:13px;font-size:.9rem}
+.sp-trend b{color:var(--ink);white-space:nowrap}
+@media(max-width:710px){
+ .sp-list{margin:15px 0 20px;gap:6px}
+ .sig-patterns .soft{font-size:.86rem;padding:0 12px}
+ .sp-detail{margin-top:3px;padding-top:12px}
+ .sp-history{margin-top:12px}
+ .sp-read .sig-note{margin-top:15px}
+ .sig-patterns .sig-images figcaption{font-size:1.14rem}
+}

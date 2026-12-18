@@ -32,7 +32,7 @@ const id=()=>crypto.randomUUID(),blank=()=>({...createSession(),id:id(),aspect:'
 let data={s:blank(),projects:[],pins:[],boards:[],days:{},taste:[],sky:{},defaults:'',local:false};
 let s=data.s,legacy=[],prior=null,filter='All',order=[0,9,3,2,1,5,7,8,4,11,6,10],showPins=false,search='',comparing=false,peer=null,frameImage,pan,inputs=[],saving,toastTimer,volatile=false,working=false,requestError='',readingOpen=false;
 const active=()=>s.versions.find(v=>v.id===s.active);
-const route=()=>({signature:'signature',today:'today',folio:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
+const route=()=>({patterns:'signature',signature:'signature',today:'today',folio:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
 const sync=()=>{data.s=s;clearTimeout(saving);if(!volatile)saving=setTimeout(flush,160)};
 async function flush(){
  clearTimeout(saving);data.s=s;
@@ -214,7 +214,7 @@ function folio(){
  const card=(img,title,action,detail,remove='')=>`<article><button class="card" data-act="${esc(action)}">${img?`<img src="${img}" alt="">`:''}<strong>${esc(title)}</strong><span>${esc(detail)}</span></button>${remove?btn(remove,'Remove','','plain'):''}</article>`;
  main.innerHTML=`<section class="archive"><div class="row between"><h1>Folio</h1>${btn('reset','New work','plus','primary')}</div><p>Private to this browser. Download pieces you want to keep elsewhere.</p>
  <div class="row wrap">${btn('boards','Moodboards','folio')}${btn('print','Print chapter')}${link('world','Earlier chapters')}${link('journal','Journal archive')}</div>
- <a class="sig-entry" href="#signature">Signature · ${data.vocabulary?.length||0} saved studies →</a><h2>Saved work</h2><div class="shelf">${saved.filter(x=>x.v).map(({p,v})=>card(v.image,p.title,'open:'+p.id,p.versions.length+' versions · '+p.day,'remove:'+p.id)).join('')}
+ <a class="sig-entry" href="#signature">Signature · ${data.vocabulary?.length||0} saved studies →</a><a class="sig-entry" href="#patterns">My patterns →</a><h2>Saved work</h2><div class="shelf">${saved.filter(x=>x.v).map(({p,v})=>card(v.image,p.title,'open:'+p.id,p.versions.length+' versions · '+p.day,'remove:'+p.id)).join('')}
  ${legacy.map(p=>card(p.image,p.title,'legacy:'+p.id,p.day)).join('')}
  ${prior?.versions?.length?btn('prior','Import earlier reference session'):''}</div>
  ${!saved.length&&!legacy.length?`<p>Save a piece from Studio to keep the image, its references and every revision together.</p>${btn('start','Open Studio')}`:''}
