@@ -312,6 +312,7 @@ export async function checkStudio(browser){
  }
  await checkSync(browser,server.address().port);
  for(const width of [390,1366])await checkWorkspace(browser,server.address().port,width);
+ for(const width of [390,1366])await checkCompanion(browser,server.address().port,width);
  await checkImageTraining(browser,server.address().port);
  await checkRetraining(browser,server.address().port);
  await checkCurator(browser,server.address().port);
@@ -823,4 +824,64 @@ async function checkWorkspace(browser,port,width){
  await page.reload();await el('[aria-label="Version 1"]').click();assert.equal(await value(),'Alternate angle');
  assert.deepEqual(calls,[]);assert.deepEqual(errors,[]);
  await page.close();console.log('Unified workspace, local inspiration, canvas continuity, board merge, selective mix and version drafts passed at '+width);
+}
+
+async function checkCompanion(browser,port,width){
+ const page=await browser.newPage({viewport:{width,height:844},hasTouch:width===390});
+ const errors=[],calls=[],url='http://127.0.0.1:'+port+'/';
+ const el=s=>page.locator(s),click=selector=>el(selector).click();
+ page.setDefaultTimeout(8500);
+ page.on('pageerror',e=>{console.error(e.message);errors.push(e.message)});
+ const answer={quality:'Interrupted edge',observation:'Look for the sharp boundary.',exercise:'Make two studies with different edges.',draft:'Soften the far edges.'};
+ await page.route('**/api/**',route=>{
+  const body=route.request().postDataJSON();calls.push(body);
+  if(calls.length===3)return route.fulfill({status:429,json:{error:'limit'}});
+  return route.fulfill({json:answer});
+ });
+ await page.goto(url+'#companion');
+ await el('.cp-dialog[open]').waitFor();
+ const fit=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&document.querySelector('.cp-body').scrollWidth<=document.querySelector('.cp-body').clientWidth));
+ await fit();
+ const question=el('#cp-question'),suggested=await question.getAttribute('placeholder');
+ assert.equal(await question.inputValue(),'');
+ await click('#cp-next');assert.notEqual(await question.getAttribute('placeholder'),suggested);
+ await click('[data-goal="technique"]');await click('#cp-local');await click('#cp-add');
+ await el('#prompt').waitFor();assert.ok((await el('#prompt').inputValue()).length>10);
+ await click('[data-act="undoPrompt"]');assert.equal(await el('#prompt').inputValue(),'');
+ await click('nav a[href="#today"]');await el('#journal').fill('PRIVATE journal');
+ await click('.cp-open');await click('[data-goal=experiment]');await page.keyboard.press('Escape');
+ await click('nav a[href="#studio"]');
+ await el('#prompt').fill('An ivory horse');
+ await click('[data-act="ref:0"].float');await el('[data-ws-role="0"]').waitFor();
+ await click('.cp-anchor [data-act=companion]');
+ await click('.cp-settings summary');await el('#cp-protect').fill('Keep the gaze');
+ await click('#cp-send');await el('#cp-status').filter({hasText:/Type a question/}).waitFor();
+ assert.equal(calls.length,0);
+ await click('#cp-use');assert.ok(await question.inputValue());
+ await click('#cp-send');await el('#cp-result').waitFor();
+ assert.equal(calls.length,1);assert.equal(calls[0].brief,'An ivory horse');
+ assert.equal(calls[0].protect,'Keep the gaze');assert.deepEqual(calls[0].refs,[]);
+ assert.equal(await el('#prompt').inputValue(),'An ivory horse');
+ await fit();
+ await el('[data-cp-image="0"]').check();assert.ok(!await el('#cp-follow').isChecked());
+ await el('#cp-follow').check();await question.fill('How can I use texture?');await click('#cp-send');
+ await el('#cp-turns details').nth(1).waitFor();
+ assert.equal(calls[1].last.draft,answer.draft);assert.equal(calls[1].refs.length,1);
+ assert.match(calls[1].refs[0].image,/^data:image\/jpeg/);
+ await click('#cp-remember');await el('#cp-memory').filter({hasText:/Saved/}).waitFor();
+ await click('#cp-add');await el('.cp-dialog').waitFor({state:'detached'});
+ assert.equal(await el('#prompt').inputValue(),'An ivory horse\nSoften the far edges.');
+ await click('[data-act="brief"]');assert.match(await el('#brief').inputValue(),/Keep the gaze/);
+ await page.keyboard.press('Escape');await click('[data-act=undoPrompt]');
+ assert.equal(await el('#prompt').inputValue(),'An ivory horse');
+ await click('[data-act="brief"]');assert.doesNotMatch(await el('#brief').inputValue(),/Keep the gaze/);
+ await page.keyboard.press('Escape');
+ await click('.cp-open');assert.equal(await el('#cp-turns details').count(),0);
+ await question.fill('What about ink?');await click('#cp-send');
+ await el('#cp-status').filter({hasText:/limit/}).waitFor();
+ assert.equal(await question.inputValue(),'What about ink?');
+ assert.equal(calls[2].taste.elements,'Interrupted edge');
+ assert.doesNotMatch(JSON.stringify(calls),/PRIVATE/);assert.ok(calls.every(x=>x.action==='companion'));
+ await click('#cp-close');assert.deepEqual(errors,[]);await page.close();
+ console.log('Companion consent, local exercise, follow-up, protection, memory, undo and limits passed at '+width);
 }

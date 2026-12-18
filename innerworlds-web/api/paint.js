@@ -1,3 +1,4 @@
+import {companionContext,companionPayload,readAnswer} from '../companion-ai.js';
 import {termsForCodes} from '../collection-memory.js';
 import {visionReview,parseReview} from '../curator-vision.js';
 import {buildPrompt} from '../atelier-state.js';
@@ -135,8 +136,11 @@ export async function handle(request,key,fetcher) {
     try{const raw=await boundedText(request);if(raw===null)return reply(413,{error:'size'});body=JSON.parse(raw);}
     catch{return reply(400,{error:'body'});}
     if(body && !body.action) body=legacy(body);
+    const coaching=body?.action==='companion';
+    const context=coaching?companionContext(body):null;
+    if(coaching&&!context)return reply(400,{error:'inputs'});
     const curating=body?.action==='curate';
-    if(!body || !['analyze','compare','generate','edit','curate'].includes(body.action) || !Array.isArray(body.refs) || body.refs.length>(curating?12:7)) return reply(400,{error:'inputs'});
+    if(!body || !['analyze','compare','generate','edit','curate','companion'].includes(body.action) || !Array.isArray(body.refs) || body.refs.length>(curating?12:7)) return reply(400,{error:'inputs'});
     const guidance=curating?termsForCodes(body.guidance??[]):[];
     if(curating&&(!guidance||body.consent!==true||body.refs.length<2||!Number.isInteger(body.anchor)||body.anchor<0||body.anchor>body.refs.length||
       body.refs.some(r=>typeof r?.image!=='string'||r.image.length>155000||!r.image.startsWith('data:image/jpeg;base64,'))))return reply(400,{error:'inputs'});
@@ -149,15 +153,15 @@ export async function handle(request,key,fetcher) {
        (body.action==='generate' && !wording(body.intent,3))) return reply(400,{error:'inputs'});
     const ip=(request.headers.get('x-vercel-forwarded-for')||request.headers.get('x-forwarded-for')||'unknown').split(',')[0].trim();
     if(!allowed(ip))return reply(429,{error:'limit'});
-    const prompt=curating?'':comparing?comparisonPrompt:buildPrompt({...body,refs:body.refs});
-    const visual=curating||comparing||body.action==='analyze';
+    const prompt=coaching||curating?'':comparing?comparisonPrompt:buildPrompt({...body,refs:body.refs});
+    const visual=coaching||curating||comparing||body.action==='analyze';
     const pics=body.action==='edit'?[parent,...refs]:refs;
     const headers={authorization:'Bearer '+key};
     let payload,path;
     if(visual) {
       path='/responses';
       headers['content-type']='application/json';
-      payload=curating?JSON.stringify({model:vision,...visionReview(pics,body.anchor,guidance)}):JSON.stringify({model:vision,store:false,reasoning:{effort:"minimal"},max_output_tokens:1100,
+      payload=coaching?JSON.stringify({model:vision,...companionPayload(context,pics)}):curating?JSON.stringify({model:vision,...visionReview(pics,body.anchor,guidance)}):JSON.stringify({model:vision,store:false,reasoning:{effort:"minimal"},max_output_tokens:1100,
         ...(comparing?{text:{format:comparisonFormat}}:{}),input:[{role:'user',content:[
         {type:'input_text',text:prompt},...pics.map(p=>({type:'input_image',image_url:p.src,detail:'low'}))
       ]}]});
@@ -178,6 +182,10 @@ export async function handle(request,key,fetcher) {
       const data=await upstream.json();
       if(visual) {
         const direction=data.output?.flatMap(x=>x.content||[]).filter(x=>x.type==='output_text').map(x=>x.text).join('\n');
+        if(coaching){
+          const answer=readAnswer(direction);
+          return answer?reply(200,answer):reply(502,{error:'invalid_companion'});
+        }
         if(curating){
           const review=parseReview(direction,pics.length,body.anchor);
           return review?reply(200,review):reply(502,{error:'invalid_review'});
