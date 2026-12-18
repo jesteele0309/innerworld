@@ -1,3 +1,5 @@
+import {showPatterns} from './pattern-view.js';
+import {experiments,patterns} from './patterns.js';
 import {region,changeMedium} from './detail.js';
 // The artist chooses the reading. These examples never classify an upload.
 export const studies=[
@@ -42,19 +44,23 @@ export function describe(s){
  const core=finding?.prompt||(d?d[4]:'Explore '+name+'.');
  const focus=s.words.trim()&&(d||finding)&&name!==(finding?.name||d?.[1])?' '+s.words.trim()+'.':'';
  const test=finding?.test||(d?tests[s.choice][i]:'Try “'+name+'” once, then make its opposite.');
+ const variation=experiments[s.variation];
+ const change=variation?' '+variation[1]:'';
  const alternatives=['',' Move closer until the subject becomes almost abstract.',' Use a surprising viewpoint and simplify the background.'];
- return {name,role:finding?.role||d?.[2]||'visual language',term:finding?.name||d?.[1]||name,exercise:m[1]+' '+test,
-  prompt:'Create '+m[0]+'. '+core+focus+alternatives[s.version%3],
-  question:d?.[5]||'Which attempt feels more like your own work?'};
+ return {name,role:finding?.role||d?.[2]||'visual language',term:finding?.name||d?.[1]||name,exercise:m[1]+' '+(variation?variation[2]:test),
+  prompt:'Create '+m[0]+'. '+core+focus+change+alternatives[s.version%3],
+  question:variation?'Which version still feels like '+name+'?':d?.[5]||'Which attempt feels more like your own work?'};
 }
-export function remember(list,study,id){
+export function remember(list,study,id,now=Date.now()){
  const info=describe(study);
  if(!info)return list;
- const card={...structuredClone(study),id,step:2};
+ const prior=list.find(c=>c.id===id);
+ const card={...structuredClone(study),id,step:2,firstSaved:prior?prior.firstSaved:now};
  return [card,...list.filter(c=>c.id!==id)];
 }
 export function sigTaste(cards=[]){
- return [...new Set(cards.filter(c=>c.influence).map(c=>describe(c)?.name).filter(Boolean))].slice(0,4);
+ // Repeated opt-ins carry more weight. Private studies cannot affect this ranking.
+ return patterns(cards.filter(c=>c.influence),describe).slice(0,4).map(g=>g.label);
 }
 const esc=v=>String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const btn=(key,label,css='soft',attrs='')=>`<button class="${css}" type="button" data-sig="${key}" ${attrs}>${esc(label)}</button>`;
@@ -62,6 +68,14 @@ export function signature({root,data,art,save,readImage,send,request,compareImag
  let s=data.signature??=freshStudy(),pending=null;
  const cards=data.vocabulary??=[];
  const set=state=>{s=data.signature=state;save();draw(true)};
+ const replace=state=>{
+  const saved=cards.find(a=>a.id===s.id);
+  const changed=saved?JSON.stringify({...s,step:2})!==JSON.stringify(saved):
+   !!(s.draft||s.words||s.choice||s.findings?.length||s.points.some(Boolean)||s.pair.some((v,i)=>v!==studies[s.index].pair[i]));
+  if(changed&&!confirm('Replace your current working study? Unsaved changes will be lost. Saved studies stay in My vocabulary.'))return;
+  if(location.hash==='#patterns')history.pushState(null,'','#signature');
+  set(state);
+ };
  const get=i=>typeof i==='number'?art[i]:i;
  const q=sel=>root.querySelector(sel);
  const info=()=>describe(s);
@@ -103,7 +117,7 @@ export function signature({root,data,art,save,readImage,send,request,compareImag
     <div class="sig-row">${btn('next','Explore this →','primary',u?'':'disabled')}${btn('another','Different pair','plain')}</div>`:
    step===1?`<h1 tabindex="-1">${esc(u.term)}</h1>${finding?`<div class="sig-evidence">${cues(finding)}</div>`:`<p>${esc(d?.[3]||'Your description can stand on its own. Try it in another medium.')}</p>`}
     <label>Try it in<select id="sig-medium">${Object.keys(materials).map(m=>`<option ${s.medium===m?'selected':''}>${m}</option>`).join('')}</select></label>
-    <div class="sig-note"><small>STUDIO EXERCISE</small><p>${esc(u.exercise)}</p><em>${esc(u.question)}</em></div>
+    <div class="sig-note"><small>${s.variation?'CHANGE '+esc(experiments[s.variation][0])+' · KEEP '+esc(u.name):'STUDIO EXERCISE'}</small><p>${esc(u.exercise)}</p><em>${esc(u.question)}</em></div>
     <div class="sig-row">${btn('review','Write a brief →','primary')}${btn('record','Record what worked','soft')}</div>
     <details><summary>Learn from Degas · 10 minutes</summary><p><a href="https://www.metmuseum.org/art/collection/search/436138" target="_blank" rel="noopener">Study the angled wall at The Met ↗</a>Frame a mug beside a cloth. Add the diagonal edge of a book in the foreground. Which view moves your eye more deliberately?</p></details>`:
    `<h1 tabindex="-1">${esc(u.name)}</h1>
@@ -115,7 +129,7 @@ export function signature({root,data,art,save,readImage,send,request,compareImag
     <div class="sig-row">${btn('send',editing?'Use in edit →':'Use in Studio →','primary',s.draft.trim().length<3?'disabled':'')}${btn('copy','Copy brief','soft',s.draft.trim()?'':'disabled')}</div>
     ${btn('record','Record what worked','plain')}`;
   root.innerHTML=`<section class="signature"><div class="sig-top"><span>Signature &nbsp; / &nbsp; ${['Look','Practice','Make'][step]} &nbsp; 0${step+1} of 03</span>
-   <div class="sig-row">${step?btn('back','← Back','plain'):''}${btn('vocab','My vocabulary ('+cards.length+')','soft')}</div></div>
+   <div class="sig-row">${step?btn('back','← Back','plain'):''}<a href="#patterns">My patterns</a>${btn('vocab','My vocabulary ('+cards.length+')','soft')}</div></div>
    <div class="sig-layout"><div><div class="sig-images">${sources()}</div>
     <p class="sig-caption">${step?'Go back to Look to change the references.':'Tap a detail to frame it. Use − or + to resize. With a keyboard, press Enter and move with the arrow keys.'}</p></div>
    <section class="sig-copy">${compare}${step?'<p role="status"></p>':''}</section></div></section>`;
@@ -126,7 +140,7 @@ export function signature({root,data,art,save,readImage,send,request,compareImag
   s.previousDrafts={...s.previousDrafts,...s.mediumDrafts};
   if(s.draft)s.previousDrafts[s.medium]=s.draft;
   s.draft='';s.mediumDrafts={};s.idea='';s.ideas=[];s.version=0;
-  s.id=null;s.note='';s.influence=false;
+  s.id=null;s.note='';s.influence=false;delete s.firstSaved;delete s.variation;
  }
  function changedReference(){
   s.findings=[];s.selected=null;revise();
@@ -146,13 +160,13 @@ export function signature({root,data,art,save,readImage,send,request,compareImag
    const name=dlg.querySelector('input').value.trim();if(!name)return dlg.querySelector('input').focus();
    if(name!==u.name)s.words=name;
    s.note=dlg.querySelector('textarea').value;s.influence=personal&&dlg.querySelector('[type=checkbox]').checked;
-   s.id??=crypto.randomUUID();const next=remember(cards,s,s.id);cards.splice(0,cards.length,...next);
+   s.id??=crypto.randomUUID();const next=remember(cards,s,s.id);cards.splice(0,cards.length,...next);s.firstSaved=next[0].firstSaved;
    save();dlg.close();vocabulary();
   };
  }
  function vocabulary(){
   pending?.abort();
-  root.innerHTML=`<section class="signature"><div class="sig-top">${btn('resume','← Resume study','plain')}${btn('new','New study','primary')}</div><h1 tabindex="-1">My vocabulary</h1>
+  root.innerHTML=`<section class="signature"><div class="sig-top">${btn('resume','← Resume study','plain')}<a href="#patterns">My patterns</a>${btn('new','New study','primary')}</div><h1 tabindex="-1">My vocabulary</h1>
    <p>Saved on this browser. Open a study to change its name or learning preference.</p>
    <input type="search" aria-label="Search vocabulary" placeholder="Search words, medium or technique">
    <div class="sig-library"></div><p role="status"></p></section>`;
@@ -250,10 +264,9 @@ export function signature({root,data,art,save,readImage,send,request,compareImag
      if(cards[i].id===s.id){s=data.signature=freshStudy()}
      cards.splice(i,1);save();return vocabulary();
     }
-    case 'open':return set(structuredClone(cards[i]));
+    case 'open':return replace(structuredClone(cards[i]));
     case 'new':case 'another':
-     if((s.draft||s.words||Object.values(s.mediumDrafts||{}).some(Boolean)||s.pair.some(v=>typeof v!=='number'))&&!confirm('Start a different study? This replaces the current working draft. Saved studies stay in My vocabulary.'))return;
-     return set(freshStudy((s.index+1)%studies.length));
+     return replace(freshStudy((s.index+1)%studies.length));
     case 'restore':if(s.draft)return;s.draft=s.previousDrafts[s.medium];delete s.previousDrafts[s.medium];save();draw();q('#sig-brief').focus();return;
     case 'cycle':s.version=(s.version+1)%(s.ideas?.length>1?s.ideas.length:3);s.idea=s.ideas?.[s.version]||'';save();draw();q('[data-sig=cycle]').focus();return;
     case 'use':if(s.draft)return;s.draft=s.idea||info().prompt;save();draw();q('#sig-brief').focus();return;
@@ -283,5 +296,6 @@ export function signature({root,data,art,save,readImage,send,request,compareImag
    save();draw(true);
   };
  }
+ if(location.hash==='#patterns')return showPatterns({root,cards,get,describe,freshStudy,esc,replace});
  draw();
 }
