@@ -708,8 +708,57 @@ async function checkRetraining(browser,port){
  await page.reload();await poll();await el('#rt-switch').waitFor();
  assert.ok(await el('#im-use').isChecked());
  assert.match(await el('.im-job').first().innerText(),/training-request-1/);
+ await checkEvolution(page,key);
  await el('#rt-switch').click();await el('#rt-change').filter({hasText:/0 of 2/}).waitFor();
  assert.ok(!await el('#im-use').isChecked());assert.match(await el('.im-job').innerText(),/training-request-3/);
  assert.deepEqual(errors,[]);await page.close();
  console.log('Signature shift, shortlist, approval, cancellation and explicit model switch passed');
+}
+async function checkEvolution(page,key){
+ const el=s=>page.locator(s);
+ const calls=[];
+ await el('.im-link[href="#evolution"]').click();
+ await el('[data-axis="0"][data-side="A"]').waitFor();
+ assert.equal(await el('#ev-prompt').inputValue(),'');
+ assert.match(await el('#ev-source').innerText(),/example studies/i);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ const images=await page.evaluate(()=>[...document.querySelectorAll('#ev-images img')].map(im=>{
+  const c=document.createElement('canvas');c.width=c.height=300;c.getContext('2d').drawImage(im,0,0,300,300);return c.toDataURL('image/jpeg');
+ }));
+ await page.route('**/api/finetune',route=>{
+  const body=route.request().postDataJSON();
+  calls.push(body);
+  if(calls.length===2)return route.fulfill({status:429,json:{error:'provider'}});
+  return route.fulfill({json:{image:images[calls.length===1?0:1]}});
+ });
+ await el('#ev-input').setInputFiles([1,5].map(i=>path('art/study-'+i+'.webp')));
+ await el('#ev-source').filter({hasText:/Your files/}).waitFor();
+ assert.equal(calls.length,0);
+ await el('#ev-use').click();await el('#ev-seed').fill('8351');
+ await el('.fal-key').fill(key);await el('#ev-run').click();
+ await el('#ev-retry').waitFor();
+ assert.equal(calls.length,2);assert.equal(calls[0].seed,8351);
+ assert.equal(await el('#ev-images img').count(),1);
+ assert.notEqual(calls[0].path,calls[1].path);
+ assert.deepEqual({...calls[0],path:calls[1].path},calls[1]);
+ assert.equal(await el('.fal-key').inputValue(),'');
+ await el('#ev-prompt').fill('Another brief');await el('.fal-key').fill(key);await el('#ev-retry').click();
+ await el('#ev-source').filter({hasText:/Matched comparison/}).waitFor();
+ assert.equal(calls.length,3);assert.deepEqual(calls[2],calls[1]);
+ assert.equal(await el('a[download]').count(),2);
+ await el('#ev-split').click();await el('#ev-slide').fill('35');
+ assert.equal(await el('.ev-wipe').evaluate(e=>e.style.getPropertyValue('--reveal')),'35%');
+ await el('[data-axis="0"][data-side="A"]').click();await el('[data-axis="3"][data-side="B"]').click();
+ const text=await el('#ev-draft').textContent();assert.match(text,/#/);
+ await el('#ev-enable').check();await el('#ev-save').click();
+ await el('#ev-feedback').filter({hasText:/Atlas updated/}).waitFor();
+ await el('.dna-title a[href="#atlas"]').click();
+ await el('.ev-entry').filter({hasText:/In your prompts/}).waitFor();
+ assert.ok((await el('.ev-entry').textContent()).includes(text));
+ await el('.ev-entry a').click();
+ await el('#ev-toggle').click();await el('#ev-saved').filter({hasText:/Paused/}).waitFor();
+ await el('#ev-forget').click();await el('#ev-feedback').filter({hasText:/forgotten/}).waitFor();
+ await el('.dna-title a[href="#model"]').click();
+ await el('#rt-switch').waitFor();assert.ok(await el('#im-use').isChecked());
+ console.log('Matched pair, recovery, visual split, selected traits, pause and removal passed');
 }

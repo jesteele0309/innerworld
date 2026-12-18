@@ -55,6 +55,7 @@ export function imageModelView({root,data,save,manager}){
    <small>Image models</small><h1>Learn from my artwork</h1>
    <p>Choose pieces that share a visual language across different subjects. Try a portrait, a landscape and a still life with similar marks and light.</p>
    <div id="rt-change"></div>
+   <a class="im-link" href="#evolution">${next?.state==='ready'?'Compare both models before switching':'Model Evolution Studio · Try a comparison'} →</a>
    ${ready&&!next?folioPicker(sources):''}
    <section id="curator"  aria-label="Training collection"></section>
    <input type="file" id="im-files" multiple accept="image/jpeg,image/png,image/webp" hidden>
@@ -79,7 +80,7 @@ export function imageModelView({root,data,save,manager}){
      ${ready?`<label><input type="checkbox" id="im-use" ${activeAdapter(a)?'checked':''}> Use for new Studio images</label><p>Each generation requires a fal key and separate confirmation. Edits and image references use the regular Studio model.</p>`:''}</div>`:''}
     ${next?`<div class="im-job"><b>Replacement · ${({pending:'Queued or training',canceling:'Cancellation requested',failed:'Failed or canceled',ready:'Ready to switch'})[next.state]}</b>
      <p>Job ${next.id}</p>
-     ${next.state==='ready'?'<button class="primary" id="rt-switch">Replace current model</button><p>Enable the new model for Studio separately on each device.</p>':''}
+     ${next.state==='ready'?'<a href="#evolution">Compare on the same brief →</a><button class="primary" id="rt-switch">Replace current model</button><p>Enable the new model for Studio separately on each device.</p>':''}
      <button id="rt-discard" class="soft">Keep original and unlink replacement</button></div>`:''}
     ${job&&!next?'<button class="soft" id="im-unlink">Unlink model</button>':''}
     ${canTrain||running?`<p>Use an inference key with a spending limit. Your key passes through the INNERWORLDS server to fal for this operation. We don’t save it.</p>${keyHelp}${keyField}`:''}

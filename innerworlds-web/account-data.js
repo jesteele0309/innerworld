@@ -1,3 +1,4 @@
+import {cleanChoices} from './evolution.js';
 import {collectionSnapshot,mergeCollections} from './collection-memory.js';
 import {adapterRecord} from './adapter.js';
 import {pairs} from './learner.js';
@@ -41,7 +42,8 @@ export function snapshot(atlas={}){
  const next=adapterRecord(atlas.replacement);
  const staged=adapter?.state==='ready'&&next&&next.id!==adapter.id&&atlas.replacement.parent===adapter.id?
   {replacement:{...next,parent:adapter.id}}:{};
- return {v:1,...staged,...collectionSnapshot(atlas),...(adapter?{adapter}:{}),keys:[...new Set(keys)].slice(0,5),stretch:atlas.stretch===true,
+ const evolution=cleanChoices(atlas.evolution);
+ return {v:1,...(evolution?{evolution}:{}),...staged,...collectionSnapshot(atlas),...(adapter?{adapter}:{}),keys:[...new Set(keys)].slice(0,5),stretch:atlas.stretch===true,
   epoch:typeof atlas.epoch==='string'&&/^[0-9a-f-]{36}$/.test(atlas.epoch)?atlas.epoch:'',votes};
 }
 export const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -55,6 +57,10 @@ export function merge(base,local,remote){
  if(!same(jobs(local),jobs(base))){
   if(!same(jobs(remote),jobs(base))&&!same(jobs(local),jobs(remote)))return null;
   out.adapter=local.adapter;out.replacement=local.replacement;
+ }
+ if(!same(local.evolution,base.evolution)){
+  if(!same(remote.evolution,base.evolution)&&!same(local.evolution,remote.evolution))return null;
+  out.evolution=local.evolution;
  }
  if(local.stretch!==base.stretch)out.stretch=local.stretch;
  // Respect removals on either side and combine independent additions.

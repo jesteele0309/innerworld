@@ -121,11 +121,13 @@ function ranking(data){
  return {terms:collections.terms,source:'Your Atlas',
   scores:comparisons.scores.map((score,i)=>score*.6+collections.scores[i]*.75)};
 }
+import {describeChoices} from './evolution.js';
 export function atlasDirection(data,art,preview=false){
  if(!data.atlas?.enabled||(!preview&&!atlasEnabled(data)))return '';
  const cues=activeCues(data,art);
  const model=modelFor(data),collections=collectionFor(data);
- if(!cues.length&&!model&&!collections)return '';
+ const evolution=data.atlas.useEvolution?describeChoices(data.atlas.evolution):'';
+ if(!cues.length&&!model&&!collections&&!evolution)return '';
  const lead=data.atlas.stretch?'Keep these qualities and try a different medium or viewpoint. ':'';
  const phrases=cues.map(c=>c.phrase);
  const terms=collections?.terms||[];
@@ -135,7 +137,8 @@ export function atlasDirection(data,art,preview=false){
   if(rest.length)phrases.push('Learned preferences for '+rest.join(', '));
  }
  if(terms.length)phrases.push('Favor '+terms.join(', '));
- return lead+phrases.join('. ')+'.';
+ const selected=evolution?'Prioritize these artist selections over other style suggestions: '+evolution+'. ':'';
+ return (selected+lead+(phrases.length?phrases.join('. ')+'.':'')).trim();
 }
 export function atlasPicks(data,art,preview=false){
  if(!preview&&!atlasEnabled(data))return [];
