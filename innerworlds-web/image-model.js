@@ -32,6 +32,7 @@ export function imageModelView({root,data,save,manager}){
  const state=msg=>{if(here())view.querySelector('.im-status').textContent=msg};
  const view=document.createElement('section');
  view.refreshAdapter=()=>{
+  if(!busy&&here())board.refresh();
   if(!busy&&here()&&lastJob!==JSON.stringify(a.adapter)){
    clearTimeout(timer);
    draw('Your account model changed. Review it before continuing.');
@@ -39,7 +40,7 @@ export function imageModelView({root,data,save,manager}){
  };
  view.ownerAtlas=a;view.className='dna learning im-page';
  root.replaceChildren(view);
- const board=collection(view,here,task);
+ const board=collection(view,here,task,data,save);
  function draw(message=''){
   if(!here())return;
   lastJob=JSON.stringify(a.adapter);

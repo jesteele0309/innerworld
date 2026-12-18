@@ -47,9 +47,11 @@ export function accountManager({data,persist,refresh,available=()=>true,currentT
   const imported=profile.keys.filter(k=>a.imported?.includes(k)||!a.keys?.includes(k));
   if(profile.adapter?.id!==a.adapter?.id)a.useAdapter=null;
   if(!profile.adapter)delete a.adapter;
+  if(!profile.collections){delete a.collections;a.useCollections=false}
+  if(!profile.collectionEpoch)delete a.collectionEpoch;
   Object.assign(a,structuredClone(profile),{imported});
   if(!modelFor(data))a.useModel=false;
-  if(!profile.keys.length&&!a.useModel)a.enabled=false;
+  if(!profile.keys.length&&!a.useModel&&!a.useCollections)a.enabled=false;
  }
  async function sync(link,auth,mode){
   for(let attempt=0;attempt<3;attempt++){

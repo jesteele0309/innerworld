@@ -313,6 +313,7 @@ export async function checkStudio(browser){
  await checkSync(browser,server.address().port);
  await checkImageTraining(browser,server.address().port);
  await checkCurator(browser,server.address().port);
+ await checkCollectionMemory(browser,server.address().port);
  }finally{server.close()}
 }
 
@@ -397,6 +398,10 @@ async function checkSync(browser,port){
  const go=async (page,hash)=>page.goto('http://127.0.0.1:'+port+'/#'+hash);
  const fit=async page=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  const synced=async page=>page.locator('[data-sync-status]').filter({hasText:/Synced/}).waitFor();
+ await go(a,'model');
+ await a.locator('#im-files').setInputFiles([path('art/study-0.webp')]);
+ await a.locator('#cu-use').check();await a.locator('#cu-save').click();
+ await a.locator('#cu-saved').filter({hasText:/Saved/}).waitFor();
  await go(a,'train');await a.locator('[data-pick]').first().waitFor();await fit(a);
  for(let i=0;i<3;i++)await a.locator('[data-pick]').first().click();
  await a.locator('#apply-model').check();
@@ -405,6 +410,12 @@ async function checkSync(browser,port){
  await a.locator('#saved-key').check();await a.locator('[data-account=create]').click();await synced(a);
  await go(b,'account');await b.locator('#join-key').fill(key);
  await b.getByRole('button',{name:'Link this device'}).click();await synced(b);
+ await go(b,'atlas');
+ assert.equal(await b.locator('#dna-collections').isChecked(),false);
+ assert.equal(await b.locator('#dna-live').isChecked(),false);
+ await b.locator('#dna-collections').check();
+ assert.equal(await b.locator('#dna-live').isChecked(),true);
+ await b.locator('#dna-collections').uncheck();
  await go(b,'train');assert.equal(await b.locator('aside h2').innerText(),terms);
  assert.equal(await b.locator('#apply-model').isChecked(),false);
  await b.locator('[data-pick]').first().click();
@@ -566,4 +577,72 @@ async function checkCurator(browser,port){
  assert.equal(jobs.length,1);assert.equal(jobs[0].images.length,4);
  assert.equal(calls.length,2);assert.deepEqual(errors,[]);await page.close();
  console.log('Curator consent, anchor, numbered evidence, exclusion, undo, failure recovery and both training paths passed');
+}
+
+async function checkCollectionMemory(browser,port){
+ const page=await browser.newPage({viewport:{width:390,height:844}});
+ const errors=[],paint=[],reviews=[],ideas=[];
+ const img='data:image/webp;base64,'+(await readFile(path('art/study-0.webp'))).toString('base64');
+ page.setDefaultTimeout(8000);
+ page.on('pageerror',e=>errors.push(e.message));
+ page.on('dialog',d=>d.accept());
+ const go=hash=>page.goto('http://127.0.0.1:'+port+'/#'+hash);
+ const el=s=>page.locator(s);
+ const click=name=>page.getByRole('button',{name,exact:true}).click();
+ const fit=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await page.route('**/api/paint',route=>{
+  const body=route.request().postDataJSON();
+  if(body.action==='curate'){
+   reviews.push(body);
+   return route.fulfill({json:{signature:'PRIVATE interpretation',next:'Test another subject',traits:[],
+    pieces:[{work:1,choice:'hold',reason:'Redundant'},{work:2,choice:'keep',reason:'Softer edges'}]}});
+  }
+  paint.push(body);return route.fulfill({json:{image:img,model:'fixture'}});
+ });
+ await page.route('**/api/rewrites',route=>{
+  ideas.push(route.request().postDataJSON());
+  return route.fulfill({json:{ideas:['A figure in a clearing','An open vista','A little boat']}});
+ });
+ const upload=async()=>{
+  await el('#im-files').setInputFiles([0,5].map(i=>path('art/study-'+i+'.webp')));
+  await el('#cu-save').waitFor();
+ };
+ await go('model');await upload();await fit();
+ assert.equal(await el('#cu-use').isChecked(),false);
+ await el('#curator-consent').check();await el('#curator-ai').click();
+ await el('[data-override="0"]').click();
+ await el('[data-include="1"]').uncheck();
+ await el('#cu-counts').filter({hasText:/1 included · 1 set aside for style · 2 overrides/}).waitFor();
+ await el('[data-exempt="1"]').click();
+ await el('#cu-counts').filter({hasText:/0 set aside for style · 1 override/}).waitFor();
+ await el('[data-exempt="1"]').click();
+ await el('#cu-use').check();await el('#cu-save').click();
+ await el('#cu-saved').filter({hasText:/Saved/}).waitFor();
+ await click('Update Atlas');await el('#cu-saved').filter({hasText:/Saved/}).waitFor();
+ assert.equal(reviews.length,1);assert.equal(reviews[0].guidance,undefined);
+ assert.equal(ideas.length+paint.length,0);
+ await go('atlas');await page.reload();
+ await el('#dna-collections').waitFor();
+ assert.ok(await el('#dna-collections').isChecked());
+ assert.ok(await el('#dna-live').isChecked());
+ await el('#cu-past summary').click();await fit();
+ assert.equal(await el('.cu-entry').count(),1);
+ await el('.cu-entry').filter({hasText:/2 overrides/}).waitFor();
+ await go('studio');await click('Suggest with AI');await click('Use suggestion');await click('Create');
+ await page.getByRole('button',{name:'Version 1',exact:true}).waitFor();
+ assert.match(paint[0].atlas,/Favor/);assert.equal(ideas[0].taste.atlas,paint[0].atlas);
+ assert.doesNotMatch(JSON.stringify([paint[0],ideas[0]]),/PRIVATE|weights|overrides|collections/);
+ await go('model');await upload();await el('.cu-prior').waitFor();
+ await el('#curator-consent').check();await el('#curator-ai').click();
+ await page.getByText('PRIVATE interpretation').waitFor();
+ assert.ok(reviews[1].guidance.length>0&&reviews[1].guidance.length<=3);
+ await go('atlas');await el('#dna-collections').uncheck();
+ await go('studio');await el('#prompt').fill('Add a pale stripe');
+ await click('Apply edit');await page.getByRole('button',{name:'Version 2',exact:true}).waitFor();
+ assert.equal(paint[1].atlas,undefined);
+ await go('atlas');await el('#cu-past summary').click();await click('Forget board 1');
+ await el('.cu-history').waitFor({state:'detached'});
+ await page.reload();await el('#dna-live').waitFor();assert.equal(await el('.cu-history').count(),0);
+ assert.deepEqual(errors,[]);await page.close();
+ console.log('Curator to Atlas, overrides, exemptions, repeated save, discovery, AI guidance, pause and forget passed');
 }

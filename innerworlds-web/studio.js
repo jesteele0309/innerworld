@@ -49,7 +49,7 @@ async function flush(){
  if(data.atlas?.keys?.length){
   const current=savedCues(data,art).map(c=>c.key);
   if(current.length!==data.atlas.keys.length){
-   data.atlas.keys=current;if(!current.length&&!data.atlas.useModel)data.atlas.enabled=false;
+   data.atlas.keys=current;if(!current.length&&!data.atlas.useModel&&!data.atlas.useCollections)data.atlas.enabled=false;
    lastIdea=null;
   }
  }
