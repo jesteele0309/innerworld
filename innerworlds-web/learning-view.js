@@ -68,7 +68,7 @@ export function trainerView({root,data,manager,save}){
 
 export function accountView({root,data,manager}){
  const link=data.link,other=manager.conflict?.profile;
- const summary=p=>p.keys.length+' influences · '+Object.keys(p.votes).length+' comparisons · '+(p.collections?.length||0)+' curator boards'+(p.adapter?' · FLUX job '+p.adapter.id+' ('+p.adapter.state+')':' · No FLUX model');
+ const summary=p=>p.keys.length+' influences · '+Object.keys(p.votes).length+' comparisons · '+(p.collections?.length||0)+' curator boards'+(p.adapter?' · FLUX job '+p.adapter.id+' ('+p.adapter.state+')':' · No FLUX model')+(p.replacement?' · Replacement '+p.replacement.id+' ('+p.replacement.state+')':'');
  const compare=p=>{
   const cues=savedCues({atlas:{...p,imported:p.keys}},art);
   const changes=pairs.flatMap((pair,i)=>{
@@ -84,7 +84,7 @@ export function accountView({root,data,manager}){
  root.innerHTML=`<section class="dna learning account">
   <div class="dna-title">${back}<a href="#train">Train my model →</a></div>
   <h1>Artist account</h1><div class="learn-state">${status}</div>
-  <p>Your Atlas selections, exploration setting, comparison choices, saved curator summaries and any FLUX training ID and model link sync in encrypted form. Selected motifs can reveal a birthday month or feeling. Your model rebuilds on each device.</p>
+  <p>Your Atlas selections, exploration setting, comparison choices, saved curator summaries and FLUX training averages, job IDs and model links sync in encrypted form. Selected motifs can reveal a birthday month or feeling. Your model rebuilds on each device.</p>
   <p>Sync excludes images, journals, birth details, local color models and provider keys. Paid training sends only the works you approve to fal. Deleting your account leaves fal jobs and files intact. Only link a trusted browser. It remembers your key until you sign out.</p>
   ${link?`<section>
     <h2>${other?'Choose a version':'Linked on this browser'}</h2>

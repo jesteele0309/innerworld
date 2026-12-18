@@ -1,3 +1,4 @@
+import {changeCard} from './retraining-view.js';
 import {historyOf,collectionProfile,describeWeights,dimensions} from './collection-memory.js';
 import {modelFor} from './learner.js';
 import {activeCues,savedCues,atlasEnabled,atlasOptions,atlasDirection,atlasPicks,portraitImages,lanes,hexColor,maxCues} from './atlas.js';
@@ -93,6 +94,7 @@ export function atlasView({root,data,save}){
      </details>
     </div>
    </section></div>
+   ${changeCard(data)}
    ${memories.length?`<section class="cu-history">
     <section><small>Collection curator · ${memories.length} saved</small>
      <h2>Your collection choices</h2>

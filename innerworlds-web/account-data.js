@@ -38,7 +38,10 @@ export function snapshot(atlas={}){
  const votes={};
  for(const [id,pair] of pairs.entries())if(pair.includes(atlas.votes?.[id]))votes[id]=atlas.votes[id];
  const adapter=adapterRecord(atlas.adapter);
- return {v:1,...collectionSnapshot(atlas),...(adapter?{adapter}:{}),keys:[...new Set(keys)].slice(0,5),stretch:atlas.stretch===true,
+ const next=adapterRecord(atlas.replacement);
+ const staged=adapter?.state==='ready'&&next&&next.id!==adapter.id&&atlas.replacement.parent===adapter.id?
+  {replacement:{...next,parent:adapter.id}}:{};
+ return {v:1,...staged,...collectionSnapshot(atlas),...(adapter?{adapter}:{}),keys:[...new Set(keys)].slice(0,5),stretch:atlas.stretch===true,
   epoch:typeof atlas.epoch==='string'&&/^[0-9a-f-]{36}$/.test(atlas.epoch)?atlas.epoch:'',votes};
 }
 export const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -47,9 +50,11 @@ export function merge(base,local,remote){
  const collections=mergeCollections(base,local,remote);
  if(!collections)return null;
  delete out.collections;delete out.collectionEpoch;Object.assign(out,collections);
- if(!same(local.adapter,base.adapter)){
-  if(!same(remote.adapter,base.adapter)&&!same(local.adapter,remote.adapter))return null;
-  out.adapter=local.adapter;
+ // The two slots form one revision. Never attach a stale job to a new parent.
+ const jobs=p=>[p.adapter,p.replacement];
+ if(!same(jobs(local),jobs(base))){
+  if(!same(jobs(remote),jobs(base))&&!same(jobs(local),jobs(remote)))return null;
+  out.adapter=local.adapter;out.replacement=local.replacement;
  }
  if(local.stretch!==base.stretch)out.stretch=local.stretch;
  // Respect removals on either side and combine independent additions.

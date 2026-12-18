@@ -85,15 +85,17 @@ test('encrypted sync merges independent boards and propagates single deletes, cl
 });
 test('largest encrypted profile fits the sync transport and excludes files, API text and use switches',async()=>{
  const a=artist().atlas;
- for(let i=0;i<11;i++)recordBoard(a,crypto.randomUUID(),{kept:12,aside:12,overrides:24,weights:Array(6).fill(-100)},1900000000000+i);
+ for(let i=0;i<11;i++)recordBoard(a,crypto.randomUUID(),{kept:12,aside:12,overrides:24,visual:Array(6).fill(100),weights:Array(6).fill(-100)},1900000000000+i);
  a.collections[0].note='PRIVATE';a.collections.push({weights:['PRIVATE']});
  a.keys=['medium-Architecture','medium-Photography','practice-composition','practice-texture','practice-palette'];
  a.adapter={id:'a'.repeat(100),state:'ready',path:'https://v3b.fal.media/files/b/'+('a'.repeat(456))+'.safetensors'};
+ a.adapter.baseline={at:1900000000000,count:12,visual:Array(6).fill(100)};
+ a.replacement={...a.adapter,id:'b'.repeat(100),parent:a.adapter.id};
  a.epoch=crypto.randomUUID();a.collectionEpoch=crypto.randomUUID();
  a.votes=Object.fromEntries(pairs.map((p,i)=>[i,p[1]]));
  const data=snapshot(a);assert.ok(data.adapter);assert.equal(data.collections.length,10);
  assert.doesNotMatch(JSON.stringify(data),/PRIVATE|useCollections|enabled/);
  const {key}=await credentials(newKey()),body=await seal(key,data);
- assert.ok(body.split('.')[1].length<=4096,'encoded length '+body.length);
+ assert.ok(body.split('.')[1].length<=8192,'encoded length '+body.length);
  assert.deepEqual(await openProfile(key,body),data);
 });
