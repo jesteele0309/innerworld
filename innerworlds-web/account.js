@@ -1,4 +1,4 @@
-import {localStudio,installStudio,plan,transfer} from './cloud.js';
+import {deviceNotes,localStudio,installStudio,plan,transfer} from './cloud.js';
 import {modelFor} from './learner.js';
 import {credentials,seal,openProfile,snapshot,same,merge} from './account-data.js';
 
@@ -33,7 +33,7 @@ export function accountManager({data,persist,refresh,available=()=>true,currentT
   if(status)return status;
   if(!data.link)return 'On this device';
   if(!same(here(),data.link.base))return 'Changes waiting to sync';
-  return 'Synced · '+new Date(data.link.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  return 'Synced · Atlas · '+new Date(data.link.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
  }
  function show(text){
   status=text;
@@ -75,16 +75,29 @@ export function accountManager({data,persist,refresh,available=()=>true,currentT
   queued=false;
   const local=await plan(data);
   const resolve=action==='use-cloud'||action==='use-device'?{etag:collision?.etag,choice:action.slice(4)}:null;
-  const result=await transfer(await credentials(link.code),local,vault,{
+  const auth=await credentials(link.code);
+  const result=await transfer(auth,local,vault,{
    guard,send,resolve,empty:!vault.etag&&empty()
   });
   if(!await guard())throw Error('Account changed. Reload before syncing.');
   if(result.conflict){
    collision=result.conflict;showCloud('Both Studios have work. Choose a version below.');return true;
   }
+  // Identical workspaces can still have different device-only annotations.
+  if(!vault.etag&&!result.studio&&data.localAnnotations){
+   const copy=structuredClone(localStudio(data));
+   copy.localAnnotations=data.localAnnotations;
+   result.studio=copy;
+  }
   if(result.studio){
-   if(!canInstall()||queued||(await plan(data)).fingerprint!==local.fingerprint){
+   const current=await plan(data);
+   if(current.fingerprint!==local.fingerprint||queued||!canInstall()){
     showCloud('Finish editing and sync again to restore the cloud version.');return false;
+   }
+   if(!vault.etag){
+    result.studio.localAnnotations=data.localAnnotations;
+    await deviceNotes(result.studio,auth,'restore');
+    if(!await guard()||queued||!canInstall())throw Error('Studio changed during restore. Sync again.');
    }
    installStudio(data,result.studio);
    installed(false);
@@ -166,10 +179,17 @@ export function accountManager({data,persist,refresh,available=()=>true,currentT
    }else if(action==='leave'||action==='delete'||action==='disable-cloud'){
     if(!canInstall())throw Error('Finish editing before disconnecting.');
     if(action!=='delete'&&link.vault){
-     const local=await plan(data);
-     if(local.fingerprint!==link.vault.fingerprint&&!confirm('Discard unsynced Studio changes on this device?'))return false;
+     const local=await plan(data).catch(()=>null);
+     if((!local||local.fingerprint!==link.vault.fingerprint)&&!confirm('Discard unsynced Studio changes on this device?')){
+      show('');return false;
+     }
+     await deviceNotes(data,await credentials(link.code),'save');
     }
-    if(action==='delete')await exchange(await credentials(link.code),'delete',null,link.etag,send);
+    if(action==='delete'){
+     const auth=await credentials(link.code);
+     await exchange(auth,'delete',null,link.etag,send);
+     await deviceNotes(data,auth,'forget');
+    }
     restoreLocal(link);
     if(action!=='disable-cloud'){
      data.atlas=link.original||{keys:[],enabled:false,stretch:false};delete data.link;conflict=null;
@@ -200,7 +220,7 @@ export function accountManager({data,persist,refresh,available=()=>true,currentT
  function check(){
   if(available()&&data.link&&!conflict&&!collision&&!document.hidden&&!running&&Date.now()-changedAt>15000)run('sync');
  }
- window.addEventListener('online',check);
+ window.addEventListener('online',()=>{changedAt=0;check()});
  document.addEventListener('visibilitychange',check);
  setInterval(check,90000);
  return {run,check,schedule,statusText,cloudText,get collision(){return collision},get conflict(){return conflict},get busy(){return running}};

@@ -81,11 +81,11 @@ export function installStudio(data,next,keepNotes=true){
  if(!keepNotes)return;
  for(const work of [data.s,...data.projects]){
   const local=works.find(w=>w.id===work.id);
-  work.reflection=local?.reflection||'';
-  if(local?.fit)work.fit=local.fit;
+  work.reflection=work.reflection||local?.reflection||'';
+  if(!work.fit&&local?.fit)work.fit=local.fit;
  }
  for(const card of [data.signature,...(data.vocabulary||[])].filter(Boolean)){
-  card.note=cards.find(c=>c.id&&c.id===card.id)?.note||'';
+  card.note=card.note||cards.find(c=>c.id&&c.id===card.id)?.note||'';
  }
 }
 // A cached fingerprint is local only. Cloud filenames hash randomized ciphertext.
@@ -151,4 +151,32 @@ export async function transfer(auth,local,base,{send=fetch,resolve,empty=false,g
  if(!await guard())throw Error('This device changed. Reload before syncing.');
  const saved=await api('commit',{etag,parts:Object.values(cache),body});
  return {state:{etag:saved.etag,cache,fingerprint}};
+}
+
+// Device-only annotations are kept separately when the account workspace is closed.
+// A different artist on the same browser cannot reopen them with their own key.
+export async function deviceNotes(data,auth,action){
+ const id=await hash('innerworld.notes.v1/'+auth.token);
+ const records=data.localAnnotations??={};
+ if(action==='forget'){delete records[id];return}
+ const works=[...data.projects,data.s],cards=[...(data.vocabulary||[]),data.signature].filter(Boolean);
+ if(action==='save'){
+  const notes={
+   works:works.filter(w=>w.reflection||w.fit).map(({id,reflection,fit})=>({id,reflection,fit})),
+   cards:cards.filter(c=>c.id&&c.note).map(({id,note})=>({id,note}))
+  };
+  if(notes.works.length||notes.cards.length)records[id]=await seal(auth.studio,notes);
+  else delete records[id];
+  return;
+ }
+ if(!records[id])return;
+ const notes=await unseal(auth.studio,records[id]);
+ for(const work of works){
+  const saved=notes.works.findLast(w=>w.id===work.id);
+  if(saved)Object.assign(work,saved);
+ }
+ for(const card of cards){
+  const saved=notes.cards.findLast(c=>c.id===card.id);
+  if(saved)card.note=saved.note;
+ }
 }

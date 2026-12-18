@@ -47,7 +47,11 @@ export async function handleSync(request,storage,space){
    return reply(200,{etag:result.blob.etag,body:await new Response(result.stream).text()});
   }
   if(action==='delete'){
-   await storage.del(path,{ifMatch:etag});
+   // A connection can fail after the Atlas was removed but before cleanup.
+   // A retry with the same bearer must still finish deleting its private files.
+   if(!storage.list||await storage.get(path,{access:'private',useCache:false})){
+    await storage.del(path,{ifMatch:etag});
+   }
    if(storage.list)await (await import('./cloud.js')).purge(storage,space,id);
    return reply(200,{removed:true});
   }

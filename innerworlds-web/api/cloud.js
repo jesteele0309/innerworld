@@ -89,7 +89,7 @@ async function workspace(store,prefix,input){
   await write(store,folder+part,body);
   return reply(200);
  }
- if(action!=='commit'||body.length>120000||!Array.isArray(parts)||!parts.length||parts.length>500||
+ if(action!=='commit'||body.length>180000||!Array.isArray(parts)||!parts.length||parts.length>500||
    parts.some(v=>typeof v!=='string'||!hex.test(v))||new Set(parts).size!==parts.length)return reply(400);
  const all=await files(store,folder),sizes=new Map(all.map(b=>[b.pathname,b.size]));
  if(parts.some(p=>!sizes.has(folder+p)))return reply(409);
@@ -136,8 +136,12 @@ export async function handleCloud(request,store,space){
   if(!token)return reply(401);
   const id=digest(token);
   if(!(await read(store,atlas(space,id))))return reply(401);
-  if(action==='bind')return await identity(store,space,id,input);
-  return await workspace(store,root(space,id),input);
+  const result=action==='bind'?await identity(store,space,id,input):await workspace(store,root(space,id),input);
+  if(result.ok&&['bind','upload','commit'].includes(action)&&!(await read(store,atlas(space,id)))){
+   await purge(store,space,id);
+   return reply(401);
+  }
+  return result;
  }catch(e){
   if(e.name==='BlobPreconditionFailedError'||e.constructor?.name==='BlobPreconditionFailedError')return reply(409);
   return reply(503);

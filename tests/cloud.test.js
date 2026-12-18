@@ -80,3 +80,35 @@ test('cloud offline edits require review and a stale resolution cannot overwrite
  assert.equal((await request('https://other.test','{}')).status,403);
  assert.equal((await request('https://studio.test','a'.repeat(3100001))).status,413);
 });
+
+test('private notes reopen only on the same browser and never enter the cloud snapshot',async()=>{
+ const {deviceNotes}=await import('../innerworlds-web/cloud.js');
+ const auth=await credentials(newKey()),a=blank();
+ a.s.reflection='local response';a.s.fit='Yes';a.vocabulary=[{id:42,note:'secret note'}];
+ await deviceNotes(a,auth,'save');
+ assert.doesNotMatch(JSON.stringify(a.localAnnotations),/local response|secret note/);
+ assert.doesNotMatch(pack(a)[0],/localAnnotations|local response|secret note/);
+ const b={...blank(),localAnnotations:a.localAnnotations,vocabulary:[{id:42}]};
+ await deviceNotes(b,await credentials(newKey()),'restore');assert.equal(b.s.fit,undefined);
+ await deviceNotes(b,auth,'restore');
+ assert.equal(b.s.reflection,'local response');assert.equal(b.vocabulary[0].note,'secret note');
+ await deviceNotes(b,auth,'forget');assert.deepEqual(b.localAnnotations,{});
+});
+
+test('an interrupted publication leaves the previous Studio readable and cleanup can be retried',async()=>{
+ const {files,store,send}=cloudStore(),auth=await credentials(newKey());
+ const {etag}=await exchange(auth,'create',snapshot(),null,send);
+ const a=blank();a.s.draft='protected version';
+ const first=await transfer(auth,await plan(a),{etag:null},{send});
+ a.s.draft='incomplete edit';
+ const offline=(path,options)=>JSON.parse(options.body).action==='commit'?Promise.reject(Error('offline')):send(path,options);
+ await assert.rejects(transfer(auth,await plan(a),first.state,{send:offline}),/offline/);
+ const b=await transfer(auth,await plan(blank()),{etag:null},{send,empty:true});
+ assert.equal(b.studio.s.draft,'protected version');
+ const del=store.del;
+ store.del=async(path,options)=>{if(Array.isArray(path))throw Error('retry cleanup');return del(path,options)};
+ await assert.rejects(exchange(auth,'delete',null,etag,send),{status:503});
+ store.del=del;
+ await exchange(auth,'delete',null,etag,send);
+ assert.equal(files.size,0);
+});
