@@ -73,6 +73,16 @@ test('reject dropped phrases, empty, unmodified, duplicate or oversized suggesti
   assert.deepEqual(await r.json(),{error:'no_ideas'});
 });
 
+test('a provider reminder cannot substitute for the pinned words in the visual prompt',()=>{
+  const pin={prompt:'Ivory horse, indigo shadows',keep:'Ivory horse'};
+  const actual={refine:'Ivory horse in ink',shift:'Evening light on an Ivory horse',surprise:'Ivory horse cut from linen'};
+  const annotated=Object.fromEntries(Object.entries(actual).map(([key,text])=>[key,text+'; keep phrase: Ivory horse']));
+  assert.deepEqual(readIdeas(annotated,pin),Object.values(actual));
+  assert.throws(()=>readIdeas({...actual,shift:'Evening light; keep phrase: Ivory horse'},pin));
+  assert.throws(()=>readIdeas({...actual,shift:'ivory horse in sunset light'},pin));
+  assert.throws(()=>readIdeas({...actual,surprise:annotated.refine},pin));
+});
+
 test('invalid or cross-site requests never reach the model and failures stay private',async()=>{
   let count=0;
   const send=async()=>{count++;return new Response('PRIVATE',{status:429})};

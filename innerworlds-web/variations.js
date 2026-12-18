@@ -58,12 +58,21 @@ export function requestFor(prompt, keep, profile, edit) {
   return {prompt, keep, taste, edit:edit === true};
 }
 
+// The model can echo a trailing "; keep phrase: …" reminder. Check the
+// description itself for the exact words, even when the reminder repeats them.
+function withoutReminder(text,keep) {
+  if (!keep || !text.endsWith(keep)) return text;
+  const before = text.slice(0,-keep.length);
+  const reminder = /(?:^|[;,\n])\s*(?:keep|pinned) phrase\s*:\s*$/i.exec(before);
+  return reminder ? before.slice(0,reminder.index).trimEnd() : text;
+}
+
 export function readIdeas(result, {prompt,keep}) {
   const seen = new Set([prompt.trim().toLowerCase()]);
   const ideas = paths.map(path => {
     const idea = result?.[path];
     if (typeof idea !== 'string') throw Error('Missing idea');
-    const text = idea.trim();
+    const text = withoutReminder(idea.trim(),keep);
     if (text.length < 3 || text.length > 800 || seen.has(text.toLowerCase()) || !text.includes(keep))
       throw Error('Unusable idea');
     seen.add(text.toLowerCase());
