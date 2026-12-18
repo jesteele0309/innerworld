@@ -1,3 +1,4 @@
+import {visualChoices} from './visual.js';
 import {collectionFor} from './collection-memory.js';
 import {modelFor} from './learner.js';
 import {birthday} from './birthday.js';
@@ -124,12 +125,12 @@ function ranking(data){
 import {describeChoices} from './evolution.js';
 export function atlasDirection(data,art,preview=false){
  if(!data.atlas?.enabled||(!preview&&!atlasEnabled(data)))return '';
- const cues=activeCues(data,art);
+ const cues=[...activeCues(data,art),...visualChoices(data.atlas?.visual)];
  const model=modelFor(data),collections=collectionFor(data);
  const evolution=data.atlas.useEvolution?describeChoices(data.atlas.evolution):'';
  if(!cues.length&&!model&&!collections&&!evolution)return '';
  const lead=data.atlas.stretch?'Keep these qualities and try a different medium or viewpoint. ':'';
- const phrases=cues.map(c=>c.phrase);
+ const phrases=[...new Set(cues.map(c=>c.phrase))];
  const terms=collections?.terms||[];
  if(model){
   const conflicts=[['warm colors','cool colors'],['saturated color','muted colors'],['dark values','luminous highlights'],['luminous values','deep shadows']];
@@ -142,12 +143,12 @@ export function atlasDirection(data,art,preview=false){
 }
 export function atlasPicks(data,art,preview=false){
  if(!preview&&!atlasEnabled(data))return [];
- const cues=activeCues(data,art);
+ const cues=[...activeCues(data,art),...visualChoices(data.atlas?.visual)];
  const model=ranking(data);
  if(!cues.length&&!model)return [];
  const rows=art.map(a=>{
   const shared=cues.filter(c=>c.matches.includes(a.i));
-  return {a,shared,source:cues.some(c=>c.image===a.i)};
+  return {a,shared,source:cues.some(c=>(c.step===undefined||c.step===0)&&c.image===a.i)};
  });
  const near=rows.filter(r=>!r.source).sort((a,b)=>b.shared.length-a.shared.length||(model?model.scores[b.a.i]-model.scores[a.a.i]:0)||a.a.i-b.a.i);
  const matches=near.filter(r=>r.shared.length||model);
@@ -174,6 +175,8 @@ export function portraitImages(data,art,study=null){
  const ref=i=>typeof i==='number'?art[i]:i;
  if(study)for(const id of study.pair)add(ref(id),'Revisited study');
  for(const cue of activeCues(data,art))if(cue.lane===0)add(art[cue.image],'Chosen artwork');
+ const selected=visualChoices(data.atlas?.visual);
+ for(const c of selected)if(c.step===0)add(art[c.image],'Visual choices');
  const model=ranking(data);
  if(model)add(art[model.scores.indexOf(Math.max(...model.scores))],model.source?'Atlas favorite':'Model favorite');
  const projects=data.s?[data.s,...(data.projects||[]).filter(p=>p.id!==data.s.id)]:data.projects||[];
@@ -188,6 +191,8 @@ export function portraitImages(data,art,study=null){
  for(const p of data.projects||[])add({image:p.versions?.find(v=>v.id===p.active)?.image,title:p.title||'Untitled'},'Folio');
  const birth=atlasOptions(data,art).find(c=>c.lane===4);
  if(birth)add(art[birth.matches[0]],'Birthday theme');
+ for(const c of selected)if(!c.colors)add(art[c.image],'Visual choices');
+ for(const c of selected)if(c.colors)add(art[c.image],'Palette inspiration');
  for(const i of [0,5,2,9])add(art[i],'Studio example');
  return images.slice(0,4);
 }
