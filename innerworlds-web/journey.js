@@ -36,7 +36,7 @@ export const groups=[
   ['account','Artist account','Manage sign-in and private Studio sync','words']]]
 ];
 export function destination(hash){
- const key=({'birthday-atlas':'atlas',journal:'folio',world:'folio',sky:'today'})[hash]||hash;
+ const key=({'birthday-atlas':'atlas',bookmarks:'folio',journal:'folio',world:'folio',sky:'today'})[hash]||hash;
  return groups.flatMap(g=>g[1]).find(r=>r[0]===key)||groups[0][1][0];
 }
 export function canvasState(s){
