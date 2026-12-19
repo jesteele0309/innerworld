@@ -18,6 +18,8 @@ export async function checkAlmanac(browser,port,width){
   assert.equal(await el('#al-sign').inputValue(),'');
   assert.equal(await el('#al-note').inputValue(),'PRIVATE journal');
   assert.equal(await el('#al-sign option').count(),13);
+  await el('.al-plate').click();
+  await el('dialog img.feature').waitFor();await page.keyboard.press('Escape');
   const date=await el('#al-date').inputValue();
   await el('#al-sign').selectOption('Pisces');
   await el('#al-phase').selectOption('Refine');

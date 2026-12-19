@@ -1,5 +1,6 @@
 import {almanacView,yearView} from './almanac-view.js';
 import {calendarView,swatches,practiceCard,seasonControl,leapControl,setBirthday} from './birthday-view.js';
+import {earlierWorks,showEchoes} from './visual-echoes.js';
 import {languageView} from './language-view.js';
 import {studioRequest,limitMessage,creditLink,membershipContext,membershipView} from './membership.js';
 import {readComfort,saveComfort} from './comfort.js';
@@ -295,6 +296,7 @@ function proof(){
  <div class="row wrap">${sourceFor(v)?promptKey('version','Version '+(s.versions.indexOf(v)+1)):''}${btn('crop','Reframe','frame')}${s.refs.length?'':btn('direction','Art direction','prefs')}${ib('tools','More creative tools','more')}</div>
  ${composer()}<p class="hint iw-extra">Reframe works on this device. AI edits use this version and the attached references.</p>
  ${v.reviewDetails?.length?`<div class="fields"><strong>Which details worked?</strong><p class="hint">Choose a detail to remember on this device for future AI prompts.</p><div class="row wrap">${v.reviewDetails.map((x,i)=>btn('rememberDetail:'+i,x)).join('')}${btn('dismissDetails','Done reviewing','','plain')}</div></div>`:''}
+ ${data.projects.some(p=>p.id===s.id&&p.active===v.id)?btn('echoes:'+s.id,'Find visual echoes','compare'):''}
  <a href="#meaning" class="ml-entry">Explore meaning &amp; technique →</a>
  <details><summary>Why this image?</summary><p>${esc(v.prompt||v.label)}</p>
  ${v.parent?'Based on version '+(s.versions.findIndex(a=>a.id===v.parent)+1)+'. ':''}${esc(v.model||v.kind)} · ${new Date(v.created).toLocaleDateString()}</details>
@@ -371,12 +373,14 @@ function today(){
 }
 function folio(){
  const saved=data.projects.map(p=>({p,v:p.versions.find(v=>v.id===p.active)}));
- const card=(img,title,action,detail,remove='')=>`<article><button class="card" data-act="${esc(action)}">${img?`<img src="${img}" alt="">`:''}<strong>${esc(title)}</strong><span>${esc(detail)}</span></button>${remove?btn(remove,'Remove','','plain'):''}</article>`;
+ const card=(img,title,action,detail,remove='',echo='')=>`<article><button class="card" data-act="${esc(action)}">${img?`<img src="${img}" alt="">`:''}<strong>${esc(title)}</strong><span>${esc(detail)}</span></button>${echo?btn(echo,'Find visual echoes','compare'):''}${remove?btn(remove,'Remove','','plain'):''}</article>`;
  main.innerHTML=`<section class="archive"><div class="row between"><h1>Folio</h1>${btn('reset','New work','plus','primary')}</div><p>${data.link?.vault?'Encrypted Studio sync is on.':'Private to this browser until you enable Studio sync.'} Download pieces you want to keep elsewhere.</p>
  <div class="row wrap">${btn('boards','Moodboards','folio')}${btn('print','Print chapter')}${link('world','Earlier chapters')}${link('journal','Journal archive')}</div>
- <a class="sig-entry" href="#year-in-art">Your year in art →</a><a class="sig-entry" href="#signature">Signature · ${data.vocabulary?.length||0} saved studies →</a><a class="sig-entry" href="#patterns">My patterns →</a><a class="sig-entry" href="#meaning">My visual language →</a><h2>Saved work</h2><div class="shelf">${saved.filter(x=>x.v).map(({p,v})=>card(v.image,p.title,'open:'+p.id,p.versions.length+' versions · '+p.day,'remove:'+p.id)).join('')}
- ${legacy.map(p=>card(p.image,p.title,'legacy:'+p.id,p.day)).join('')}
+ <a class="sig-entry" href="#year-in-art">Your year in art →</a>
+ <a class="sig-entry" href="#signature">Signature · ${data.vocabulary?.length||0} saved studies →</a><a class="sig-entry" href="#patterns">My patterns →</a><a class="sig-entry" href="#meaning">My visual language →</a><h2>Saved work</h2><div class="shelf">${saved.filter(x=>x.v).map(({p,v})=>card(v.image,p.title,'open:'+p.id,p.versions.length+' versions · '+p.day,'remove:'+p.id,'echoes:'+p.id)).join('')}
+ ${legacy.map(p=>card(p.image,p.title,'legacy:'+p.id,p.day,'',p.image?'legacyEchoes:'+p.id:'')).join('')}
  ${prior?.versions?.length?btn('prior','Import earlier reference session'):''}</div>
+ ${!saved.some(x=>x.v)&&!legacy.some(p=>p.image)?btn('echoDemo','Preview visual echoes with sample art','compare'):''}
  ${!saved.length&&!legacy.length?`<p>Save a piece from Studio to keep the image, its references and every revision together.</p>${btn('start','Open Studio')}`:''}
  <h2>Journal</h2><div class="shelf">${Object.entries(data.days).filter(([,e])=>e.note||e.saved).reverse().map(([date,e])=>card('',date,'entry:'+date,e.note||e.theme||'Today’s work','forget:'+date)).join('')||btn('day','Write about today','today')}</div>
  <h2>Bookmarks</h2>${data.pins.length?gallery(data.pins.map(i=>art[i])):btn('start','Browse inspiration')}</section>`;
@@ -849,6 +853,22 @@ async function act(command,force=false){
  case 'compare':comparing=!comparing;break;
  case 'version':selectVersion(s.versions.find(v=>v.id===key));return;
  case 'full':return modal('Artwork',`<img class="feature" src="${s.versions.find(v=>v.id===key).image}" alt="Enlarged artwork">`,true);
+ case 'echoDemo':
+  return showEchoes({work:art[0],earlier:art.slice(1),modal,dialog,esc});
+ case 'echoes':case 'legacyEchoes':{
+  let work,earlier;
+  if(op==='legacyEchoes'){
+   work=legacy.find(p=>String(p.id)===key);
+   if(!work)return;
+   earlier=legacy.filter(p=>p.image&&p.day&&p.day<work.day).sort((a,b)=>b.day.localeCompare(a.day));
+  }else{
+   const project=data.projects.find(p=>p.id===key);
+   if(!project)return;
+   work={title:project.title,day:project.day,image:projectImage(project)};
+   earlier=earlierWorks(data.projects,key);
+  }
+  return showEchoes({work,earlier,modal,dialog,esc,journal:()=>data.days[localDay()]?.note||''});
+ }
  case 'keep':return namePrompt('Save to Folio',s.title,'saved');
  case 'saved':s.title=$('#name').value.trim()||'Untitled';s.day=day;
  data.projects=[structuredClone(s),...data.projects.filter(p=>p.id!==s.id)];dialog.close();if(await flush())notice('Saved to Folio in this browser.');render();return;
@@ -1011,7 +1031,8 @@ window.addEventListener('pagehide',()=>{if(!volatile)flush()});
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){if(!volatile)flush();return}
  // Discovery is a live exploration. Only refresh date-dependent Today on return.
- if(route()==='today'&&location.hash!=='#discover')render();
+ const day=main.querySelector('[data-al-current]')?.dataset.alCurrent;
+ if((route()==='today'&&location.hash!=='#discover')||(day&&day!==localDay()))render();
 });
 async function start(){
  membershipContext(()=>data.link?.code||null);

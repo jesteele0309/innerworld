@@ -27,7 +27,7 @@ export function almanacView({root,data,esc,apply,sync,save}){
   const monthKey=day.slice(0,7),today=localDay()===day;
   const monthIndex=Number(day.slice(5,7))-1;
   const why=selected?'Your Inner Weather theme · '+reference.theme:atlas?'A match from your Artistic DNA Atlas':sign?'A reference for the '+sign.name+' study':'From your daily art selection';
-  root.innerHTML=`<section class="al">
+  root.innerHTML=`<section class="al" data-al-current="${today?day:''}">
    <div class="al-top"><a href="#today">← Today</a><a href="#year-in-art">Your year in art →</a></div>
    <div class="al-mast">
     <h1>Creative Almanac</h1>
@@ -40,7 +40,7 @@ export function almanacView({root,data,esc,apply,sync,save}){
    </div>
    <div class="al-spread">
     <figure>
-     <img src="${reference.image}" alt="${esc(reference.desc)}">
+     <button class="al-plate" data-act="look:${reference.i}" aria-label="View full study · ${esc(reference.title)}"><img src="${reference.image}" alt="${esc(reference.desc)}"><span aria-hidden="true">↗</span></button>
      <figcaption><span><em>${esc(reference.title)}</em> · ${esc(reference.type)}</span><span>Plate ${number(reference.i+1)}</span></figcaption>
      <div class="al-palette" role="group" aria-label="Suggested colors">${item.palette.map(hex=>`<button data-color="${hex}" aria-label="Copy ${hex}"><i style="background:${hex}"></i>${hex}</button>`).join('')}</div>
      <div class="al-small" id="al-copy" role="status">${sign?.name==='Pisces'?'Oxidized copper · Midnight indigo · Warm ivory':'Select a color to copy its hex code.'}</div>
@@ -69,7 +69,7 @@ export function almanacView({root,data,esc,apply,sync,save}){
      </div>
      <div class="row wrap"><button class="primary" id="al-apply">${data.s.active?'Add to current edit':'Add to Studio'} →</button>
       <button class="plain" id="al-reflect">Reflect ↓</button></div>
-     <p class="al-small">Adds visual instructions to your draft. No generation or credits. Drafts can sync and go to AI when you generate.</p>
+     <p class="al-small">Adds visual instructions to your draft. This step is free. Drafts can sync and go to AI when you generate.</p>
      <p id="al-error" role="alert"></p>
      <details><summary>Preview the visual brief</summary><p id="al-brief">${esc(item.brief)}</p></details>
     </article>
@@ -160,7 +160,8 @@ export function yearView({root,data,esc,sync,save}){
     <p class="al-small" id="al-private">Private to this browser. Clear the text to remove it.</p></div></div>
    ${works.length||entries.length?collection.map(({works,entries},i)=>works.length||entries.length?`
     <section class="al-month"><h2>${monthName(i)}</h2>
-     ${works.length?`<div class="shelf">${works.map(w=>`<button class="card" data-act="open:${esc(w.id)}"><img src="${esc(w.image)}" loading="lazy" alt=""><strong>${esc(w.title||'Untitled study')}</strong><span>${dateLabel(w.day)}</span></button>`).join('')}</div>`:''}
+     ${works.length?`<div class="shelf">${works.map(w=>`<div><button class="card" data-act="open:${esc(w.id)}"><img src="${esc(w.image)}" loading="lazy" alt=""><strong>${esc(w.title||'Untitled study')}</strong><span>${dateLabel(w.day)}</span></button>
+      ${data.projects.at(-1)?.id!==w.id?`<button class="plain al-echo" data-act="echoes:${esc(w.id)}">Find visual echoes →</button>`:''}</div>`).join('')}</div>`:''}
      ${entries.length?`<div class="row wrap al-entries">${entries.map(day=>`<button class="soft" data-act="entry:${day}">Journal · ${dateLabel(day)}</button>`).join('')}</div>`:''}
     </section>`:'' ).join(''):'<div class="al-empty"><p>No works or journal entries for this year yet.</p><a class="primary" href="#almanac">Try a daily ritual →</a></div>'}
   </section>`;
