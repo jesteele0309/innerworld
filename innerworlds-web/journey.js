@@ -1,3 +1,4 @@
+import {scopedCue} from './living.js';
 import {activeStandard,evidence as recipeEvidence} from './calibration.js';
 import {signals,chooseMove} from './companion.js';
 import {atlasPicks} from './atlas.js';
@@ -10,6 +11,7 @@ export const groups=[
  ['Make',[
   ['home','Home','Return to your work and a fresh idea','words'],
   ['studio','Studio','Upload references, generate, combine and edit','words'],
+  ['canvas','Living Canvas','Explore local studies, branches, recipes and private Ateliers','technique'],
   ['director','Art Director','Analyze references, critique an edit and protect areas','technique'],
   ['start','Visual choices','Build a first brief by choosing images','signature'],
   ['signature','Signature','Study a detail and find words for it','signature'],
@@ -77,9 +79,9 @@ export function proposal(data,day,mode=0,round=0){
  const opener=state.version?'Keep the subject intact.':state.text.trim()?'':ref?'Build from the main shapes of the reference.':pick.desc+'.';
  const qualities=[...new Set(touches.map(t=>t.replace(/[. ]+$/,'')))].filter(t=>t&&!cue.includes(t));
  const echo=qualities.length?'Carry through '+qualities.join(' · ')+'.':'';
- const recipe=activeStandard(data),test=recipe?recipeEvidence(data,recipe).idea:'';
+ const recipe=activeStandard(data),test=scopedCue(data)||(recipe?recipeEvidence(data,recipe).idea:'');
  const idea=[opener,cue,echo,mode===0?test:''].filter(Boolean).join(' ');
- const why=[mode===0&&test?'Your active recipe suggests a detail to test.':'',state.ongoing?'This direction builds on your current canvas.':match?'Your Atlas pairs this study with '+match.why+'.':
+ const why=[mode===0&&scopedCue(data)?'Your saved creative cue applies here.':mode===0&&test?'Your active recipe suggests a detail to test.':'',state.ongoing?'This direction builds on your current canvas.':match?'Your Atlas pairs this study with '+match.why+'.':
   manual?'This study follows the theme you chose in Today.':data.variations?.enabled===false?'Personalization is paused. This is a rotating study.':day.reasons.join(' '),evidence].filter(Boolean).join(' ');
  return {idea,why,pick,quality:mode===0?move.quality:mode===1?'Atmosphere':'Composition',exercise:move.exercise};
 }

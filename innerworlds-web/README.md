@@ -102,3 +102,11 @@ Save a named recipe or apply a specific revision to this project. Blend the two 
 Use Start a fresh review for a new vote. Amending a review counts the latest version of that vote once. A rejection alone carries no penalty. Only explicit marks contribute to the quality counts. Matching Validation Lab scores help identify what to check next, with protection below 4/5 first. Scores are subjective and comparisons may span different model settings. Custom studies never pool unrelated Lab scores.
 
 Temporary comparison files remain in page memory. Only the typed recipe fields, choices, identifiers and revision metadata join normal Studio storage and linked sync. Pause or forget from Your standard. AI suggestions can use the active direction when preferences permit. Opening the comparison does not request AI, alter payment settings or train a model.
+
+## Living Canvas
+
+Enter the opt-in board at #canvas from Studio, Folio or All tools. Direct previews local color, side lighting, grain, contrast and framing on an example, reference or active artwork. The written brief goes to Studio for review. Local adjustments use a downsampled preview and a full-size PNG on commit. Text alone cannot generate the preview. Compare uses a centered crop for differently shaped versions. Marked pixels require the original frame. Select an older version to create a sibling. The protected area belongs to the selected version.
+
+Mix lets each quality follow a reference reading, a saved recipe, a starter blend, or custom words. Apply a mix explicitly. Only the palette is simulated in the mixer. Review stores a weighted self-assessment, with separate approval checks. A saved cue can apply to this version, its project, or future work. The more specific cue wins. Personalization can be paused. Updating the Folio copy is a separate save.
+
+Ateliers group private projects. Search titles, media, dates, and stored palette codes. Save combinations of filters, including recipe and approval. Selected contact sheets are local artwork-only JPEG derivatives with sequence numbers. They include anything visible in the pixels. No invitations or publication, paid draft integration or automatic training is enabled. Studio retains its existing generation flows and cost labels.
