@@ -28,11 +28,11 @@ export async function checkOriginal(browser,port,width){
   }),'base64');
   await page.click('#og-sample');
   await page.fill('#og-key','test-only');
+  await page.fill('#og-seed','4294967296');
+  await page.click('#og-make');
+  await page.getByText(/Choose a seed/).waitFor();
+  assert.equal(jobs.length,0);
   await page.fill('#og-seed','99');
-  if(process.env.GITHUB_EVENT_NAME==='pull_request'&&width!==320){
-   const jpg=await page.screenshot({type:'jpeg',quality:63,fullPage:true});
-   for(const part of jpg.toString('base64').match(/.{1,4000}/g))console.log('iw151-'+width+' '+part);
-  }
   const prompt=await page.inputValue('#og-prompt');
   await page.click('#og-make');
   await page.getByText(/Check the code in Terminal/).waitFor();

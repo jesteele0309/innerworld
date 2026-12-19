@@ -4,6 +4,8 @@ import threading
 import unittest
 from unittest.mock import patch
 
+from pathlib import Path
+from render import generate
 from studio import HOST, LIVE, ENDPOINT, make_server
 
 
@@ -55,7 +57,7 @@ class StudioTests(unittest.TestCase):
     @patch('studio.generate')
     def test_invalid_or_busy(self, generate):
         for extra in [dict(seed=True), dict(seed=-1), dict(seed=2**32), dict(shape='big'),
-                      dict(prompt=' '), dict(prompt='a'*721), dict(image='ref'), dict(notes='private')]:
+                      dict(prompt=' '), dict(prompt='<lora:test:1>'), dict(prompt='a'*721), dict(image='ref'), dict(notes='private')]:
             job = dict(seed=99, shape='square', prompt='marble')
             job.update(extra)
             self.assertEqual(self.request(body=job)[0], 400)
@@ -65,3 +67,22 @@ class StudioTests(unittest.TestCase):
         generate.side_effect = OSError('private')
         self.assertEqual(self.request()[0], 503)
         self.assertFalse(self.server.busy.locked())
+
+    @patch('render.subprocess.run')
+    def test_private_inputs(self, run):
+        seen = []
+        job = dict(seed=3, shape='portrait', prompt='a cobalt rose')
+        def complete(cmd, **options):
+            directory = Path(options['cwd'])
+            seen.append(directory)
+            self.assertNotIn(job['prompt'], ' '.join(cmd))
+            self.assertIn('--disable-image-metadata', cmd)
+            text = (directory / 'words.txt').read_text()
+            self.assertTrue(text.startswith(job['prompt']))
+            self.assertEqual('--lora-model-dir' in cmd, '<lora:lcm:1>' in text)
+            (directory / 'study.png').write_bytes(
+                b'\x89PNG\r\n\x1a\n' + bytes(8) + bytes.fromhex('0000018000000200'))
+        run.side_effect = complete
+        for quick in (True, False):
+            self.assertTrue(generate(job, quick))
+            self.assertFalse(seen[-1].exists())

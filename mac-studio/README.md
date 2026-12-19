@@ -22,4 +22,16 @@ echo 'e9476a13728cd75d8279f6ec8bad753a66a1957ca375a1464dc63b37db6e3916  models/b
 sd/sd-cli -M convert -m models/base.safetensors -o models/studio.gguf --type q4_0 --convert-name --backend cpu -t 1
 ```
 
+## Faster drafts
+
+For the optional four-step profile, install the [SD 1.5 LCM adapter](https://huggingface.co/latent-consistency/lcm-lora-sdv1-5) inside local.
+
+```sh
+mkdir -p adapters
+curl -fL https://huggingface.co/latent-consistency/lcm-lora-sdv1-5/resolve/main/pytorch_lora_weights.safetensors -o adapters/lcm.safetensors
+echo '8f90d840e075ff588a58e22c6586e2ae9a6f7922996ee6649a7f01072333afe4  adapters/lcm.safetensors' | shasum -a 256 -c -
+```
+
+Open INNERWORLDS-Quick.command for the four-step profile or INNERWORLDS-Local.command for a 14-step study. Close the previous server before switching. The same seed will produce different results across profiles. The service processes one request at a time with two CPU threads and a 30-minute timeout.
+
 Run `../../local/env/bin/python -B -m unittest -v` from mac-studio for the service tests. The web browser suite intercepts all generation requests with synthetic local fixtures. No model, credentials, prompts or generated output are deployed.

@@ -87,16 +87,19 @@ class Studio(BaseHTTPRequestHandler):
         if not self.server.busy.acquire(blocking=False):
             return self.reply(409)
         try:
-            image = generate(job)
+            image = generate(job, quick=self.server.quick)
         except (ValueError, OSError, subprocess.SubprocessError):
-            return self.reply(503)
+            image = None
         finally:
             self.server.busy.release()
+        if image is None:
+            return self.reply(503)
         self.reply(200, image, 'image/png')
 
 
-def make_server(port=PORT):
+def make_server(port=PORT, quick=False):
     server = ThreadingHTTPServer((HOST, port), Studio)
+    server.quick = quick
     server.host = f'{HOST}:{server.server_port}'
     server.key = secrets.token_urlsafe(24)
     server.busy = threading.Lock()
@@ -104,7 +107,7 @@ def make_server(port=PORT):
 
 
 if __name__ == '__main__':
-    with make_server() as server:
+    with make_server(quick='--quick' in sys.argv) as server:
         url = 'http://' + server.host + '/#original'
         print('INNERWORLDS · From words\n' + url, flush=True)
         if '--no-open' not in sys.argv:

@@ -24,9 +24,9 @@ export function originalView({root,signal,valid,open,recipe}){
     <option value="portrait">Portrait · 3:4</option><option value="square">Square · 1:1</option><option value="landscape">Landscape · 4:3</option>
    </select></label><label>Seed <input id="og-seed" type="text" inputmode="numeric" maxlength="10" placeholder="Random" pattern="[0-9]{1,10}"></label></div>
    ${local?'<p>This local workspace has a separate Folio. Download the PNG to take it with you.</p>':
-   '<label for="og-key">Mac pairing code</label><input type="password" id="og-key" required autocomplete="off" maxlength="64" spellcheck="false"><p>Open INNERWORLDS-Local.command on your Mac. Paste the code from Terminal here, or use the local window it opens.</p>'}
+   '<label for="og-key">Mac pairing code</label><input type="password" id="og-key" required autocomplete="off" maxlength="64" spellcheck="false"><p>Open INNERWORLDS-Local.command on your Mac. Use the code from Terminal in this Mac’s browser, or use the local window it opens.</p>'}
    <button type="submit" id="og-make">Create on this Mac</button>
-   <p role="status" id="og-status">Only these words, format and seed go to the local model. No cloud fallback.</p>
+   <p role="status" id="og-status">Only the words, format and seed go to the local model. No cloud fallback.</p>
   </form>
  </div>
  <div class="og-proof"><figure><img src="art/study-0.webp" alt="" id="og-image"><figcaption>Studio collection · Example only</figcaption></figure>
@@ -50,12 +50,21 @@ export function originalView({root,signal,valid,open,recipe}){
   event.preventDefault();
   if(!valid()||busy)return;
   const job={prompt:words.value.trim(),shape:q('#og-format').value,seed:seed.value===''?crypto.getRandomValues(new Uint32Array(1))[0]:Number(seed.value)};
+  if(job.prompt.includes('<'))return say('Use plain text without angle brackets.');
   if(job.prompt.length<3)return say('Add a few more words first.');
   if(!Number.isInteger(job.seed)||job.seed<0||job.seed>4294967295)return say('Choose a seed from 0 to 4294967295 or leave it blank.');
   busy=true;edited();
   const controls=pane.querySelectorAll('button,input,textarea,select');
   controls.forEach(el=>el.disabled=true);
   say('Creating one image locally. This may take several minutes. Stay on this page.');
+  const start=Date.now(),button=q('#og-make');
+  const clock=setInterval(()=>{
+   const seconds=Math.floor((Date.now()-start)/1000);
+   button.textContent='Creating · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+  },1000);
+  const stop=()=>clearInterval(clock);
+  signal.addEventListener('abort',stop,{once:true});
+  if(matchMedia('(max-width: 760px)').matches)q('#og-status').scrollIntoView({block:'center'});
   const options={signal,credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'};
   try{
    let key=q('#og-key')?.value.trim();
@@ -89,6 +98,8 @@ export function originalView({root,signal,valid,open,recipe}){
   }catch{
    if(valid())say('Couldn’t create the image. Check that the Mac launcher is running and local connections are allowed, or use the window it opens. No credits used.');
   }finally{
+   stop();signal.removeEventListener('abort',stop);
+   button.textContent='Create on this Mac';
    busy=false;controls.forEach(el=>el.disabled=false);
   }
  };
