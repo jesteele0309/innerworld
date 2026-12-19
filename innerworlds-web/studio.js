@@ -1,3 +1,4 @@
+import {inspectArt} from './art-viewer.js';
 import {livingCanvas} from './canvas-view.js';
 import {scopedCue,checkBrief} from './living.js';
 import {calibrationView} from './calibration-view.js';
@@ -987,8 +988,7 @@ async function act(command,force=false){
   const image=main.querySelector('.iw-enlarge img');
   if(!image)return;
   const caption=main.querySelector('.ih-plate h2,.daily figcaption').textContent;
-  modal(caption,`<img class="iw-full-art" alt="${esc(image.alt)}" src="${esc(image.src)}">`,true);
-  dialog.classList.add('iw-viewer');return}
+  return inspectArt({modal,dialog,esc},caption,image.src,image.alt)}
  case 'companion':return companion(key==='idea');
  case 'day':go('today');return;
  case 'rememberDetail':{
@@ -1054,7 +1054,10 @@ async function act(command,force=false){
   version($('#frame').toDataURL('image/png'),'crop',s.change||'Reframed ×'+z,'Original pixels',{crop:{z,x,y}});dialog.close();break}
  case 'compare':comparing=!comparing;break;
  case 'version':selectVersion(s.versions.find(v=>v.id===key));return;
- case 'full':return modal('Artwork',`<img class="feature" src="${s.versions.find(v=>v.id===key).image}" alt="Enlarged artwork">`,true);
+ case 'full':{
+  const work=s.versions.find(v=>v.id===key);
+  if(work)return inspectArt({modal,dialog,esc},s.title||'Artwork',work.image,work.label||'Studio artwork');
+  return}
  case 'echoDemo':
   return showEchoes({work:art[0],earlier:art.slice(1),modal,dialog,esc});
  case 'echoes':case 'legacyEchoes':{

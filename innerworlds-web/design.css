@@ -77,10 +77,17 @@ dialog:has(.iw-directory){max-width:min(94vw,710px)}
 .iw-enlarge>span{position:absolute;right:12px;bottom:12px;background:var(--sheet);color:var(--ink);width:36px;height:36px;display:grid;place-items:center;font-size:1.45rem;border-radius:50%}
 .iw-enlarge:hover span{color:white;background:var(--ink)}
 dialog.wide.iw-viewer{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border-radius:0;background:#122327;color:white;padding:12px 3vw 24px}
-.iw-viewer[open]{display:grid;grid-template-rows:auto minmax(0,1fr);gap:12px}
+.iw-viewer[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:12px}
 .iw-viewer #dialogTitle{font:500 1.6rem/1.1 var(--book);max-width:80%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.iw-viewer button:hover{color:var(--ink)}
-.iw-full-art{width:100%;height:100%;object-fit:contain}
+.iw-viewer{--ring:#ffdb9f}
+.iw-viewer button{min-width:44px;min-height:44px;border-radius:50%}
+.iw-viewer button:is(:hover,[aria-pressed=true]){color:#122327;background:var(--sheet)}
+.iw-window{overflow:auto;overscroll-behavior:contain;display:flex;min-height:0;min-width:0}
+.iw-full-art{display:block;flex:none;margin:auto;max-width:none;object-fit:contain}
+.iw-scale{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.875rem;padding-bottom:env(safe-area-inset-bottom)}
+.iw-scale .row{flex:none;gap:4px}
+.iw-scale span{overflow-wrap:anywhere}
+@media(max-height:410px){dialog.wide.iw-viewer{gap:4px;padding-block:4px}}
 .ih-plate figcaption{margin-top:18px;text-align:left}
 .ih-plate h2{color:var(--ink);font-size:clamp(2rem,3vw,3rem)}
 #ih-swatches i{width:clamp(24px,2.7vw,44px)}

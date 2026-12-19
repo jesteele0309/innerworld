@@ -25,3 +25,11 @@ test('tool search works across groups with unordered words, aliases and no match
  assert.deepEqual(findTools('offline palette'),['canvas']);
  assert.deepEqual(findTools('zzzzzzzz'),[]);
 });
+
+test('private collections are direct destinations, with no content in directory search',()=>{
+ for(const term of ['journal','diary','private reflections','journal entries'])
+  assert.deepEqual(findTools(term,'Make'),['journal']);
+ for(const term of ['bookmark','favorites','pinned','saved references'])
+  assert.deepEqual(findTools(term,'Explore'),['bookmarks']);
+ assert.deepEqual(findTools('private ochre sketch'),[]);
+});
