@@ -1,25 +1,6 @@
 import assert from 'node:assert/strict';
 
 export async function checkDesign(browser,port,width){
- // Temporary PR review, in a separate empty browser context with bundled studies only.
- if(width===390&&process.env.GITHUB_EVENT_NAME==='pull_request'){
-  const proof=await browser.newPage({viewport:{width,height:860},deviceScaleFactor:width<700?.82:.56,reducedMotion:'reduce'});
-  await proof.route('**/*',r=>{
-   const u=new URL(r.request().url());
-   return u.origin==='http://127.0.0.1:'+port&&!u.pathname.startsWith('/api/')?r.continue():r.abort();
-  });
-  try{
-   for(const view of ['home']){
-    if(view==='viewer')await proof.locator('.iw-enlarge').click();
-    else await proof.goto('http://127.0.0.1:'+port+'/#'+view);
-    await proof.waitForTimeout(350);
-    await proof.evaluate(async()=>{await document.fonts.ready;scrollTo(0,0)});
-    if(view==='viewer')await proof.locator('[data-scale="2"]').click();
-    const bytes=await proof.screenshot({type:'jpeg',quality:68});
-    for(const chunk of bytes.toString('base64').match(/.{1,4000}/g))console.log('p14-'+width+'-'+view+' '+chunk);
-   }
-  }finally{await proof.close()}
- }
  const page=await browser.newPage({viewport:{width,height:830},hasTouch:width<700,reducedMotion:'reduce'});
  const errors=[],paid=[];
  page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
@@ -42,6 +23,17 @@ export async function checkDesign(browser,port,width){
   await page.goto('http://127.0.0.1:'+port+'/#home');
   await el('#ih-palette').waitFor();await fit('Home');
   assert.equal(await el('header nav a:visible').count(),5);
+  if(width<700){
+   const plateTop=()=>el('#ih-image').evaluate(img=>Math.round(img.getBoundingClientRect().top+scrollY));
+   const before=await plateTop(),input=el('#ih-input');
+   await input.fill('A local study');
+   assert.equal(await plateTop(),before,'typing must not shift the artwork');
+   await input.fill('');
+   const start=el('#ih-visual');
+   await start.evaluate(a=>a.scrollIntoView({block:'center'}));
+   const action=await start.boundingBox(),nav=await el('header nav').boundingBox();
+   assert.ok(action.y>=0&&action.y+action.height<=nav.y,'Start with images clears mobile navigation');
+  }
   const open=el('.iw-enlarge');
   await open.press('Enter');await el('.iw-viewer[open] img').waitFor();
   assert.equal(await el('.iw-viewer img').getAttribute('src'),await el('#ih-image').evaluate(i=>i.src));

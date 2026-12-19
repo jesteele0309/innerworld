@@ -272,13 +272,13 @@ main :is(.dna,.vs,.al,.signature,.bc,.adr,.cq) :where(textarea,input[type=text])
  .ih-pad .ih-actions{column-gap:9px}
  /* Leave the first actions clear of the fixed bottom bar on phones. */
  .iw-home .ih-date{padding-block:8px}
- .iw-home:has(#ih-visual:not([hidden])) .ih-date{display:none}
- .iw-home:has(#ih-visual:not([hidden])) .ih-spread{border-top:0;padding-top:10px}
- .iw-home:has(#ih-visual:not([hidden])) .ih-work{display:flex;flex-direction:column}
- .ih-work:has(#ih-visual:not([hidden])) .ih-start{order:1;margin:10px 0 0}
- .ih-work:has(#ih-visual:not([hidden])) #ih-help{order:2}
- .ih-work:has(#ih-visual:not([hidden])) :is(#ih-status,details){order:3}
- .iw-home:has(#ih-visual:not([hidden])) .ih-mat .iw-enlarge img{
+ .iw-home:has(#ih-visual) .ih-date{display:none}
+ .iw-home:has(#ih-visual) .ih-spread{border-top:0;padding-top:10px}
+ .iw-home:has(#ih-visual) .ih-work{display:flex;flex-direction:column}
+ .ih-work:has(#ih-visual) .ih-start{order:1;margin:10px 0 0}
+ .ih-work:has(#ih-visual) #ih-help{order:2}
+ .ih-work:has(#ih-visual) :is(#ih-status,details){order:3}
+ .iw-home:has(#ih-visual) .ih-mat .iw-enlarge img{
   max-height:clamp(185px,calc(100svh - 610px - env(safe-area-inset-bottom)),min(30dvh,310px))
  }
  .iw-home:has(#ih-resume) .ih-work{display:contents}
