@@ -1,0 +1,20 @@
+.original{max-width:1330px;margin:auto;padding:clamp(24px,4vw,64px) var(--pad) 110px;display:grid;grid-template-columns:minmax(0, .86fr) minmax(0,1.16fr);gap:clamp(28px,6vw,94px);align-items:center}
+.original small,.original figcaption{font-size:.78rem;letter-spacing:.1em;color:var(--muted)}
+.original small{text-transform:uppercase}
+.original h1{font:500 clamp(3.25rem,6.4vw,6rem)/1 var(--book);letter-spacing:-.045em;margin:12px 0}
+.original form{margin-top:26px}
+.original label{display:block;font-size:.9rem;font-weight:550;min-width:0}
+.original :is(input,textarea,select){display:block;border:1px solid var(--muted);border-radius:5px;background:var(--paper);color:var(--ink);width:100%;margin:7px 0;padding:11px;min-height:46px;line-height:1.45;font-family:inherit;font-size:1rem;font-weight:400}
+.original textarea{resize:vertical;min-height:126px;line-height:1.5}
+.original :is(input,textarea)::placeholder{opacity:1;color:var(--muted)}
+.original .og-settings{display:grid;grid-template-columns:1.3fr 1fr;gap:14px;margin:12px 0}
+.original :is(a,button){min-height:44px;justify-content:center;font-weight:500;text-decoration:underline;text-underline-offset:4px;font-size:.9rem;white-space:normal}
+.og-ideas,#og-actions:not([hidden]){display:flex;align-items:center;gap:0 18px;flex-wrap:wrap}
+.original form p{color:var(--muted);font-size:.875rem;margin:10px 0}
+#og-make{display:flex;width:100%;background:var(--ink);color:var(--paper);text-decoration:none;border-radius:5px;padding:15px;margin-top:20px;font-size:1rem}
+.og-proof{min-width:0}
+.og-proof figure{padding:clamp(14px,2.4vw,44px);background:var(--mount);text-align:center}
+.og-proof img{width:100%;display:block;height:clamp(330px,56vh,680px);object-fit:cover}
+.og-proof figcaption{padding-top:16px}
+#og-actions:not([hidden]){justify-content:space-between;margin:10px 0}
+@media(max-width:760px){.original{grid-template-columns:minmax(0,1fr);padding-inline:20px;gap:20px}.og-proof img{height: min(110vw,58vh)}.original .og-settings{grid-template-columns:minmax(152px,1.4fr) minmax(82px,1fr);gap:8px}.og-proof{scroll-margin-bottom:100px}}

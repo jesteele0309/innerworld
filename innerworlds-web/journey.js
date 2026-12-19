@@ -11,6 +11,7 @@ export const groups=[
  ['Make',[
   ['home','Home','Return to your work and a fresh idea','words'],
   ['studio','Studio','Upload references, generate, combine and edit','words'],
+  ['original','From words','Create an original image on this Mac','words'],
   ['canvas','Living Canvas','Explore local studies, branches, recipes and private Ateliers','technique'],
   ['director','Art Director','Analyze references, critique an edit and protect areas','technique'],
   ['start','Visual choices','Build a first brief by choosing images','signature'],
