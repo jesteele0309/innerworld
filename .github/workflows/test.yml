@@ -12,6 +12,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Validate development intelligence system
+        run: python3 -B tools/development/check-kit.py
+
       - name: Syntax-check every module
         run: |
           for file in src/*.js src/views/*.js server.js tests/*.mjs; do
