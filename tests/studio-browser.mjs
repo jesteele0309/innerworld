@@ -27,6 +27,7 @@ export async function checkStudio(browser){
  cloud=cloudStore('http://127.0.0.1:'+server.address().port);
  try{
  for(const width of [390,1366])await checkAlmanac(browser,server.address().port,width);
+ for(const width of [390,1366])await checkFolioMap(browser,server.address().port,width);
  for(const width of [390,1366])await checkCalendar(browser,server.address().port,width);
  for(const width of [390,1366])await checkLanguage(browser,server.address().port,width);
  for(const width of [390,1366]){
@@ -1273,5 +1274,28 @@ async function checkCalendar(browser,port,width){
   await el('nav a[href="#atlas"]').click();await el('#dna-live').waitFor();assert.equal(await el('.dna-chip').count(),0);
   assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
   console.log('Birthday calendar, leap day, optional month and day, feedback, Atlas, Companion and removal passed at '+width);
+ }finally{await page.close()}
+}
+
+async function checkFolioMap(browser,port,width){
+ const page=await browser.newPage({viewport:{width,height:844},hasTouch:width===390});
+ try{
+  await page.goto('http://127.0.0.1:'+port+'/#folio');
+  await page.getByRole('link',{name:'Explore Folio map'}).click();
+  await page.locator('.fm-piece').first().waitFor();
+  assert.equal(await page.locator('.fm-piece').count(),12);
+  const scale=()=>page.locator('.fm-plane').evaluate(el=>new DOMMatrix(getComputedStyle(el).transform).a);
+  const initial=await scale();
+  await page.locator('.fm-tag').first().click();
+  assert.ok(await scale()>initial);
+  const zoomed=await scale();
+  const choice=page.locator('.fm-choose');
+  await choice.selectOption({label:'In the Blood · Sample artwork'});
+  await page.locator('.echo-grid figure').first().waitFor();
+  assert.equal(await page.locator('.echo-grid figure').count(),4);
+  await page.getByRole('button',{name:'Close',exact:true}).click();
+  assert.equal(await scale(),zoomed);
+  await page.getByRole('button',{name:'Fit whole map'}).click();
+  assert.ok(Math.abs(await scale()-initial)<.01);
  }finally{await page.close()}
 }

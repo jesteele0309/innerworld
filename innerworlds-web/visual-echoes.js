@@ -11,7 +11,7 @@ export function earlierWorks(projects, selectedId) {
   })).filter(work => work.id !== selectedId && work.image);
 }
 
-function localImage(source) {
+export function localImage(source) {
   return typeof source === 'string' && (
     /^data:image\/(?:jpeg|png|webp|avif);base64,/i.test(source) ||
     /^art\/study-\d+\.webp$/.test(source) ||
@@ -34,13 +34,16 @@ export function compareAppearance(anchor, other) {
   return {distance, shared: shared.slice(0, 2)};
 }
 
-export async function showEchoes({work, earlier, modal, dialog, esc, journal}) {
+export async function showEchoes({work, earlier, modal, dialog, esc, journal, wholeMap = false}) {
   modal('Visual echoes', '<section class="echo-view"><p role="status">Comparing saved artwork on this device…</p></section>', true);
   const view = dialog.querySelector('.echo-view');
   const current = () => dialog.open && view.isConnected;
   const status = view.querySelector('[role="status"]');
   if (!earlier.length) {
-    status.textContent = 'This work has no earlier saved images to compare. Open a newer work after saving another piece.';
+    status.textContent = wholeMap ? 'Save another image to see a visual echo beside this piece.' : 'This work has no earlier saved images to compare. Open a newer work after saving another piece.';
+    if (wholeMap && localImage(work.image)) {
+      view.insertAdjacentHTML('beforeend', `<figure><img class="feature" src="${esc(work.image)}" alt="${esc(work.title)}"><figcaption>${esc(work.title)}</figcaption></figure>`);
+    }
     return;
   }
   async function read(source) {
@@ -48,14 +51,14 @@ export async function showEchoes({work, earlier, modal, dialog, esc, journal}) {
     return describeImage(await photo(source));
   }
   let anchor;
-  try { anchor = await read(work.image); }
+  try { anchor = work.stats ?? await read(work.image); }
   catch { status.textContent = 'This saved image could not be read on this device.'; return; }
 
   const matches = [];
   for (const candidate of earlier) {
     if (!current()) return;
     let sample;
-    try { sample = await read(candidate.image); } catch { continue; }
+    try { sample = candidate.stats ?? await read(candidate.image); } catch { continue; }
     matches.push({work: candidate, ...compareAppearance(anchor, sample)});
   }
   if (!current()) return;
@@ -70,10 +73,10 @@ export async function showEchoes({work, earlier, modal, dialog, esc, journal}) {
     <figcaption><small>${esc(label)}</small><strong>${esc(piece.title || 'Untitled')}</strong>
       <span>${esc(piece.day || '')}</span>${traits ? `<p>${esc(traits)}</p>` : ''}</figcaption></figure>`;
   const sampleMode = !journal;
-  view.innerHTML = `<p role="status">Closest visual matches among ${matches.length} ${sampleMode ? 'sample' : 'earlier'} ${matches.length === 1 ? 'work' : 'works'} compared on this device.</p>
+  view.innerHTML = `<p role="status">Closest visual matches among ${matches.length} ${sampleMode ? 'sample' : wholeMap ? 'other mapped' : 'earlier'} ${matches.length === 1 ? 'work' : 'works'} compared on this device.</p>
     <div class="echo-grid">${figure(work, sampleMode ? 'Sample artwork' : 'Selected work', '')}${best.map(match =>
-      figure(match.work, sampleMode ? 'Sample artwork' : 'Earlier work', match.shared.length ? match.shared.join(' · ') : '')
+      figure(match.work, sampleMode ? 'Sample artwork' : wholeMap ? match.work.source || 'Mapped work' : 'Earlier work', match.shared.length ? match.shared.join(' · ') : '')
     ).join('')}</div>
     ${sampleMode ? '' : `<details><summary>Reflect in today’s journal</summary><label>What catches your eye across these works?
-      <textarea id="journal" maxlength="4000" placeholder="Write privately…">${esc(journal())}</textarea></label></details>`}`;
+      <textarea id="echo-journal" maxlength="4000" placeholder="Write privately…">${esc(journal())}</textarea></label></details>`}`;
 }
