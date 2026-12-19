@@ -588,7 +588,7 @@ function render(){
     if(!parent)s.intent=s.draft;
     version(image,'Import','Imported artwork','Imported');await finish();
    },
-   commit:async({src,image,area,preserved,settings,colors,label,demo})=>{
+   commit:async({src,image,area,preserved,settings,colors,label,demo,draft})=>{
     if(!valid())return;
     const words=parent?s.change:s.draft;
     if(!parent){
@@ -598,8 +598,8 @@ function render(){
     const prior=active();rememberBranch(s);
     const originalDraft=s.branchDrafts[prior.id];
     if(settings.frame!=='original')s.aspect=settings.frame;
-    version(image,'edit',label,'Local · Living Canvas',{canvasColors:colors,canvasLabel:label,
-     treatment:settings,requestedChange:words,prompt:'Local treatment · '+label,...(area?{area,preserved}:{})});
+    version(image,'edit',label,draft?'Local · Neural surface':'Local · Living Canvas',{canvasColors:colors,canvasLabel:label,
+     ...(draft?{draftRecipe:draft}:{}),treatment:settings,requestedChange:words,prompt:(draft?'Local draft · ':'Local treatment · ')+label,...(area?{area,preserved}:{})});
     s.branchDrafts[prior.id]=originalDraft;
     if(prior.canvasSettings)delete prior.canvasSettings;
     s.change=parent?words:'';await finish();

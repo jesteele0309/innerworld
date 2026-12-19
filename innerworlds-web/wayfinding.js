@@ -12,7 +12,7 @@ export function currentSection(id){
 }
 const aliases={
  studio:'make generate draw photos upload picture prompts',
- canvas:'branch collage variations palette mix sketchbook offline',
+ canvas:'drafts draft final finish neural surface texture protected preview branch collage variations palette mix sketchbook offline',
  start:'onboarding no words pictures inspiration',
  signature:'learn style vocabulary',
  director:'mask feedback critique protect details',

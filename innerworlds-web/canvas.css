@@ -92,3 +92,24 @@
  .lc-caption{margin:0}
  .lc #lc-status:empty{display:none}
 }
+
+/* Drafts share the large canvas, zoom and split view. */
+.gd-entry{border-block:1px solid var(--edge);padding:4px 0 12px}
+.gd-entry summary,.gd-blend summary{padding:12px 0;color:var(--clay);font-size:.9rem}
+.gd-title,.gd-adjust,.gd-list{display:grid;align-items:center;gap:8px}
+.gd-title{grid-template-columns:1fr auto}
+.gd-title h2{margin:12px 0}
+.gd-list{grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0;align-items:stretch}
+.lc .gd-list button{display:flex;flex-direction:column;justify-content:flex-start;gap:7px;border:2px solid transparent;padding:4px 4px 8px;font-size:.84rem;overflow-wrap:anywhere}
+.gd-list button[aria-pressed=true]{border-color:var(--clay);background:var(--sand)}
+.gd-list canvas{width:100%;aspect-ratio:4/5;object-fit:contain;height:auto;background:var(--mount)}
+.gd-adjust{grid-template-columns:auto minmax(0,1fr) 64px}
+.lc .gd-adjust label{margin:0}
+.lc #gd-number{width:100%;min-height:44px;padding:4px;background:transparent;border:1px solid var(--edge);color:inherit;font-size:1rem}
+.gd-adjust input{width:100%}
+.gd-context{font-size:.88rem;padding-block:12px;border-top:1px solid var(--edge);overflow-wrap:anywhere}
+.gd-tools{gap:4px 16px}
+.gd-tools button,.gd-title button{color:var(--clay);text-decoration:underline}
+#gd-status:not(:empty){padding-block:12px}
+#gd-confirm{width:20px;height:20px;vertical-align:middle}
+.iw-contrast .gd-list button[aria-pressed=true]{border-color:currentColor}
