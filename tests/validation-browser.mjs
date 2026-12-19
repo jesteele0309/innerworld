@@ -51,9 +51,14 @@ export async function checkValidation(browser,port,width){
   assert.deepEqual(calls,[]);
   const raw=await page.evaluate(async()=>JSON.stringify((await (await import('/storage.js')).load()).validation));
   assert.doesNotMatch(raw,/data:image|silhouette|\.webp|safetensors/);
-  await el('[data-delete]').click();await page.reload();await el('#vl-demo').waitFor();
+  await el('[data-delete]').click();
+  await el('#vl-status').filter({hasText:'Review deleted.'}).waitFor();
+  await page.reload();await el('#vl-demo').waitFor();
   assert.equal(await el('#vl-history details').count(),0);
   if(width>800){
+   // Seed on a neutral document so Studio's pagehide save cannot replace this fixture.
+   await page.route('**/fixture.html',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Fixture</title>'}));
+   await page.goto(new URL('/fixture.html',url).href);
    outputs=await page.evaluate(async()=>{
     const disk=await import('/storage.js'),data=await disk.load();
     const id='validation-test-123';
@@ -62,7 +67,7 @@ export async function checkValidation(browser,port,width){
     const {resize}=await import('/engine.js');
     return Promise.all([3,4].map(i=>resize('art/study-'+i+'.webp')));
    });
-   await page.reload();await el('#vl-source').selectOption('flux');
+   await page.goto(url);await el('#vl-source').selectOption('flux');
    await el('#vl-ref').setInputFiles(file(0));await el('#vl-seed').fill('74');
    await el('.vl .fal-key').fill('test:key');await el('#vl-start').click();
    assert.equal(calls.length,0);
