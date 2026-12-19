@@ -52,3 +52,13 @@ for(const mode of ['hold','inside'])test('final composite protects '+mode+' pixe
  plan.settings.frame='square';
  assert.throws(()=>develop(source,w,h,plan,colors,surface,area));
 });
+test('a single treatment can be isolated without adding the other lanes',()=>{
+ const t={warmth:12,light:-16,tone:9,frame:'original'};
+ const plan=draftPlan(t,'cool linen, light from right',[3,3,2],82);
+ assert.equal(plan.settings.warmth,12);
+ assert.equal(plan.settings.light,-16);
+ assert.equal(plan.settings.tone,9);
+ assert.ok(plan.amount>0);
+ const none=draftPlan({},'warm',[3,3,3],75);
+ assert.deepEqual(develop(source,w,h,none,colors,undefined,null).pixels,source);
+});

@@ -78,7 +78,7 @@ export function sampleSurface(table,p,w,h,seed){
 
 export const looks=['Glaze','Raking light','Dry brush'];
 export function draftPlan(settings,words,choices,strength){
- if(!Array.isArray(choices)||choices.length!==3||!Array.from(choices).every(x=>[0,1,2].includes(x))||
+ if(!Array.isArray(choices)||choices.length!==3||!Array.from(choices).every(x=>[0,1,2,3].includes(x))||
   !Number.isInteger(strength)||strength<0||strength>100)throw Error('Review the draft settings.');
  const [color,light,texture]=choices,s=strength/100;
  const t=tuning(settings),has=re=>re.test(words.toLowerCase());
@@ -86,18 +86,18 @@ export function draftPlan(settings,words,choices,strength){
  const side=has(/\bleft\b/)?-1:has(/\bright\b/)?1:0;
  const grain=has(/\b(smooth|silk|polished)\b/)?.35:has(/\b(linen|rough|grain|canvas|textured)\b/)?1.4:1;
  const adjust=(v,d,min,max)=>clamp(Math.round(v+d*s),min,max);
- return {settings:{...t,warmth:adjust(t.warmth,warm+[14,-19,4][color],-100,100),
-  tone:adjust(t.tone,[24,44,68][color],0,100),
-  light:adjust(t.light,side?side*[14,68,36][light]:[-14,68,-36][light],-100,100),
-  contrast:adjust(t.contrast,[-8,24,10][light],-70,70)},
-  amount:s*grain*[.38,.89,1.65][texture],texture};
+ return {settings:{...t,warmth:color===3?t.warmth:adjust(t.warmth,warm+[14,-19,4][color],-100,100),
+  tone:color===3?t.tone:adjust(t.tone,[24,44,68][color],0,100),
+  light:light===3?t.light:adjust(t.light,side?side*[14,68,36][light]:[-14,68,-36][light],-100,100),
+  contrast:light===3?t.contrast:adjust(t.contrast,[-8,24,10][light],-70,70)},
+  amount:s*grain*[.38,.89,1.65,0][texture],texture};
 }
 
 export function develop(p,w,h,plan,colors,surface,area){
  // Composite last so neither the new surface nor the grade can cross a lock.
  if(area&&plan.settings.frame!=='original')throw Error('Keep the original frame for protected areas.');
  const {pixels}=grade(p,w,h,plan.settings,colors,null);
- for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+ if(plan.amount)for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
   const k=Math.floor(y*surface.h/h)*surface.w+Math.floor(x*surface.w/w);
   const d=surface.values[k]*plan.amount;
   for(let j=i;j<i+3;j++)pixels[j]+=d;

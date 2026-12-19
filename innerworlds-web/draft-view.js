@@ -11,7 +11,7 @@ export const draftEntry=`<div class="gd-entry">
 export function draftRoom({q,tab,live,run,commit,readArea,s,src,demo,field,settings,context,layout,esc,compareMode}){
  const panel=q('#gd-panel'),main=q('#lc-art'),start=q('#gd-start');
  let batch,choice=[0,0,0],strength=72,seed=1,material=-1;
- const select=(label,i)=>`<label>${label}<select data-part="${i}">${looks.map((name,k)=>`<option value="${k}">${'ABC'[k]} · ${name}</option>`).join('')}</select></label>`;
+ const select=(label,i)=>`<label>${label}<select data-part="${i}">${looks.map((name,k)=>`<option value="${k}">${'ABC'[k]} · ${name}</option>`).join('')}<option value="3">No added treatment</option></select></label>`;
  panel.innerHTML=`<div class="gd-title"><h2>Drafts</h2><button id="gd-back">← Brief</button></div>
  <p id="gd-note"></p>
  <div class="gd-list" role="group" aria-label="Select a draft">${looks.map((name,i)=>`<button data-draft="${i}"><canvas aria-hidden="true"></canvas><span>${'ABC'[i]} · ${name}</span></button>`).join('')}</div>
@@ -54,7 +54,7 @@ export function draftRoom({q,tab,live,run,commit,readArea,s,src,demo,field,setti
   batch.final=null;note('');
   q('#gd-confirm').checked=false;q('#gd-finish').disabled=true;q('#gd-check').hidden=true;q('#gd-review').hidden=false;
   const plan=draftPlan(settings,s[field],choice,strength);
-  const label=choice.map(x=>'ABC'[x]).join(' · ');
+  const label=choice.map(x=>'ABC'[x]||'–').join(' · ');
   const frame=full?readFrame(batch.source,settings.frame):batch.small;
   const preserved=render(main,frame,plan);
   layout();
@@ -62,6 +62,9 @@ export function draftRoom({q,tab,live,run,commit,readArea,s,src,demo,field,setti
   q('#gd-note').textContent='Color, light, surface · '+label+' · On device';
   parts.forEach((p,i)=>p.value=choice[i]);
   tiles.forEach((b,i)=>b.setAttribute('aria-pressed',String(choice.every(j=>i===j))));
+  q('#gd-review').disabled=choice.every(n=>n===3);
+  q('#gd-resample').disabled=choice[2]===3;
+  if(q('#gd-review').disabled)note('Choose at least one treatment to review.');
   if(full){
    const image=main.toDataURL('image/png');
    if(!image.startsWith('data:image/png;base64,'))throw Error('Unable to prepare the final. Your original is unchanged.');
@@ -83,7 +86,7 @@ export function draftRoom({q,tab,live,run,commit,readArea,s,src,demo,field,setti
   thumbnails();draw();
  }
  function thumbnails(){
-  tiles.forEach((b,i)=>render(b.querySelector('canvas'),batch.small,draftPlan(settings,s[field],[i,i,i],strength)));
+  tiles.forEach((b,i)=>render(b.querySelector('canvas'),batch.thumb,draftPlan(settings,s[field],[i,i,i],strength)));
  }
  async function build(){
   clear();note('');
@@ -98,14 +101,14 @@ export function draftRoom({q,tab,live,run,commit,readArea,s,src,demo,field,setti
   const sample=material<0?small:readFrame(await photo(s.refs[material].image),'original',512);
   if(!live()||key!==fingerprint())return;
   const model=fitSurface(sample.data,sample.width,sample.height);
-  batch={key,source:image,small,model,area,colors:[...colors]};
-  q('.gd-context').textContent=[recipe?'Palette · '+recipe:'',s.keep?'Keep · '+s.keep:'',
-   area?area.boxes.length+' marked areas · '+(area.mode==='inside'?'edit inside only':'preserve inside'):'Only marked areas lock pixels.'].filter(Boolean).join(' · ');
+  batch={key,source:image,small,thumb:readFrame(image,settings.frame,180),model,area,colors:[...colors]};
+  q('.gd-context').textContent=[recipe?'Palette · '+recipe:'',s.keep?'Protected details · '+s.keep:'',
+   area?area.boxes.length+(area.boxes.length===1?' marked area · ':' marked areas · ')+(area.mode==='inside'?'edit inside only':'preserve inside'):'Only marked areas lock pixels.'].filter(Boolean).join(' · ');
   q('#gd-review').disabled=false;
   tab('drafts');compareMode(false);safely(samples);
  }
  start.onclick=()=>run(build).then(()=>{
-  if(current()){tiles[choice[0]].focus({preventScroll:true});panel.scrollIntoView({block:'nearest'})}
+  if(current()){(tiles[choice[0]]||q('#gd-back')).focus({preventScroll:true});panel.scrollIntoView({block:'nearest'})}
  });
  const exit=k=>{clear();compareMode(false);tab(k)};
  q('#gd-back').onclick=()=>exit('direct');

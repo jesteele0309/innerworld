@@ -37,10 +37,10 @@ export function livingCanvas({root,data,save,esc,go,request,valid,signal,commit,
  const active=activeStandard(data);
  const saved=standards(data.standards);
  let recipe=active,work=structuredClone(active||{...blankMix('custom'),name:'Studio mix'});
- const tag=v?'V'+(idx+1):demo?'Example · Ivory Horse':'Reference 1';
+ const tag=v?'V'+(idx+1)+(v.draftRecipe?' · Final':''):demo?'Example · Ivory Horse':'Reference 1';
  const steps=Object.entries(tabs).map(([key,label])=>`<button type="button" data-tab="${key}" aria-pressed="false" aria-controls="lc-${key}-panel">${label}</button>`).join('');
  el.innerHTML=`<div class="lc-head"><div><small>Studio &nbsp; / &nbsp; ${tag}</small><h1>Living Canvas</h1></div>
-  <div class="lc-row"><a href="#studio">Studio</a><button id="lc-focus" class="soft" aria-pressed="false">Focus</button>
+  <div class="lc-row"><a href="#studio">Studio</a>${v?.draftRecipe?'<button class="soft" data-act="download">Download PNG</button>':''}<button id="lc-focus" class="soft" aria-pressed="false">Focus</button>
   <button class="primary" id="lc-save">Save to Folio</button></div></div>
  <div class="lc-space">
   <div class="lc-work">

@@ -26,17 +26,14 @@ export async function checkDrafts(browser,port,width){
   await click('#gd-start');await el('[data-draft="0"]').waitFor();await fit();
   const a=await image();await click('[data-draft="1"]');assert.ok(a!==await image());
   await click('.gd-blend summary');
+  for(const i of [0,1,2])await el('[data-part="'+i+'"]').selectOption('3');
+  assert.ok(await el('#gd-review').isDisabled());
+  await el('[data-part="1"]').selectOption('1');
   await el('[data-part="0"]').selectOption('0');await el('[data-part="2"]').selectOption('2');
   await el('#gd-number').fill('81');await el('#gd-number').press('Tab');
   assert.match(await el('#gd-note').textContent(),/A · B · C/);
   const first=await image();await click('#gd-resample');assert.ok(first!==await image());
   await click('.gd-blend summary');await fit();
-  if(process.env.GITHUB_EVENT_NAME==='pull_request'&&width!==320){
-   await page.evaluate(()=>scrollTo(0,0));
-   if(width===390)await el('#gd-panel').evaluate(p=>scrollBy(0,p.getBoundingClientRect().top-innerHeight*.43));
-   const jpg=await page.screenshot({type:'jpeg',quality:71});
-   for(const part of jpg.toString('base64').match(/.{1,4000}/g))console.log('p15-'+width+' '+part);
-  }
   await click('#gd-review');assert.ok(await el('#gd-finish').isDisabled());
   await el('#gd-confirm').check();await click('[data-draft="2"]');
   assert.ok(await el('#gd-check').isHidden());
@@ -46,7 +43,11 @@ export async function checkDrafts(browser,port,width){
   await el('#gd-confirm').check();await click('#gd-finish');
   await el('[data-branch="1"][aria-pressed=true]').waitFor();
   assert.equal(await el('[data-branch="1"] img').getAttribute('src')===approved,true);
+  const [download]=await Promise.all([page.waitForEvent('download'),click('.lc-head [data-act="download"]')]);
+  assert.equal(download.suggestedFilename(),'innerworld.png');
   await page.reload();await ready();await fit();
+  assert.match(await el('.lc-head small').innerText(),/final/i);
+  await el('.lc-head [data-act="download"]').waitFor();
   const diff=await page.evaluate(async()=>{
    const read=async img=>{
     await img.decode();
