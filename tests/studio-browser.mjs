@@ -1,5 +1,6 @@
 // Run against the Vercel directory, not the separate root application.
 // Uses repository artwork as input and an intercepted provider at the HTTP boundary.
+import {checkValidation} from './validation-browser.mjs';
 import {checkAlmanac} from './almanac-browser.mjs';
 import {cloudStore} from './cloud-store.js';
 import {createServer} from 'node:http';
@@ -26,6 +27,7 @@ export async function checkStudio(browser){
  await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
  cloud=cloudStore('http://127.0.0.1:'+server.address().port);
  try{
+ for(const width of [390,1366])await checkValidation(browser,server.address().port,width);
  for(const width of [390,1366])await checkAlmanac(browser,server.address().port,width);
  for(const width of [390,1366])await checkFolioMap(browser,server.address().port,width);
  for(const width of [390,1366])await checkCalendar(browser,server.address().port,width);

@@ -1,0 +1,72 @@
+.vl-entry{margin:24px 0}
+.vl [hidden]{display:none!important}
+.vl :is(form,fieldset,div,figure,label){min-width:0}
+.vl fieldset{border:0;margin:0;padding:0}
+.vl .vl-hero,.vl-grid,.vl-board,.vl-images,.vl-totals{display:grid;gap:clamp(20px,4vw,62px)}
+.vl .vl-hero{grid-template-columns:1.65fr 1fr;align-items:center;background:#ede7dd;padding-left:clamp(18px,4vw,56px);overflow:hidden}
+.vl-hero>div{padding-block:32px}
+.vl-hero h1{margin-block:12px}
+.vl-hero img{width:100%;height:100%;min-height:330px;max-height:400px;object-fit:cover;object-position:50% 42%}
+.vl-hero p{max-width:46ch}
+.vl p{margin-block:10px}
+.vl button.primary,.vl button.soft{min-height:44px;margin-block:6px}
+.vl-grid{margin:44px 0 16px;grid-template-columns:1fr 1fr}
+.vl label,.vl legend,.vl th,.vl td{font:500 .93rem/1.4 "Helvetica Neue",Arial,sans-serif}
+.vl-grid label{display:block;margin:16px 0}
+.vl-grid :is(input:not([type="checkbox"]),select,textarea){display:block;max-width:100%;width:100%;font:400 1rem/1.45 "Helvetica Neue",Arial,sans-serif;color:inherit;background:transparent;border:1px solid #b4b0a9;border-radius:6px;padding:10px;margin-top:5px;resize:vertical}
+.vl-grid .vl-check{display:flex;gap:12px;align-items:start}
+.vl-check input{flex:none;width:20px;height:20px;margin:0;accent-color:#833d23}
+.vl-grid .vl-file input{border-style:dashed}
+.vl-file input::file-selector-button{border:0;border-radius:2px;background:#ede7dd;color:var(--ink);padding:9px;margin-right:12px;cursor:pointer}
+.vl #vl-status:not(:empty),.vl .vl-note{background:#ede7dd;padding:16px;margin:12px 0;color:var(--ink)}
+.vl #vl-history{border-top:1px solid var(--rule);margin-top:30px;padding-bottom:40px}
+.vl details{border-bottom:1px solid var(--rule);padding:10px 0}
+.vl summary{cursor:pointer;display:list-item;padding-top:6px}
+.vl-board{grid-template-columns:minmax(0,1.8fr) minmax(330px,1fr);align-items:start;margin-top:20px}
+.vl-images{position:sticky;top:10px;grid-template-columns:1fr 1fr;gap:14px}
+.vl-images figure:first-child{grid-column:1/-1;display:flex;align-items:center;gap:18px}
+.vl-zoom{display:block;width:100%;cursor:zoom-in;background:#eeeae3}
+.vl-zoom img{width:100%;height:min(40vh,31vw);display:block;object-fit:contain}
+.vl-images figure:first-child button{width:112px;flex:none}
+.vl-images figure:first-child img{height:112px}
+.vl figcaption{padding:6px 0;font-weight:600}
+.vl-panel h2{margin:8px 0}
+.vl #vl-question{border-top:1px solid var(--rule);padding-top:12px}
+.vl fieldset.vl-scale{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:12px 0}
+.vl-scale legend{font-weight:600;margin-bottom:4px}
+.vl-scale label{cursor:pointer;position:relative}
+.vl-scale span{display:grid;place-items:center;height:44px;border:1px solid #ada9a2;border-radius:4px}
+.vl-scale input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;margin:0}
+.vl-scale input:checked+span{background:var(--ink);color:var(--paper)}
+.vl-scale input:focus-visible+span{outline:3px solid #285996;outline-offset:2px}
+.vl-palette{font-weight:400;font-size:.85rem;color:var(--muted)}
+.vl-swatches{display:flex;gap:2px;margin:6px 0}
+.vl-swatches i{width:24px;height:20px}
+.vl-totals{grid-template-columns:1fr 1fr;max-width:480px}
+.vl-totals strong{display:block;font:500 3rem/1.15 var(--book)}
+.vl table{font-variant-numeric:tabular-nums;width:100%;max-width:620px;border-collapse:collapse;text-align:left}
+.vl :is(th,td){border-bottom:1px solid var(--rule);padding:6px 2px}
+.vl table caption{font-weight:600;text-align:left;padding-block:8px}
+.vl table :is(th:not(:first-child),td){text-align:center}
+.vl dialog{width:fit-content;max-width:96vw;padding:12px;max-height:95dvh}
+.vl dialog img{display:block;max-width:88vw;max-height:78dvh;object-fit:contain}
+@media(max-width:850px){
+ .vl-grid,.vl-board{grid-template-columns:100%;gap:24px}
+ .vl .vl-hero{grid-template-columns:100%;padding:0;gap:0}
+ .vl-hero>div{padding:22px}
+ .vl-hero img{grid-row:1;min-height:0;height:clamp(120px,38vw,230px);object-position:50% 35%}
+ .vl-images{position:static;gap:8px}
+ .vl-zoom img{height:clamp(140px,37vw,300px)}
+ .vl-images figure:first-child button{width:64px}
+ .vl-images figure:first-child img{height:64px}
+ .vl-board{gap:6px}
+ .vl #vl-question{padding-top:6px}
+ .vl-panel p{font-size:.88rem;margin:6px 0}
+ .vl .vl-panel h2{font-size:1.8rem}
+ .vl table th{font-size:.84rem}
+}
+@media(max-width:850px) and (min-height:700px){
+ .vl-blind .vl-images{position:sticky;top:0;z-index:2;background:var(--paper);border-bottom:1px solid var(--rule)}
+ .vl-blind .vl-zoom img{height:min(18dvh,36vw)}
+ .vl-blind .vl-images figure:first-child img{height:48px}
+}

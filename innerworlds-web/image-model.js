@@ -55,6 +55,7 @@ export function imageModelView({root,data,save,manager}){
    <small>Image models</small><h1>Learn from my artwork</h1>
    <p>Choose pieces that share a visual language across different subjects. Try a portrait, a landscape and a still life with similar marks and light.</p>
    <div id="rt-change"></div>
+   <a class="im-link" href="#validation">Test my model against standard FLUX →</a>
    <a class="im-link" href="#evolution">${next?.state==='ready'?'Compare both models before switching':'Model Evolution Studio · Try a comparison'} →</a>
    ${ready&&!next?folioPicker(sources):''}
    <section id="curator"  aria-label="Training collection"></section>

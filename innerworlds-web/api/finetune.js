@@ -85,20 +85,23 @@ export async function training(req,send){
    if(!jobId(result.request_id))return fail(502,'unconfirmed');
    return reply(200,{id:result.request_id,state:'pending'});
   }
-  if(action==='generate'){
-   if(!weightFile(path)||typeof prompt!=='string'||!prompt.trim()||prompt.length>6800||
-      !Number.isInteger(strength)||strength<10||strength>100||input.paid!==true)return fail(400,'input');
-   const study=aspect==='study';
+  if(action==='generate'||action==='baseline'){
+   const study=aspect==='study',baseline=action==='baseline';
+   if(typeof prompt!=='string'||!prompt.trim()||prompt.length>6800||input.paid!==true)return fail(400,'input');
+   if(baseline){
+    if(!study||input.validation!==true||path!==undefined||strength!==undefined)return fail(400,'input');
+   }else if(!weightFile(path)||!Number.isInteger(strength)||strength<10||strength>100)return fail(400,'input');
    if(study?(!Number.isInteger(input.seed)||input.seed<1||input.seed>2147483647):input.seed!==undefined)return fail(400,'input');
    const size=study?{width:960,height:960}:aspect==='portrait'?{width:832,height:1248}:aspect==='landscape'?{width:1248,height:832}:'square_hd';
-   const link=await privateLink(path,call);
+   // Keep the Studio trigger and all sampling parameters identical. Only the adapter changes.
+   const loras=baseline?[]:[{path:await privateLink(path,call),scale:strength/100}];
    const result=await call(generate,'POST',{prompt:'In the style of '+trigger+'. '+prompt,
-    ...(study?{seed:input.seed}:{}),loras:[{path:link,scale:strength/100}],image_size:size,num_images:1,sync_mode:true,output_format:'jpeg',enable_safety_checker:true});
+    ...(study?{seed:input.seed}:{}),loras,image_size:size,num_images:1,sync_mode:true,output_format:'jpeg',enable_safety_checker:true});
    if(result.has_nsfw_concepts?.[0])return fail(422,'filtered');
    const image=result.images?.[0]?.url;
    if(!image||image.length>3600000||!jpeg(image))return fail(502,'output');
    if(study&&result.seed!==input.seed)return fail(502,'unconfirmed');
-   return reply(200,{image,model:'FLUX.1 · personal LoRA'});
+   return reply(200,{image,model:baseline?'FLUX.1 · standard':'FLUX.1 · personal LoRA'});
   }
   if(!jobId(id))return fail(400,'input');
   const target=trainer+'/requests/'+id;
