@@ -89,7 +89,7 @@ export async function folioMap({root,data,legacy,art,esc,modal,dialog,journal,si
     plane.innerHTML=scene.groups.map((g,i)=>`<div class="fm-island" style="--fm-tint:${g.positions[0].work.stats.palette[0]};left:${g.x}px;top:${g.y}px;width:${g.width}px;height:${g.height}px">
       <button type="button" class="fm-tag" data-group="${i}" title="Zoom into this group" aria-label="Zoom into ${esc(g.label)}, ${g.positions.length} works">${esc(g.label)} <span>${g.positions.length}</span></button>
       ${g.positions.map(({work,x,y})=>`<button type="button" class="fm-piece" style="left:${x}px;top:${y}px" data-piece="${work.index}" title="${esc(work.title)}" aria-label="Visual echoes for ${esc(work.title)} · ${esc(work.source)}"><img src="${work.thumbnail}" alt="" draggable="false"><span>${esc(work.title)}</span></button>`).join('')}</div>`).join('');
-    select.length=1;
+    select.replaceChildren(select.options[0]);
     scene.groups.forEach((group,i)=>{
       const optgroup=document.createElement('optgroup');
       optgroup.label=group.label+' · '+group.positions.length;
@@ -102,7 +102,9 @@ export async function folioMap({root,data,legacy,art,esc,modal,dialog,journal,si
   select.disabled=false;
   arrange();
   const observer=new ResizeObserver(([entry])=>{
-    if (entry.contentRect.width!==width || entry.contentRect.height!==height) {
+    // Native dialogs can move the scrollbar. Keep the camera and keyboard
+    // focus in place across that small viewport change.
+    if (Math.abs(entry.contentRect.width-width)>32 || Math.abs(entry.contentRect.height-height)>32) {
       width=entry.contentRect.width;height=entry.contentRect.height;arrange();
     }
   });

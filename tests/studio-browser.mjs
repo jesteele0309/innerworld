@@ -1285,6 +1285,11 @@ async function checkFolioMap(browser,port,width){
   await page.locator('.fm-piece').first().waitFor();
   assert.equal(await page.locator('.fm-piece').count(),12);
   const scale=()=>page.locator('.fm-plane').evaluate(el=>new DOMMatrix(getComputedStyle(el).transform).a);
+  const groups=page.locator('.fm-choose optgroup');
+  assert.equal(await groups.count(),await page.locator('.fm-tag').count());
+  await page.setViewportSize({width:width+64,height:844});
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  assert.equal(await groups.count(),await page.locator('.fm-tag').count());
   const initial=await scale();
   await page.locator('.fm-tag').first().click();
   assert.ok(await scale()>initial);
