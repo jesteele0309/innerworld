@@ -102,3 +102,19 @@ test('comparison uses fixed dimensions and a verified seed, rejects invalid inpu
  assert.equal((await run(params,send)).status,502);
  assert.equal(calls,2);
 });
+test('validation baseline and personal calls differ only by LoRA and enforce an explicit paid study',async()=>{
+ const baseline={action:'baseline',paid:true,validation:true,prompt:'A turned head',aspect:'study',seed:17};
+ const calls=[];
+ const send=async(url,opts)=>{
+  calls.push(JSON.parse(opts.body));
+  return Response.json({seed:17,images:[{url:jpg(1)}]});
+ };
+ for(const invalid of [{paid:false},{validation:false},{strength:10},{path},{seed:undefined},{aspect:'portrait'}])
+  assert.equal((await run({...baseline,...invalid},send)).status,400);
+ assert.equal(calls.length,0);
+ assert.equal((await run(baseline,send)).status,200);
+ assert.equal((await run({...baseline,action:'generate',strength:55,path:'https://fal.media/files/b/style'},send)).status,200);
+ assert.deepEqual(calls[0].loras,[]);
+ assert.deepEqual({...calls[0],loras:[{path:'https://fal.media/files/b/style',scale:.55}]},calls[1]);
+ assert.equal((await run({...baseline,seed:18},send)).status,502);
+});
