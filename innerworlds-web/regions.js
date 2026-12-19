@@ -18,11 +18,11 @@ export function regionPrompt(input){
  const area=rule.mode==='inside'?'Change only the interior of these areas. Preserve everything outside.':'Keep these areas intact. Edit only outside them.';
  return `Maintain the exact camera position, framing, scale and registration of image 1. ${area} Coordinates from the top left, x across and y down: ${coords}. Do not draw boundaries or guides.`;
 }
-export function combinePixels(original,edit,width,height,input){
+export function combinePixels(original,edit,width,height,input,falloff=.012){
  const rule=regions(input);
- if(!rule||![width,height].every(n=>Number.isInteger(n)&&n>0)||original.length!==width*height*4||edit.length!==original.length)
+ if(!rule||!Number.isFinite(falloff)||falloff<0||falloff>1||![width,height].every(n=>Number.isInteger(n)&&n>0)||original.length!==width*height*4||edit.length!==original.length)
   throw Error('Invalid region or canvas size. The original artwork is unchanged.');
- const inside=rule.mode==='inside',feather=Math.max(1,Math.round(Math.min(width,height)*.012));
+ const inside=rule.mode==='inside',feather=Math.max(1,Math.round(Math.min(width,height)*falloff));
  // Round hold areas out and edit areas in. Never blend on the protected side.
  const lo=inside?Math.ceil:Math.floor,hi=inside?Math.floor:Math.ceil;
  const boxes=rule.boxes.map(b=>[lo(b.x*width/100),lo(b.y*height/100),hi((b.x+b.w)*width/100)-1,hi((b.y+b.h)*height/100)-1]);

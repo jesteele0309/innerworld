@@ -1,3 +1,4 @@
+import {studyPanel,colorPanel,fidelityView} from './fidelity-view.js';
 const host='http://127.0.0.1:17861';
 const formats={portrait:[384,512],square:[512,512],landscape:[512,384]};
 const example='An ivory ceramic horse in profile on cobalt linen, burnt sienna plaster wall, hard afternoon light, a single indigo shadow.';
@@ -20,6 +21,7 @@ export function originalView({root,signal,valid,open,recipe}){
    <textarea required minlength="3" maxlength="720" id="og-prompt" rows="5" placeholder="${example}"></textarea>
    <div class="og-ideas"><button type="button" id="og-sample">Try the horse study</button>
    ${recipe?'<button type="button" id="og-style">Add my visual direction</button>':''}</div>
+   ${studyPanel}
    <div class="og-settings"><label>Format<select id="og-format">
     <option value="portrait">Portrait · 3:4</option><option value="square">Square · 1:1</option><option value="landscape">Landscape · 4:3</option>
    </select></label><label>Seed <input id="og-seed" type="text" inputmode="numeric" maxlength="10" placeholder="Random" pattern="[0-9]{1,10}"></label></div>
@@ -31,28 +33,46 @@ export function originalView({root,signal,valid,open,recipe}){
  </div>
  <div class="og-proof"><figure><img src="art/study-0.webp" alt="" id="og-image"><figcaption>Studio collection · Example only</figcaption></figure>
   <div id="og-actions" hidden><a download>Download PNG</a><button type="button" id="og-repeat">Reuse seed</button><button type="button" id="og-open">Open in Living Canvas →</button></div>
+  ${colorPanel}
  </div></section>`;
  const q=s=>root.querySelector(s),pane=q('.original'),form=q('form'),words=q('#og-prompt'),seed=q('#og-seed');
  const say=message=>q('#og-status').textContent=message;
  let proof,busy=false;
  const edited=()=>pane.dataset.editing='true';
  form.oninput=edited;
+ function present(result,im){
+  proof=result;
+  const img=q('#og-image');
+  img.alt=proof.job.prompt;img.style.objectFit='contain';
+  study.result(proof,im);
+  q('#og-actions').hidden=false;
+  q('#og-repeat').hidden=!!proof.imported;
+ }
+ const study=fidelityView({pane,valid,edited,signal,importDraft:present});
  function insert(text){
   const next=[words.value.trim(),text].filter(Boolean).join('\n');
   if(next.length>720)return say('Shorten the description to fit this direction within 720 characters.');
-  words.value=next;edited();words.focus();
+  words.value=next;words.dispatchEvent(new Event('input'));edited();words.focus();
  }
  q('#og-sample').onclick=()=>insert(example);
  if(recipe)q('#og-style').onclick=()=>insert(recipe);
  q('#og-repeat').onclick=()=>{seed.value=proof.job.seed;seed.focus()};
- q('#og-open').onclick=()=>{if(valid()&&!busy&&proof)open(proof)};
+ q('#og-open').onclick=()=>{if(valid()&&!busy&&proof&&study.ready()){
+  const result=study.current();
+  if(!result)return say('Check the protected area before opening this study.');
+  if((result.imported||result.keep||result.amount||result.cleaned)&&!confirm('Open this version in your workspace? The image and description can sync if you enabled encrypted Studio sync. The reference stays in this tab.'))return;
+  open(result);
+ }};
  form.onsubmit=async event=>{
   event.preventDefault();
   if(!valid()||busy)return;
+  if(!study.ready())return say('Finish reading the reference first.');
+  const keep=study.keep();
   const job={prompt:words.value.trim(),shape:q('#og-format').value,seed:seed.value===''?crypto.getRandomValues(new Uint32Array(1))[0]:Number(seed.value)};
   if(job.prompt.includes('<'))return say('Use plain text without angle brackets.');
   if(job.prompt.length<3)return say('Add a few more words first.');
   if(!Number.isInteger(job.seed)||job.seed<0||job.seed>4294967295)return say('Choose a seed from 0 to 4294967295 or leave it blank.');
+  if(proof&&(!study.current()||study.current().area)&&!confirm('A new generation will replace this preview and its marked areas. Download it first if you want to keep it. Continue?'))return;
   busy=true;edited();
   const controls=pane.querySelectorAll('button,input,textarea,select');
   controls.forEach(el=>el.disabled=true);
@@ -87,12 +107,7 @@ export function originalView({root,signal,valid,open,recipe}){
    const [w,h]=formats[job.shape];
    if(test.naturalWidth!==w||test.naturalHeight!==h)throw Error();
    if(!valid())return;
-   proof={image,job};
-   const img=q('#og-image'),save=q('#og-actions a');
-   img.src=image;img.alt=job.prompt;img.style.objectFit='contain';
-   save.href=image;save.download='INNERWORLDS-'+job.seed+'.png';
-   q('figcaption').textContent='Local study · '+w+' × '+h+' · Seed '+job.seed;
-   q('#og-actions').hidden=false;
+   present({image,job,keep},test);
    say('Ready. Download or open this study before leaving or generating again.');
    if(matchMedia('(max-width: 760px)').matches)q('.og-proof').scrollIntoView({block:'center'});
   }catch{

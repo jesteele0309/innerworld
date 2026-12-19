@@ -26,11 +26,11 @@ const inspect=async src=>{
 };
 const palette=({stats})=>`<span class="vl-swatches">${stats.palette.filter(c=>/^#[a-f0-9]{6}$/i.test(c)).map(c=>`<i style="background:${c}" title="${c}"></i>`).join('')}</span>${stats.traits.join(' · ')}`;
 
-export function validationView({root,data,manager,save}){
+export function validationView({root,data,manager,save,session}){
  const view=document.createElement('section');
  view.className='dna vl';root.replaceChildren(view);
  const $=query=>view.querySelector(query);
- const here=()=>view.isConnected&&location.hash==='#validation';
+ const here=()=>view.isConnected&&(session?session.valid():location.hash==='#validation');
  const blocked=()=>manager.busy||manager.conflict||manager.collision;
  const nav=`<div class="dna-title"><a href="#atlas">← Artistic DNA Atlas</a><a href="#calibration">Your standard →</a><a href="#evolution">Model Evolution Studio →</a></div>`;
  const message=s=>{if(here())$('#vl-status').textContent=s};
@@ -181,13 +181,14 @@ export function validationView({root,data,manager,save}){
    $('dialog img').src=ordered[i].src;$('dialog img').alt=names[i];dialog.showModal();
   });
   $('dialog button').onclick=()=>dialog.close();
-  $('#vl-exit').onclick=()=>{if(!busy&&confirm('End this review and discard the images and ratings?')){setup();focus()}};
+  if(session)$('#vl-exit').textContent='Back to study';
+  $('#vl-exit').onclick=session?session.close:()=>{if(!busy&&confirm('End this review and discard the images and ratings?')){setup();focus()}};
   const q=$('#vl-question');
   function question(move=false){
    const last=step===axes.length;
    q.innerHTML=`<small>${last?'Final choice':(step+1)+' / '+axes.length}</small>
     <h2 tabindex="-1">${last?'Which would you keep?':axes[step][0]}</h2>
-    ${last?`<p>Lock your ratings and reveal the labels. ${metadata?'This saves a scorecard.':'These are sample works, unrelated to any trained model.'}</p>
+    ${last?`<p>Lock your ratings and reveal the labels. ${session?'Ratings stay here until you leave this review.':metadata?'This saves a scorecard.':'These are sample works, unrelated to any trained model.'}</p>
      <div class="row wrap">${['A','Tie','B'].map(x=>`<button class="primary" data-choice="${x}">${x}</button>`).join('')}</div>`:
      `<p>${axes[step][1]}</p><p>1 · Misses it &nbsp; 3 · Partly &nbsp; 5 · Fully</p>
       ${ratings.map((a,i)=>`<fieldset class="vl-scale"><legend>${names[i+1]} · ${axes[step][0]}</legend>
@@ -217,8 +218,8 @@ export function validationView({root,data,manager,save}){
     if(!here())return;
    }
    view.classList.remove('vl-blind');
-   const labels=metadata?['Standard','Personal']:['Updraft','In Her Wake'];
-   $('h1').textContent=metadata?picked(row):'Practice complete';
+   const labels=session?session.labels:metadata?['Standard','Personal']:['Updraft','In Her Wake'];
+   $('h1').textContent=session?'Your comparison':metadata?picked(row):'Practice complete';
    $('small').textContent=study.name+' · Reveal';
    const captions=view.querySelectorAll('figcaption');
    ordered.forEach((image,i)=>{
@@ -234,7 +235,18 @@ export function validationView({root,data,manager,save}){
     }
     captions[i].insertAdjacentHTML('beforeend','<div class="vl-palette">'+palette(image)+'</div>');
    });
-   $('#vl-exit').textContent='New review';$('#vl-exit').onclick=()=>{setup();focus()};
+   if(!session){$('#vl-exit').textContent='New review';$('#vl-exit').onclick=()=>{setup();focus()}}
+   if(session){
+    const winner=choice==='Tie'?'Tie':labels[row.choice==='standard'?0:1]+' preferred';
+    $('.vl-panel').innerHTML=`<h2>${winner}</h2>
+     <p>${labels[0]} · ${score(row.standard)}/100<br>${labels[1]} · ${score(row.personal)}/100</p>
+     <table><caption>Your ratings · 1 to 5</caption><thead><tr><th>Quality</th><th>A</th><th>B</th></tr></thead>
+     <tbody>${axes.map(([axis],i)=>`<tr><th scope="row">${axis}</th><td>${ratings[0][i]}</td><td>${ratings[1][i]}</td></tr>`).join('')}</tbody></table>
+     <p>${row.personal.at(-1)<4?'Review protected details before keeping the second treatment. ':''}This comparison changes no preferences. Ratings clear on exit.</p>
+     <button class="primary" id="vl-return">Back to study</button>`;
+    $('#vl-return').onclick=session.close;
+    focus();return;
+   }
    $('.vl-panel').innerHTML=(metadata?
     `<small>${modelLabel(row)} · Seed ${row.seed}</small><p>${saved?'Scorecard saved.':'Could not save to this device. Scores are in this tab only.'} ${change(row,older)}</p>${results(row)}
      <p>A single pair can’t establish consistency. Repeat with new seeds before retraining.</p>
@@ -247,6 +259,12 @@ export function validationView({root,data,manager,save}){
    message('');focus();
   }
   question();focus();
+ }
+ if(session){
+  view.dataset.editing='true';
+  return Promise.all(session.images.map(inspect)).then(images=>{
+   if(here())review({brief:session.brief,keep:session.keep,name:'Local study'},images,null);
+  });
  }
  setup();
 }

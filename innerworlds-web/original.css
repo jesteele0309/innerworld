@@ -18,3 +18,35 @@
 .og-proof figcaption{padding-top:16px}
 #og-actions:not([hidden]){justify-content:space-between;margin:10px 0}
 @media(max-width:760px){.original{grid-template-columns:minmax(0,1fr);padding-inline:20px;gap:20px}.og-proof img{height: min(110vw,58vh)}.original .og-settings{grid-template-columns:minmax(152px,1.4fr) minmax(82px,1fr);gap:8px}.og-proof{scroll-margin-bottom:100px}}
+.original[hidden],.original [hidden]{display:none!important}
+.sf{border-block:1px solid var(--rule);padding:10px 0;min-width:0}
+.sf summary{cursor:pointer;font-weight:500;padding:11px 0;font-size:.95rem}
+.sf .sf-row{display:flex;align-items:center;gap:16px;margin:14px 0;flex-wrap:wrap}
+.sf-row img{height:104px;width:85px;object-fit:contain;background:var(--mount)}
+.sf-row div{flex:1;min-width:110px}
+#sf-tones{display:flex;gap:2px}
+#sf-tones i{flex:1;height:26px}
+.sf label{margin-top:12px}
+.sf #sf-file{padding:9px;font-size:.875rem;max-width:100%}
+.sf #sf-words{min-height:90px}
+.sf #sf-amount{accent-color:var(--ink);padding:0;margin:0}
+#sf-proof{margin-top:12px}
+#sf-proof p{font-size:.9rem;color:var(--muted)}
+#sf-note:empty{display:none}
+.sf :is(fieldset,legend){min-width:0;border:0;margin:0;padding:0}
+.sf fieldset{margin:14px 0}
+.sf-options{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.original .sf-options label{position:relative;width:44px;height:44px;border:1px solid var(--rule);margin:0;border-radius:4px;cursor:pointer}
+.original .sf-options input{position:absolute;inset:0;margin:0;padding:0;min-height:0;opacity:0;cursor:pointer}
+.sf-options label:has(:checked){outline:2px solid var(--ink);outline-offset:2px}
+.sf-options label:focus-within{box-shadow:inset 0 0 0 3px var(--paper),inset 0 0 0 6px var(--ring)}
+.original .sf-clean{display:flex;align-items:center;gap:8px;min-height:44px}
+.original #sf-clean{width:20px;height:20px;min-height:0;accent-color:var(--ink);margin:0}
+.sf #sf-draft{max-width:100%;font-size:.875rem}
+.sf-mask{position:relative;width:min(100%,340px);margin:auto}
+.sf-mask img{width:100%;display:block;height:auto}
+#sf-lock .adr-coords{grid-template-columns:repeat(2,minmax(0,1fr))}
+#sf-lock .adr-line{flex-wrap:wrap}
+#sf-lock button{max-width:100%}
+body[data-view="original"] .iw-skip:not(:focus){clip-path:inset(50%)}
+.og-proof{scroll-margin-top:90px}
