@@ -63,7 +63,7 @@ export function workspaceLibrary({source,data,day,feeling,esc,btn,gallery,option
     <div class="ws-lesson"><small>Look closer · The Met</small><h3>${esc(day.work.title)}</h3>
      <p>${esc(day.work.artist)}</p><p>${esc(day.work.look)}</p><a href="${esc(day.work.url)}" target="_blank" rel="noreferrer">View the work at The Met ↗</a></div>
     <p>Only the words or images you add enter your canvas. Your journal and feeling choice stay out of the brief.</p>
-    <div class="row wrap"><a href="#today">Open daily reflection →</a><a href="#discover">Follow a feeling →</a></div>
+    <div class="row wrap"><a href="#today">Open daily reflection →</a><a href="#almanac">Creative Almanac →</a><a href="#discover">Follow a feeling →</a></div>
    </div>`;
  }
  if(source==='atlas'){
