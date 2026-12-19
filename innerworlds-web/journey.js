@@ -1,3 +1,4 @@
+import {activeStandard,evidence as recipeEvidence} from './calibration.js';
 import {signals,chooseMove} from './companion.js';
 import {atlasPicks} from './atlas.js';
 import {art,todayArt} from './engine.js';
@@ -28,6 +29,7 @@ export const groups=[
   ['train','Train my model','Teach the Atlas using visual comparisons','experiment'],
   ['model','Image models','Curate training collections and manage FLUX','technique'],
   ['evolution','Model Evolution Studio','Compare two versions of your model','experiment'],
+  ['calibration','Your standard','Calibrate your style, compare artwork and mix recipes','technique'],
   ['validation','Validation Lab','Blindly compare a standard result with yours','signature'],
   ['account','Artist account','Manage sign-in and private Studio sync','words']]]
 ];
@@ -75,8 +77,9 @@ export function proposal(data,day,mode=0,round=0){
  const opener=state.version?'Keep the subject intact.':state.text.trim()?'':ref?'Build from the main shapes of the reference.':pick.desc+'.';
  const qualities=[...new Set(touches.map(t=>t.replace(/[. ]+$/,'')))].filter(t=>t&&!cue.includes(t));
  const echo=qualities.length?'Carry through '+qualities.join(' · ')+'.':'';
- const idea=[opener,cue,echo].filter(Boolean).join(' ');
- const why=[state.ongoing?'This direction builds on your current canvas.':match?'Your Atlas pairs this study with '+match.why+'.':
+ const recipe=activeStandard(data),test=recipe?recipeEvidence(data,recipe).idea:'';
+ const idea=[opener,cue,echo,mode===0?test:''].filter(Boolean).join(' ');
+ const why=[mode===0&&test?'Your active recipe suggests a detail to test.':'',state.ongoing?'This direction builds on your current canvas.':match?'Your Atlas pairs this study with '+match.why+'.':
   manual?'This study follows the theme you chose in Today.':data.variations?.enabled===false?'Personalization is paused. This is a rotating study.':day.reasons.join(' '),evidence].filter(Boolean).join(' ');
  return {idea,why,pick,quality:mode===0?move.quality:mode===1?'Atmosphere':'Composition',exercise:move.exercise};
 }

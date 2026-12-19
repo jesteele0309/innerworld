@@ -1,3 +1,4 @@
+import {blankMix,record} from '../innerworlds-web/calibration.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {groups,proposal,destination,canvasState,companionMemory} from '../innerworlds-web/journey.js';
@@ -52,4 +53,16 @@ test('Directory groups are unique and the Companion uses page-specific goals',()
  assert.equal(destination('folio-map')[3],'signature');
  assert.equal(destination('discover')[3],'experiment');
  assert.equal(destination('studio')[3],'words');
+});
+
+test('an applied recipe contributes to Home without masking the Companion evidence or changing the draft',()=>{
+ const data=workspace(),draft={...blankMix(),name:'Private series'};
+ draft.roles[0]='own';draft.words[0]='Leave the upper corner empty';
+ data.standards=record([],draft);data.s.standard=data.standards[0].id;
+ assert.match(proposal(data,day).idea,/Leave the upper corner empty/);
+ assert.match(proposal(data,day).why,/active recipe/);
+ assert.doesNotMatch(proposal(data,day,2).idea,/upper corner/);
+ data.variations={enabled:false};
+ assert.doesNotMatch(proposal(data,day).idea,/upper corner/);
+ assert.equal(data.s.draft,'');
 });
