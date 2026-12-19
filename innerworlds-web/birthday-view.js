@@ -23,7 +23,7 @@ export function setBirthday(data,next){
    }
   }
  }
- if(changed||!next.discovery){delete next.cycle;delete next.votes}
+ if(changed||!next.discovery){delete next.cycle;delete next.votes;delete next.almanacSun}
  data.sky=next;
 }
 
@@ -35,7 +35,7 @@ export function calendarView({root,data,save,apply,go}){
   const p=birthday('2000-'+key),m=p.method,work=museum(m.index),a=art[m.index];
   const selected=personal?.key===key;
   root.innerHTML=`<section class="bc">
-   <div class="row between wrap"><a href="#today">← Today</a><a href="#birthday-atlas">Birthday in the Atlas →</a></div>
+   <div class="row between wrap"><a href="#today">← Today</a><a href="#almanac">Creative Almanac →</a><a href="#birthday-atlas">Birthday in the Atlas →</a></div>
    <h1>Birthday calendar</h1>
    <p>366 original studies. Explore a date, borrow an idea, or choose one for your daily practice.</p>
    <div class="bc-spread">
