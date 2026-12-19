@@ -654,7 +654,7 @@ function render(){
   if(working){main.innerHTML='<p role="status">Finishing the current Studio request…</p>';return}
   const controller=canvasController=new AbortController(),session=s,link=data.link;
   const valid=()=>!controller.signal.aborted&&route()==='original'&&session===s&&link===data.link&&!working;
-  originalView({root:main,signal:controller.signal,valid,recipe:guidance(activeStandard(data)),open:({image,job})=>{
+  originalView({root:main,signal:controller.signal,valid,recipe:guidance(activeStandard(data)),open:({image,job,keep,amount,imported,cleaned})=>{
    if(!valid())return;
    if(!active()&&!canDraft()){
     notice('Your Studio has an unfinished brief. Download this PNG to keep both.');return;
@@ -663,8 +663,9 @@ function render(){
     if(!confirm('Save the current work to your Folio and open this image as a separate study?'))return;
     data.projects=[structuredClone(s),...data.projects.filter(p=>p.id!==s.id)];
    }
-   reset();s.intent=job.prompt;s.aspect=job.shape;
-   version(image,'generate',job.prompt,'Local · SD 1.5',{prompt:job.prompt,seed:job.seed});
+   reset();s.intent=job.prompt;s.aspect=job.shape;s.keep=keep;
+   const model=(imported?'Imported PNG':'Local · SD 1.5')+(amount?' · Color proof '+amount+'%':'')+(cleaned?' · Speckle reduction':'');
+   version(image,imported?'Study':'generate',job.prompt,model,{prompt:job.prompt,...(imported?{}:{seed:job.seed})});
    go('canvas');
   }});
  };

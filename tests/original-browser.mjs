@@ -42,6 +42,60 @@ export async function checkOriginal(browser,port,width){
   assert.deepEqual(jobs,[1,2].map(()=>['test-only',{prompt,shape:'portrait',seed:99}]));
   assert.ok((await page.getAttribute('#og-actions a','href')).startsWith('data:image/png'));
   await fit();
+  const basePNG=await page.getAttribute('#og-actions a','href');
+  await page.click('details.sf summary');
+  const fixture={name:'test.png',mimeType:'image/png',buffer:png};
+  const ref=await page.evaluate(()=>{
+   const c=document.createElement('canvas');c.width=128;c.height=128;
+   const g=c.getContext('2d');g.fillStyle='#dcbb86';g.fillRect(0,0,128,128);
+   g.fillStyle='#a36653';g.fillRect(0,0,64,128);
+   return c.toDataURL().split(',')[1];
+  });
+  await page.setInputFiles('#sf-file',{...fixture,name:'private.png',buffer:Buffer.from(ref,'base64')});
+  await page.waitForSelector('#sf-apply');
+  await page.fill('#sf-keep','the outer curve');
+  await page.click('#sf-apply');
+  assert.ok((await page.inputValue('#og-prompt')).includes('Keep the outer curve.'));
+  await page.click('#sf-undo');assert.equal(await page.inputValue('#og-prompt'),prompt);
+  await page.selectOption('#sf-mode','one');
+  await page.locator('#sf-amount').press('End');
+  assert.notEqual(await page.getAttribute('#og-actions a','href'),basePNG);
+  await fit();
+  if(process.env.GITHUB_EVENT_NAME==='pull_request'&&width!==320){
+   const jpg=await page.screenshot({type:'jpeg',quality:63,fullPage:true});
+   for(const part of jpg.toString('base64').match(/.{1,4000}/g))console.log('iw152-'+width+' '+part);
+  }
+  await page.click('#sf-review');
+  await page.waitForSelector('#vl-next');await fit();
+  assert.equal(await page.locator('.vl .fal-key').count(),0);
+  if(width===390){
+   for(let i=0;i<10;i++){
+    await page.locator('input[name=side0][value="5"]').check();
+    await page.locator('input[name=side1][value="1"]').check();
+    await page.click('#vl-next');
+   }
+   await page.click('[data-choice="A"]');
+   assert.equal(await page.locator('.vl-panel tbody tr').count(),10);
+   await page.click('#vl-return');
+  }else await page.click('#vl-exit');
+  await page.click('#sf-reset');
+  assert.equal(await page.getAttribute('#og-actions a','href'),basePNG);
+  await page.click('#sf-clear');
+  assert.equal(await page.locator('#sf-ref').getAttribute('src'),null);
+  assert.equal(await page.isHidden('#sf-proof'),true);
+  assert.equal(jobs.length,2);
+  if(width===320){
+   await page.setInputFiles('#sf-file',{...fixture,buffer:Buffer.from(ref,'base64')});
+   await page.waitForSelector('#sf-apply');
+   page.on('dialog',d=>d.accept());
+   await page.setInputFiles('#sf-draft',fixture);
+   await page.locator('#sf-note').filter({hasText:'Draft ready'}).waitFor();
+   assert.ok(await page.isHidden('#og-repeat'));
+   await page.check('#sf-clean');
+   await page.click('#sf-clear');
+   assert.equal(jobs.length,2);
+  }
+  assert.deepEqual(errors,[]);
   await page.click('#og-open');
   await page.waitForSelector('#gd-start:enabled');
   await page.waitForSelector('[data-branch="0"]');
