@@ -1,3 +1,6 @@
+import {directorView} from './director-view.js';
+import {checkedArea} from './director.js';
+import {restorePixels} from './regions.js';
 import {homeView,directory} from './home-view.js';
 import {destination,companionMemory} from './journey.js';
 import {almanacView,yearView} from './almanac-view.js';
@@ -64,7 +67,7 @@ const id=()=>crypto.randomUUID(),blank=()=>({...createSession(),id:id(),aspect:'
 let data={s:blank(),projects:[],pins:[],boards:[],days:{},taste:[],sky:{},defaults:'',local:false};
 let s=data.s,legacy=[],prior=null,filter='All',order=[0,9,3,2,1,5,7,8,4,11,6,10],showPins=false,search='',comparing=false,peer=null,frameImage,pan,inputs=[],saving,toastTimer,volatile=false,working=false,requestError='',readingOpen=false;
 const active=()=>s.versions.find(v=>v.id===s.active);
-const route=()=>({home:'home','':'home','folio-map':'folio-map',almanac:'almanac','year-in-art':'year',birthday:'birthday','birthday-atlas':'atlas',meaning:'meaning',start:'start',validation:'validation',evolution:'evolution',model:'model',train:'train',account:'account',atlas:'atlas',discover:'today',patterns:'signature',signature:'signature',today:'today',folio:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
+const route=()=>({director:'director',home:'home','':'home','folio-map':'folio-map',almanac:'almanac','year-in-art':'year',birthday:'birthday','birthday-atlas':'atlas',meaning:'meaning',start:'start',validation:'validation',evolution:'evolution',model:'model',train:'train',account:'account',atlas:'atlas',discover:'today',patterns:'signature',signature:'signature',today:'today',folio:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
 const sync=()=>{data.s=s;clearTimeout(saving);if(!volatile)saving=setTimeout(flush,160)};
 async function flush(internal=false){
  clearTimeout(saving);saving=undefined;data.s=s;
@@ -109,8 +112,8 @@ function header(){
  $('#canvas-context').innerHTML=resume?`<a href="#studio">${thumb?`<img alt="" src="${esc(thumb)}">`:icon('studio')}
   <span>Return to canvas · ${esc(s.title||'Unfinished brief')}</span><small>${s.refs.length} refs${active()?' · V'+(s.versions.indexOf(active())+1):''} →</small></a>`:'';
 
- document.title='INNERWORLDS — '+({home:'Home',almanac:'Creative Almanac',year:'Your year in art',birthday:'Birthday calendar',meaning:'My visual language',start:'Visual choices',validation:'Creative Intelligence Validation Lab',evolution:'Model Evolution Studio',model:'Image models',train:'Train my model',account:'Artist account',atlas:'Artistic DNA Atlas',signature:'Signature',studio:'Studio',today:'Today',folio:'Folio','folio-map':'Folio map'}[section]);
- $('nav').innerHTML=['home','studio','signature','atlas','today','folio'].map((n,i)=>`<a href="#${n}" ${(section===n||n==='today'&&section==='almanac'||n==='folio'&&['year','folio-map'].includes(section)||n==='atlas'&&['account','train','model','evolution','validation','meaning'].includes(section))?'aria-current="page"':''}>${icon(n==='signature'?'mix':n)}${['Home','Studio','Signature','Atlas','Today','Folio'][i]}</a>`).join('');
+ document.title='INNERWORLDS — '+({director:'Art Director',home:'Home',almanac:'Creative Almanac',year:'Your year in art',birthday:'Birthday calendar',meaning:'My visual language',start:'Visual choices',validation:'Creative Intelligence Validation Lab',evolution:'Model Evolution Studio',model:'Image models',train:'Train my model',account:'Artist account',atlas:'Artistic DNA Atlas',signature:'Signature',studio:'Studio',today:'Today',folio:'Folio','folio-map':'Folio map'}[section]);
+ $('nav').innerHTML=['home','studio','signature','atlas','today','folio'].map((n,i)=>`<a href="#${n}" ${(section===n||n==='studio'&&section==='director'||n==='today'&&section==='almanac'||n==='folio'&&['year','folio-map'].includes(section)||n==='atlas'&&['account','train','model','evolution','validation','meaning'].includes(section))?'aria-current="page"':''}>${icon(n==='signature'?'mix':n)}${['Home','Studio','Signature','Atlas','Today','Folio'][i]}</a>`).join('');
  $('#utilities').innerHTML=`<button class="ih-tools" data-act="directory" aria-label="All tools" title="All tools">${icon('directory')}<span>All tools</span></button><button class="cp-open" data-act="companion" data-continued="${continued}" aria-label="${continued?'Resume Creative Companion':'Open Creative Companion'}" title="${continued?'Resume Creative Companion':'Creative Companion'}">${icon('companion')}<span>${continued?'Resume chat':'Companion'}</span></button>`+ib('comfort','Studio comfort','comfort')+ib('settings','Preferences','prefs')+ib('profile','Your space','person','profile');
 }
 const dots=colors=>`<span class="swatches">${colors.map(c=>`<i title="${esc(c)}" style="background:${/^#[a-f0-9]{6}$/i.test(c)?c:'#fff'}"></i>`).join('')}</span>`;
@@ -203,7 +206,7 @@ function composer(){
  ${previousDraft?.session===s&&previousDraft.version===s.active?`<div class="pv-undo">Prompt replaced ${btn('undoPrompt','Restore draft','','')}</div>`:''}
  ${requestError?`<div class="error" role="alert">${esc(requestError)} ${btn('local','Try local studies','','plain')}</div>`:''}
  </section>
- ${!working?`<div class="cp-anchor">${btn('companion','Ask Creative Companion','companion','plain')}${s.keep?btn('direction','Protected details','done','plain'):''}</div>`:''}
+ ${!working?`<div class="cp-anchor"><a class="adr-open" href="#director">${v?.area?'Protected areas · '+v.area.boxes.length:v?'Critique & protect':'Art Director'} →</a>${btn('companion','Ask Creative Companion','companion','plain')}${s.keep?btn('direction','Protected details','done','plain'):''}</div>`:''}
  <button class="plain iw-expand" data-act="extras" hidden></button>
  ${tray()}
  <div class="ws-controls">
@@ -301,6 +304,7 @@ function proof(){
  <div class="row between wrap ws-heading"><small>Editing · V${s.versions.indexOf(v)+1}</small>${focusButton()}</div>
  ${source!=='canvas'?`<button class="ws-back" data-act="wsPanel:canvas"><img alt="" src="${v.image}">Editing version ${s.versions.indexOf(v)+1} · Back to canvas</button>`:''}
  <h2>${esc(s.title||'Untitled')}</h2>
+ ${v.preserved?`<p class="adr-confirm">${v.preserved.toLocaleString()} pixels retained from the previous version. Compare to inspect the joins.</p>`:''}
  <div class="row wrap">${sourceFor(v)?promptKey('version','Version '+(s.versions.indexOf(v)+1)):''}${btn('crop','Reframe','frame')}${s.refs.length?'':btn('direction','Art direction','prefs')}${ib('tools','More creative tools','more')}</div>
  ${composer()}<p class="hint iw-extra">Reframe works on this device. AI edits use this version and the attached references.</p>
  ${v.reviewDetails?.length?`<div class="fields"><strong>Which details worked?</strong><p class="hint">Choose a detail to remember on this device for future AI prompts.</p><div class="row wrap">${v.reviewDetails.map((x,i)=>btn('rememberDetail:'+i,x)).join('')}${btn('dismissDetails','Done reviewing','','plain')}</div></div>`:''}
@@ -490,8 +494,9 @@ function addExperiment(text){
  previousDraft={session:s,version:s.active,field,text:s[field]};
  s[field]=next;lastIdea=null;requestError='';sync();go('studio');$('#prompt')?.focus();
 }
-let mapController,homeController;
+let mapController,homeController,directorController;
 function render(){
+ directorController?.abort();directorController=null;
  homeController?.abort();homeController=null;
  mapController?.abort();
  mapController=null;
@@ -507,6 +512,35 @@ function render(){
    valid:()=>route()==='home'&&session===s&&link===data.link,
    apply:text=>{if(active())source='canvas';addExperiment(text)}});
  };
+ const director=()=>{
+  const session=s,link=data.link,parent=active(),field=parent?'change':'draft',date=localDay();
+  if(working){main.innerHTML='<p class="dna" role="status">Finishing the current Studio request…</p>';return}
+  directorController=new AbortController();
+  const valid=()=>route()==='director'&&session===s&&link===data.link&&parent===active()&&!working;
+  const setDirection=next=>{
+   if(!valid())throw Error('Canvas changed. Reopen Art Director.');
+   s.keep=next.keep;s.direction=next.direction;s.source='Artist direction';
+   lastIdea=null;requestError='';
+   if(parent)source='canvas';
+  };
+  directorView({...props,esc,signal:directorController.signal,day:{date,...dailyContext(date)},valid,request,
+   apply:(next,choices)=>{
+    const undo={session,version:s.active,field,text:s[field],keep:s.keep,pending:s.pendingDetails,
+     directed:true,direction:s.direction,source:s.source,area:parent?.area};
+    setDirection(next);previousDraft=undo;
+    if(parent){if(next.area)parent.area=next.area;else delete parent.area}
+    s[field]=next.words;
+    s.pendingDetails=[...new Set([...(s.pendingDetails||[]),...choices])].filter(x=>x.length<=100&&(s.direction.includes(x)||s[field].includes(x))).slice(0,8);
+    sync();go('studio');$('#prompt')?.focus();
+   },
+   commit:(preview,next)=>{
+    setDirection(next);
+    version(preview.image,'edit',preview.label,'On device · selective adjustment',
+     {area:preview.area,preserved:preview.preserved,prompt:preview.label+' · locally adjusted pixels'});
+    s.change=next.words;s.pendingDetails=[];sync();go('studio');notice('New version saved. The original is still in version history.');
+   }
+  });
+ };
  const canDraft=()=>!active()&&!working&&!s.draft&&!s.refs.length&&!s.direction&&!s.keep;
  const openVisual=()=>visualView({...props,canDraft,go:draft=>{
   if(!draft||!canDraft())return go('atlas');
@@ -518,7 +552,7 @@ function render(){
  const birthday=()=>calendarView({...props,apply:addExperiment,go});
  const almanac=()=>almanacView({...props,esc,apply:addExperiment,sync});
  const year=()=>yearView({...props,esc,sync});
- header();({home,'folio-map':openMap,studio,almanac,year,birthday,meaning,start:openVisual,validation:()=>validationView(props),evolution:()=>evolutionView(props),model:()=>imageModelView(props),account:()=>accountView(props),train:()=>trainerView(props),atlas:()=>atlasView(props),signature:signaturePage,today,folio}[route()])();
+ header();({home,director,'folio-map':openMap,studio,almanac,year,birthday,meaning,start:openVisual,validation:()=>validationView(props),evolution:()=>evolutionView(props),model:()=>imageModelView(props),account:()=>accountView(props),train:()=>trainerView(props),atlas:()=>atlasView(props),signature:signaturePage,today,folio}[route()])();
  layout();observeBrief();
  const bar=main.querySelector('.iw-ghost'),field=$('#prompt');
  if(!bar||!field)return;
@@ -561,7 +595,7 @@ function companion(fromHome=false){
   apply:(text,keep,replace)=>{
    if(!valid())throw Error('Your canvas changed. Reopen your companion.');
    const updated=replace?text:appendPhrase(s[field],text,!!v);
-   if(['model','evolution','validation'].includes(route())&&!confirm('Open Studio? Temporary images and unsaved choices on this page will clear.'))return false;
+   if(['model','evolution','validation','director'].includes(route())&&!confirm('Open Studio? Temporary images and unsaved choices on this page will clear.'))return false;
    previousDraft={session,version:s.active,field,text:s[field],keep:s.keep,pending:s.pendingDetails};
    if(replace)s.pendingDetails=[];
    s[field]=updated;s.keep=keep;lastIdea=null;requestError='';
@@ -574,6 +608,7 @@ function controls(){
  modal('Art direction',`<div class="fields">${s.refs.map((r,i)=>`<div class="row"><img width="50" height="50" alt="Reference ${i+1}" src="${r.image}"><select data-role="${i}" aria-label="Reference ${i+1} role">${options(roles,r.role)}</select>${dots(r.stats.palette)}${ib('drop:'+i,'Remove reference '+(i+1),'close')}</div>`).join('')}
  <div class="row wrap">${s.refs.length<7?btn('upload','References','plus'):''}${s.refs.length?btn('analyze','Analyze with AI','image'):''}${s.refs.length?btn('board','Save board','save'):''}</div>
  ${s.refs.length?`<p class="hint">${esc(s.source||'Measured on device')}. Analyze uses 1 credit and sends the references and roles to AI for a closer reading.</p>`:''}
+ <a class="adr-open" href="#director">Art Director · Study references and protect details →</a>
  ${label('direction','Visual language','Light, color, surface, movement…',3200)}
  ${label('keep','What should stay?','Identity, palette, marks…',800)}
  <div class="row wrap"><label>Format<select data-field="aspect">${options(['square','portrait','landscape'],s.aspect)}</select></label>
@@ -618,7 +653,7 @@ function version(image,kind,name,model,extra={}){
  s.change='';if(!s.title)s.title=studyTitle(name);comparing=false;peer=null;requestError='';sync();
 }
 function request(action){
- return {action,...(action!=='analyze'&&atlasDirection(data,art)?{atlas:atlasDirection(data,art)}:{}),aspect:s.aspect,direction:s.direction,keep:s.keep,change:s.change,
+ return {action,...(action==='edit'&&active()?.area?{area:checkedArea(active().area)}:{}),...(action!=='analyze'&&atlasDirection(data,art)?{atlas:atlasDirection(data,art)}:{}),aspect:s.aspect,direction:s.direction,keep:s.keep,change:s.change,
  intent:active()?s.intent:s.draft,taste:[s.medium!=='Automatic'?s.medium:'',data.defaults,profileFor(data,art).elements].filter(Boolean).join('. '),
  refs:s.refs.map(({role,image,details})=>({role,image,details}))};
 }
@@ -648,6 +683,7 @@ async function make(analyze=false,paid=null){
  try{
   body.refs=await Promise.all(body.refs.map(async r=>({...r,image:await resize(r.image,900,315000)})));
   if(parent)body.parent=await resize(parent.image,1536,1300000);
+  if(body.area)body.aspect='auto';
   let result;
   if(adapter){
    result=await fal(paid.key,{action:'generate',path:adapter.path,prompt:buildPrompt(body),strength,aspect:s.aspect,paid:true});
@@ -660,13 +696,19 @@ async function make(analyze=false,paid=null){
    if(!result.direction)throw Error('No reading returned. The local reading is still available.');
    s.direction=result.direction.slice(0,3200).replace(/\s+([2-5]\) )/g,'\n$1');s.source='Read by '+result.model;sync();
   }else{
-   await photo(result.image);
+   const edited=await photo(result.image);
+   let locked;
+   if(parent&&body.area){
+    if(active()!==parent)throw Error('Your canvas changed. No version was replaced.');
+    locked=await restorePixels(await photo(parent.image),edited,body.area);
+    result.image=locked.image;
+   }
    if(!parent)s.intent=words;
    if(tint){
     result.image=await applyPigment(result.image,tint,strength);
     result.model+=' · color model';
    }
-   version(result.image,action,words,result.model,{prompt:buildPrompt(body),reviewDetails:s.pendingDetails||[],
+   version(result.image,action,words,result.model,{...(locked?{area:body.area,preserved:locked.preserved}:{}),prompt:buildPrompt(body),reviewDetails:s.pendingDetails||[],
     ...((adapter||tint)?{modelStrength:strength}:{})});
    s.pendingDetails=[];sync();
   }
@@ -686,6 +728,7 @@ async function local(){
  <div class="choices">${inputs.map((img,i)=>`<button data-act="study:${i}"><img src="${img}" alt="Study ${i+1}"></button>`).join('')}</div>`);
 }
 async function crop(closeup=false){
+ if(active()?.area&&!confirm('Reframing creates a new crop without area locks. The original version and its protected areas will remain available. Continue?'))return;
  frameImage=await photo(active().image);
  const position=closeup&&/left/i.test(s.change)?20:closeup&&/right/i.test(s.change)?80:50;
  modal('Reframe',`<canvas id="frame" aria-label="Crop preview"></canvas><p class="hint">Drag the image to position it. This saves a new crop without repainting.</p>
@@ -843,6 +886,10 @@ async function act(command,force=false){
  case 'prompt':return inspectPrompt(a);
  case 'undoPrompt':
   if(previousDraft?.session!==s||previousDraft.version!==s.active)return;
+  if(previousDraft.directed){
+   s.direction=previousDraft.direction;s.source=previousDraft.source;
+   if(v){if(previousDraft.area)v.area=previousDraft.area;else delete v.area}
+  }
   if('keep' in previousDraft){s.keep=previousDraft.keep;s.pendingDetails=previousDraft.pending||[]}
   if(previousDraft.refs){s.refs=previousDraft.refs;s.pendingDetails=previousDraft.pending||[];}
   s[previousDraft.field]=previousDraft.text;previousDraft=null;sync();render();$('#prompt').focus();return;
@@ -988,7 +1035,7 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('input',({target:t})=>{
  const field=t.dataset.field;
- if(field){if(t.id==='prompt'&&s.pendingDetails?.length)s.pendingDetails=s.pendingDetails.filter(x=>t.value.includes(x));s[field]=t.value;if(field==='direction')s.source='Custom direction';
+ if(field){if(t.id==='prompt'&&s.pendingDetails?.length)s.pendingDetails=s.pendingDetails.filter(x=>t.value.includes(x)||s.direction.includes(x));s[field]=t.value;if(field==='direction')s.source='Custom direction';
   if(comfort.mode==='guided'&&(t.id==='prompt'||field==='keep'))updateGuide(main,s,data.local);
  }
  else if(t.id==='find'){search=t.value;updateWall();return}
@@ -1061,8 +1108,8 @@ main.addEventListener('drop',e=>{
  e.preventDefault();act('ref:'+key).catch(fail);
 });
 document.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault()});
-document.addEventListener('drop',e=>{if(e.dataTransfer.files.length){e.preventDefault();if(['model','evolution','validation','meaning'].includes(route()))return;if(route()==='signature'){notice('Use Upload below a reference.');return}upload([...e.dataTransfer.files]).catch(fail)}});
-document.addEventListener('paste',e=>{if(e.clipboardData.files.length){e.preventDefault();if(['model','evolution','validation','meaning'].includes(route()))return;if(route()==='signature'){notice('Use Upload below a reference.');return}upload([...e.clipboardData.files]).catch(fail)}});
+document.addEventListener('drop',e=>{if(e.dataTransfer.files.length){e.preventDefault();if(['model','evolution','validation','director','meaning'].includes(route()))return;if(route()==='signature'){notice('Use Upload below a reference.');return}upload([...e.dataTransfer.files]).catch(fail)}});
+document.addEventListener('paste',e=>{if(e.clipboardData.files.length){e.preventDefault();if(['model','evolution','validation','director','meaning'].includes(route()))return;if(route()==='signature'){notice('Use Upload below a reference.');return}upload([...e.clipboardData.files]).catch(fail)}});
 window.addEventListener('hashchange',()=>{$('.mb-panel')?.close();$('.comfort-panel')?.close();dialog.close();$('.iw-blend')?.close();$('.pv-panel')?.close();render();window.scrollTo(0,0);
  if(location.hash==='#membership'){history.replaceState(null,'','#studio');membershipView()}
  if(location.hash==='#comfort'){history.replaceState(null,'','#studio');comfortPanel()}
@@ -1083,7 +1130,7 @@ async function start(){
   empty:()=>!data.projects.length&&!data.pins.length&&!data.boards.length&&!data.taste.length&&!data.defaults&&
    !data.elements?.length&&!data.validation?.length&&!data.language?.length&&!data.variations&&!data.signature&&!data.vocabulary?.length&&
    JSON.stringify({...blank(),id:s.id,reflection:s.reflection})===JSON.stringify(s),
-  canInstall:()=>!working&&!main.querySelector('.ml[data-editing="true"],.vl[data-editing="true"],.iw-home[data-editing="true"]')&&!document.querySelector('dialog[open]')&&!document.activeElement.closest('textarea,input,select'),
+  canInstall:()=>!working&&!main.querySelector('.ml[data-editing="true"],.vl[data-editing="true"],.iw-home[data-editing="true"],.adr[data-editing="true"]')&&!document.querySelector('dialog[open]')&&!document.activeElement.closest('textarea,input,select'),
   installed:leaving=>{
    thread.clear();
    s=data.s;source=active()?'canvas':'explore';previousDraft=null;lastIdea=null;

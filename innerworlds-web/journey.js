@@ -9,6 +9,7 @@ export const groups=[
  ['Make',[
   ['home','Home','Return to your work and a fresh idea','words'],
   ['studio','Studio','Upload references, generate, combine and edit','words'],
+  ['director','Art Director','Analyze references, critique an edit and protect areas','technique'],
   ['start','Visual choices','Build a first brief by choosing images','signature'],
   ['signature','Signature','Study a detail and find words for it','signature'],
   ['patterns','My patterns','See recurring qualities in your studies','signature']]],
