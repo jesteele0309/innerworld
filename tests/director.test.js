@@ -48,7 +48,7 @@ test('Only chosen qualities transfer, with protected details and area instructio
  const prompt=buildPrompt({...next,action:'edit',change:next.words,atlas:'Linen'});
  for(const s of ['Low horizon','Reference 2','Cast cool shadows','Preserve the gaze','20–50%','Lift the forelock','Linen'])assert.ok(prompt.includes(s),s);
  assert.doesNotMatch(buildPrompt({...next,action:'generate'}),/20–50%/);
- for(const input of [{editing:false},{words:'A'.repeat(801)},{keep:'B'.repeat(801)},{direction:'C'.repeat(3200)}])
+ for(const input of [{picks:{light:{label:'Lamp',text:'   '}}},{editing:false},{words:'A'.repeat(801)},{keep:'B'.repeat(801)},{direction:'C'.repeat(3200)}])
   assert.throws(()=>directionPlan({...fields,...input}));
 });
 test('Vision critique uses explicit consent, scoped images, one metered analysis and validated output',async()=>{

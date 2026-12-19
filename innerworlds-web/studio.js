@@ -515,7 +515,7 @@ function render(){
  const director=()=>{
   const session=s,link=data.link,parent=active(),field=parent?'change':'draft',date=localDay();
   if(working){main.innerHTML='<p class="dna" role="status">Finishing the current Studio request…</p>';return}
-  directorController=new AbortController();
+  const controller=directorController=new AbortController();
   const valid=()=>route()==='director'&&session===s&&link===data.link&&parent===active()&&!working;
   const setDirection=next=>{
    if(!valid())throw Error('Canvas changed. Reopen Art Director.');
@@ -524,20 +524,24 @@ function render(){
    if(parent)source='canvas';
   };
   directorView({...props,esc,signal:directorController.signal,day:{date,...dailyContext(date)},valid,request,
-   apply:(next,choices)=>{
+   apply:async(next,choices)=>{
     const undo={session,version:s.active,field,text:s[field],keep:s.keep,pending:s.pendingDetails,
      directed:true,direction:s.direction,source:s.source,area:parent?.area};
     setDirection(next);previousDraft=undo;
     if(parent){if(next.area)parent.area=next.area;else delete parent.area}
     s[field]=next.words;
     s.pendingDetails=[...new Set([...(s.pendingDetails||[]),...choices])].filter(x=>x.length<=100&&(s.direction.includes(x)||s[field].includes(x))).slice(0,8);
-    sync();go('studio');$('#prompt')?.focus();
+    await flush();
+    if(valid()&&!controller.signal.aborted){go('studio');$('#prompt')?.focus()}
    },
-   commit:(preview,next)=>{
+   commit:async(preview,next)=>{
     setDirection(next);
     version(preview.image,'edit',preview.label,'On device · selective adjustment',
      {area:preview.area,preserved:preview.preserved,prompt:preview.label+' · locally adjusted pixels'});
-    s.change=next.words;s.pendingDetails=[];sync();go('studio');notice('New version saved. The original is still in version history.');
+    s.change=next.words;s.pendingDetails=[];
+    const updated=s,saved=await flush();
+    if(route()!=='director'||updated!==s||link!==data.link||controller.signal.aborted)return;
+    go('studio');if(saved)notice('New version saved. The original is still in version history.');
    }
   });
  };
@@ -710,7 +714,7 @@ async function make(analyze=false,paid=null){
    }
    version(result.image,action,words,result.model,{...(locked?{area:body.area,preserved:locked.preserved}:{}),prompt:buildPrompt(body),reviewDetails:s.pendingDetails||[],
     ...((adapter||tint)?{modelStrength:strength}:{})});
-   s.pendingDetails=[];sync();
+   s.pendingDetails=[];await flush();
   }
  }catch(e){requestError=e.name==='TimeoutError'?'Timed out. The provider may still finish. No automatic retry was sent.':e.name==='TypeError'?'Connection interrupted. Your work is still here.':e.message}
  finally{working=false;render();if(analyze&&!requestError)controls();else if(!requestError)window.scrollTo(0,0);else if(route()!=='studio')notice(requestError)}

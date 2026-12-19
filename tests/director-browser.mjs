@@ -53,10 +53,6 @@ export async function checkDirector(browser,port,width){
   assert.doesNotMatch(await el('#brief').inputValue(),/copper accents|Keep the gaze/);await page.keyboard.press('Escape');
   await el('#import').setInputFiles(file(0));await el('.stage img').waitFor();
   await open();await click('#adr-add');
-  // Temporary visual review of the isolated sample canvas.
-  await page.evaluate(()=>scrollTo(0,0));
-  const shot=(await page.screenshot({type:'jpeg',quality:62})).toString('base64');
-  for(const chunk of shot.match(/.{1,6500}/g))console.log('empty-layout-'+width+' '+chunk);
   await click('#adr-local summary');await el('#adr-finish').selectOption('ink');
   await click('#adr-preview');await el('#adr-version').waitFor();await fit();
   await click('#adr-version');await el('.adr-confirm').waitFor();
@@ -78,7 +74,8 @@ export async function checkDirector(browser,port,width){
   assert.match(calls[1].direction,/Use edges/);
   const second=await pixels(true);
   assert.ok(second.changed>500&&second.sameSize);assert.equal(second.leaked,0);
-  await page.reload();await open();assert.equal(await el('#adr-mode').inputValue(),'inside');
+  await page.reload();await el('[data-act^="version:"]').nth(2).waitFor();
+  await open();assert.equal(await el('#adr-mode').inputValue(),'inside');
   await click('#adr-delete');await click('#adr-apply');await el('#prompt').waitFor();
   await click('[data-act=undoPrompt]');await open();assert.equal(await el('#adr-mode').inputValue(),'inside');
   assert.equal(calls.length,2);assert.deepEqual(errors,[]);

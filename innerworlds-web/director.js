@@ -74,7 +74,9 @@ export function checkedArea(input){
  return safe;
 }
 export function directionPlan({direction,picks,keep,words,editing,area}){
- const next=[direction.trim(),...lensKeys.filter(k=>picks[k]).map(k=>lenses[k]+' · '+picks[k].label+' — '+picks[k].text.trim())].filter(Boolean).join('\n');
+ const selected=lensKeys.filter(k=>picks[k]);
+ if(selected.some(k=>!picks[k].text.trim()))throw Error('Write a direction for each chosen quality or remove it.');
+ const next=[direction.trim(),selected.length?'Prioritize these choices over general style guidance.':'',...selected.map(k=>lenses[k]+' · '+picks[k].label+' — '+picks[k].text.trim())].filter(Boolean).join('\n');
  if(next.length>3200)throw Error('Shorten the direction or select fewer qualities. The current canvas is unchanged.');
  if(keep.length>800||words.length>(editing?800:1650))throw Error('Shorten the brief or the protected details.');
  if(area&&!editing)throw Error('Choose an artwork before marking areas.');

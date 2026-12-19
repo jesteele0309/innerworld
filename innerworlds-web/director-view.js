@@ -206,9 +206,10 @@ export function directorView({root,data,day,esc,signal,valid,request,apply,commi
   finally{clearTimeout(timeout);job=null;controls.forEach(el=>el.disabled=false);update()}
  };
  signal.addEventListener('abort',()=>job?.abort(),{once:true});
- q('#adr-apply').onclick=()=>{
+ q('#adr-apply').onclick=async()=>{
   if(!live()||loading||job)return;
-  try{apply(plan(),Object.values(picks).map(p=>p.text.trim()))}catch(e){q('#adr-error').textContent=e.message}
+  try{page.inert=true;await apply(plan(),Object.values(picks).map(p=>p.text.trim()))}
+  catch(e){q('#adr-error').textContent=e.message}finally{page.inert=false}
  };
  if(v){
   const status=q('#adr-local-status'),finish=q('#adr-finish');
@@ -229,9 +230,9 @@ export function directorView({root,data,day,esc,signal,valid,request,apply,commi
    }catch(e){status.textContent=e.message}
    finally{loading=false;q('#adr-preview').disabled=false;update()}
   };
-  q('#adr-version').onclick=()=>{
+  q('#adr-version').onclick=async()=>{
    if(!live()||!preview||job||loading)return;
-   try{commit(preview,plan())}catch(e){status.textContent=e.message}
+   try{page.inert=true;await commit(preview,plan())}catch(e){status.textContent=e.message}finally{page.inert=false}
   };
  }
  idea();choose(0);update();
