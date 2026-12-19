@@ -59,6 +59,7 @@ export function originalView({root,signal,valid,open,recipe}){
  q('#og-repeat').onclick=()=>{seed.value=proof.job.seed;seed.focus()};
  q('#og-open').onclick=()=>{if(valid()&&!busy&&proof&&study.ready()){
   const result=study.current();
+  if(!result)return say('Check the protected area before opening this study.');
   if((result.imported||result.keep||result.amount||result.cleaned)&&!confirm('Open this version in your workspace? The image and description can sync if you enabled encrypted Studio sync. The reference stays in this tab.'))return;
   open(result);
  }};
@@ -71,6 +72,7 @@ export function originalView({root,signal,valid,open,recipe}){
   if(job.prompt.includes('<'))return say('Use plain text without angle brackets.');
   if(job.prompt.length<3)return say('Add a few more words first.');
   if(!Number.isInteger(job.seed)||job.seed<0||job.seed>4294967295)return say('Choose a seed from 0 to 4294967295 or leave it blank.');
+  if(proof&&(!study.current()||study.current().area)&&!confirm('A new generation will replace this preview and its marked areas. Download it first if you want to keep it. Continue?'))return;
   busy=true;edited();
   const controls=pane.querySelectorAll('button,input,textarea,select');
   controls.forEach(el=>el.disabled=true);

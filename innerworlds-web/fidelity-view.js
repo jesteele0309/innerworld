@@ -1,5 +1,7 @@
 import {readImage,photo,sample} from './engine.js';
 import {tones,notes,compose,borrow,matchColor,cleanDraft} from './fidelity.js';
+import {areaEditor} from './director-area.js';
+import {combinePixels} from './regions.js';
 import {validationView} from './validation-view.js';
 
 export const studyPanel=`<details class="sf">
@@ -26,6 +28,9 @@ export const colorPanel=`<div id="sf-proof" class="sf" hidden>
   <fieldset><legend>From the reference</legend><div class="sf-options" id="sf-to"></div></fieldset>
   <p>Similar colors anywhere in the image may change. Check the edges before keeping it.</p>
  </div>
+ <details id="sf-lock"><summary>Protect part of this image</summary>
+ <div class="sf-mask"><img alt="Mark protected areas on this draft"><div class="adr-layer"></div></div>
+ <div id="adr-area"></div></details>
  <label for="sf-amount">Influence · <output id="sf-value">0%</output></label>
  <input type="range" min="0" max="100" step="5" value="0" id="sf-amount">
  <label class="sf-clean"><input type="checkbox" id="sf-clean"> Soften isolated speckles</label>
@@ -47,6 +52,7 @@ export function fidelityView({pane,valid,edited,signal,importDraft}){
  const q=s=>pane.querySelector(s);
  const words=q('#og-prompt'),amount=q('#sf-amount'),note=q('#sf-note'),file=q('#sf-file');
  const pair=q('#sf-pair'),review=q('#sf-review'),undo=q('#sf-undo');
+ let readArea=()=>null;
  let ref,bands,original,prior,rendered,source,applied,revision=0,loading=false;
  const method=q('#sf-mode'),clean=q('#sf-clean');
  const hex=row=>'#'+row.map(v=>v.toString(16).padStart(2,'0')).join('');
@@ -61,25 +67,35 @@ export function fidelityView({pane,valid,edited,signal,importDraft}){
   }
  }
  function show(){
-  q('#sf-proof').hidden=!ref||!original;
+  q('#sf-proof').hidden=!original||!ref;
   if(!original)return;
   const {canvas,g,frame}=source;
   const value=ref?Number(amount.value):0;
-  let image=original.image;
+  let image=original.image,area=null;
   const single=method.value==='one',adjusted=ref&&(value||clean.checked);
-  q('#sf-colors').hidden=!single;
-  if(adjusted){
-   const {width:w,height:h}=canvas;
-   if(clean.checked&&!source.clean)source.clean=cleanDraft(frame.data,w,h).pixels;
-   const input=clean.checked?source.clean:frame.data;
-   const layer=g.createImageData(w,h);
-   const selected=id=>q(id+' input:checked').value;
-   layer.data.set(!value?input:single?
-    matchColor(input,w,h,selected('#sf-from'),selected('#sf-to'),value).pixels:
-    borrow(input,w,h,bands,value).pixels);
-   g.putImageData(layer,0,0);image=canvas.toDataURL('image/png');
+  try{
+   area=readArea();
+   q('#sf-colors').hidden=!single;
+   if(adjusted){
+    const {width:w,height:h}=canvas;
+    if(clean.checked&&!source.clean)source.clean=cleanDraft(frame.data,w,h).pixels;
+    const input=clean.checked?source.clean:frame.data;
+    const layer=g.createImageData(w,h);
+    const selected=id=>q(id+' input:checked').value;
+    layer.data.set(!value?input:single?
+     matchColor(input,w,h,selected('#sf-from'),selected('#sf-to'),value).pixels:
+     borrow(input,w,h,bands,value).pixels);
+    if(area)layer.data.set(combinePixels(frame.data,layer.data,w,h,area,.1).pixels);
+    g.putImageData(layer,0,0);image=canvas.toDataURL('image/png');
+   }
+  }catch(error){
+   pair.textContent=error.message;review.hidden=true;
+   q('#og-image').src=original.image;
+   q('#og-actions a').removeAttribute('href');rendered=null;
+   q('figcaption').textContent='Original · Check the marked areas before continuing.';
+   return;
   }
-  rendered={...original,image,amount:value,cleaned:clean.checked};
+  rendered={...original,image,amount:value,cleaned:clean.checked,area};
   q('#og-image').src=image;
   const download=q('#og-actions a');
   download.href=image;download.download='INNERWORLDS-'+(original.job.seed??'import')+(adjusted?'-proof':'')+'.png';
@@ -87,6 +103,15 @@ export function fidelityView({pane,valid,edited,signal,importDraft}){
   q('figcaption').textContent=(adjusted?'Adjusted proof':original.imported?'Imported draft':'Local study')+' · '+canvas.width+' × '+canvas.height+(original.imported?'':' · Seed '+original.job.seed);
   review.hidden=!adjusted&&!prior;
   pair.textContent=adjusted?'Compare the original and its color proof.':prior?'Compare both generations with the same seed and format.':original.imported?'This draft stays in your tab until you download it or open it in Canvas.':'Reuse this seed and format with a new description to compare generations.';
+ }
+ function setupArea(){
+  const host=q('#sf-lock');
+  host.open=false;
+  const layer=host.querySelector('.adr-layer');
+  layer.replaceWith(layer.cloneNode(false));
+  host.querySelector('img').src=original.image;
+  readArea=areaEditor(host,null,show);
+  host.querySelector('#adr-options p:last-child').textContent='Applies only to this local proof and its Canvas handoff. A new generation starts with no marked areas.';
  }
  function reset(){amount.value='0';clean.checked=false;show()}
  method.onchange=show;clean.onchange=show;
@@ -151,7 +176,7 @@ export function fidelityView({pane,valid,edited,signal,importDraft}){
  q('#sf-draft').onchange=async event=>{
   const input=event.target,draft=input.files[0];input.value='';
   if(!draft)return;
-  if(!ref){note.textContent='Choose a reference first.';return}
+  if(!ref||loading){note.textContent='Choose a reference first.';return}
   if(original&&!confirm('Replace the current preview? Download it first if you want to keep it.'))return;
   const current=++revision;loading=true;
   try{
@@ -167,6 +192,7 @@ export function fidelityView({pane,valid,edited,signal,importDraft}){
    const shape=im.width===im.height?'square':im.width>im.height?'landscape':'portrait';
    importDraft({image,imported:true,job:{prompt:'Imported study',shape},keep:''},im);
    note.textContent='Draft ready. Try a color treatment below the preview.';
+   q('.og-proof').scrollIntoView({block:'start'});
   }catch{if(valid()&&current===revision)note.textContent='Use a PNG draft up to 1536 pixels per side and 12 MB.'}
   finally{if(current===revision)loading=false}
  };
@@ -177,7 +203,7 @@ export function fidelityView({pane,valid,edited,signal,importDraft}){
   result(proof,im){
    prior=original&&original.job.seed===proof.job.seed&&original.job.shape===proof.job.shape&&
     original.job.prompt!==proof.job.prompt?original:null;
-   source=canvasFor(im);original=proof;
+   source=canvasFor(im);original=proof;setupArea();
    swatches('sf-from',sample(canvasFor(im,true).frame.data).palette);
    reset();
   },

@@ -74,7 +74,7 @@ export function borrow(pixels,w,h,bands,amount,area=null){
   const rgb=table[luma(out,i)];
   for(let c=0;c<3;c++)out[i+c]+=(rgb[c]-out[i+c])*amount/100;
  }
- return area===null?{pixels:out,preserved:0}:combinePixels(pixels,out,w,h,area);
+ return area===null?{pixels:out,preserved:0}:combinePixels(pixels,out,w,h,area,.1);
 }
 
 
@@ -121,7 +121,7 @@ export function matchColor(pixels,w,h,from,to,amount,area=null){
   const light=(y-base)*(y<base?Math.min(2,Math.max(.8,luma(target)/Math.max(1,base))):.65);
   for(let c=0;c<3;c++)out[i+c]+=(target[c]+light-out[i+c])*weight;
  }
- return area===null?{pixels:out,preserved:0}:combinePixels(pixels,out,w,h,area);
+ return area===null?{pixels:out,preserved:0}:combinePixels(pixels,out,w,h,area,.1);
 }
 
 // Selective impulse suppression. Use a real neighboring pixel at median
@@ -143,5 +143,5 @@ export function cleanDraft(pixels,w,h,area=null){
   if(Math.abs(luma(pixels,i)-luma(pixels,k))>Math.max(18,spread*1.8))
    for(let c=0;c<3;c++)out[i+c]=pixels[k+c];
  }
- return area===null?{pixels:out,preserved:0}:combinePixels(pixels,out,w,h,area);
+ return area===null?{pixels:out,preserved:0}:combinePixels(pixels,out,w,h,area,.1);
 }

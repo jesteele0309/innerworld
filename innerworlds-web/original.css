@@ -43,3 +43,10 @@
 .original .sf-clean{display:flex;align-items:center;gap:8px;min-height:44px}
 .original #sf-clean{width:20px;height:20px;min-height:0;accent-color:var(--ink);margin:0}
 .sf #sf-draft{max-width:100%;font-size:.875rem}
+.sf-mask{position:relative;width:min(100%,340px);margin:auto}
+.sf-mask img{width:100%;display:block;height:auto}
+#sf-lock .adr-coords{grid-template-columns:repeat(2,minmax(0,1fr))}
+#sf-lock .adr-line{flex-wrap:wrap}
+#sf-lock button{max-width:100%}
+body[data-view="original"] .iw-skip:not(:focus){clip-path:inset(50%)}
+.og-proof{scroll-margin-top:90px}

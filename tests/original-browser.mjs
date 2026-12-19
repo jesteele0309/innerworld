@@ -61,10 +61,16 @@ export async function checkOriginal(browser,port,width){
   await page.locator('#sf-amount').press('End');
   assert.notEqual(await page.getAttribute('#og-actions a','href'),basePNG);
   await fit();
-  if(process.env.GITHUB_EVENT_NAME==='pull_request'&&width!==320){
-   const jpg=await page.screenshot({type:'jpeg',quality:63,fullPage:true});
-   for(const part of jpg.toString('base64').match(/.{1,4000}/g))console.log('iw152-'+width+' '+part);
-  }
+  await page.click('#sf-lock summary');await page.click('#adr-add');
+  await fit();
+  const protectedProof=await page.locator('#og-image').evaluate(async im=>{
+   await im.decode();
+   const c=document.createElement('canvas');c.width=384;c.height=512;
+   const g=c.getContext('2d');g.drawImage(im,0,0);
+   return [g.getImageData(192,256,1,1).data[0],g.getImageData(16,16,1,1).data[0]];
+  });
+  assert.equal(protectedProof[0],0);assert.ok(protectedProof[1]>0);
+  await page.click('#sf-lock summary');
   await page.click('#sf-review');
   await page.waitForSelector('#vl-next');await fit();
   assert.equal(await page.locator('.vl .fal-key').count(),0);
