@@ -1,4 +1,6 @@
+import {almanacView,yearView} from './almanac-view.js';
 import {calendarView,swatches,practiceCard,seasonControl,leapControl,setBirthday} from './birthday-view.js';
+import {earlierWorks,showEchoes} from './visual-echoes.js';
 import {languageView} from './language-view.js';
 import {studioRequest,limitMessage,creditLink,membershipContext,membershipView} from './membership.js';
 import {readComfort,saveComfort} from './comfort.js';
@@ -56,7 +58,7 @@ const id=()=>crypto.randomUUID(),blank=()=>({...createSession(),id:id(),aspect:'
 let data={s:blank(),projects:[],pins:[],boards:[],days:{},taste:[],sky:{},defaults:'',local:false};
 let s=data.s,legacy=[],prior=null,filter='All',order=[0,9,3,2,1,5,7,8,4,11,6,10],showPins=false,search='',comparing=false,peer=null,frameImage,pan,inputs=[],saving,toastTimer,volatile=false,working=false,requestError='',readingOpen=false;
 const active=()=>s.versions.find(v=>v.id===s.active);
-const route=()=>({birthday:'birthday','birthday-atlas':'atlas',meaning:'meaning',start:'start',validation:'validation',evolution:'evolution',model:'model',train:'train',account:'account',atlas:'atlas',discover:'today',patterns:'signature',signature:'signature',today:'today',folio:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
+const route=()=>({almanac:'almanac','year-in-art':'year',birthday:'birthday','birthday-atlas':'atlas',meaning:'meaning',start:'start',validation:'validation',evolution:'evolution',model:'model',train:'train',account:'account',atlas:'atlas',discover:'today',patterns:'signature',signature:'signature',today:'today',folio:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
 const sync=()=>{data.s=s;clearTimeout(saving);if(!volatile)saving=setTimeout(flush,160)};
 async function flush(internal=false){
  clearTimeout(saving);saving=undefined;data.s=s;
@@ -100,8 +102,8 @@ function header(){
  $('#canvas-context').innerHTML=resume?`<a href="#studio">${thumb?`<img alt="" src="${esc(thumb)}">`:icon('studio')}
   <span>Return to canvas · ${esc(s.title||'Unfinished brief')}</span><small>${s.refs.length} refs${active()?' · V'+(s.versions.indexOf(active())+1):''} →</small></a>`:'';
 
- document.title='INNERWORLD — '+({birthday:'Birthday calendar',meaning:'My visual language',start:'Visual choices',validation:'Creative Intelligence Validation Lab',evolution:'Model Evolution Studio',model:'Image models',train:'Train my model',account:'Artist account',atlas:'Artistic DNA Atlas',signature:'Signature',studio:'Studio',today:'Today',folio:'Folio'}[section]);
- $('nav').innerHTML=['studio','signature','atlas','today','folio'].map((n,i)=>`<a href="#${n}" ${(section===n||n==='atlas'&&['account','train','model','evolution','validation','meaning'].includes(section))?'aria-current="page"':''}>${icon(n==='signature'?'mix':n)}${['Studio','Signature','Atlas','Today','Folio'][i]}</a>`).join('');
+ document.title='INNERWORLD — '+({almanac:'Creative Almanac',year:'Your year in art',birthday:'Birthday calendar',meaning:'My visual language',start:'Visual choices',validation:'Creative Intelligence Validation Lab',evolution:'Model Evolution Studio',model:'Image models',train:'Train my model',account:'Artist account',atlas:'Artistic DNA Atlas',signature:'Signature',studio:'Studio',today:'Today',folio:'Folio'}[section]);
+ $('nav').innerHTML=['studio','signature','atlas','today','folio'].map((n,i)=>`<a href="#${n}" ${(section===n||n==='today'&&section==='almanac'||n==='folio'&&section==='year'||n==='atlas'&&['account','train','model','evolution','validation','meaning'].includes(section))?'aria-current="page"':''}>${icon(n==='signature'?'mix':n)}${['Studio','Signature','Atlas','Today','Folio'][i]}</a>`).join('');
  $('#utilities').innerHTML=`<button class="cp-open" data-act="companion" aria-label="Open Creative Companion" title="Creative Companion">${icon('companion')}<span>Companion</span></button>`+ib('comfort','Studio comfort','comfort')+ib('settings','Preferences','prefs')+ib('profile','Your space','person','profile');
 }
 const dots=colors=>`<span class="swatches">${colors.map(c=>`<i title="${esc(c)}" style="background:${/^#[a-f0-9]{6}$/i.test(c)?c:'#fff'}"></i>`).join('')}</span>`;
@@ -295,6 +297,7 @@ function proof(){
  <div class="row wrap">${sourceFor(v)?promptKey('version','Version '+(s.versions.indexOf(v)+1)):''}${btn('crop','Reframe','frame')}${s.refs.length?'':btn('direction','Art direction','prefs')}${ib('tools','More creative tools','more')}</div>
  ${composer()}<p class="hint iw-extra">Reframe works on this device. AI edits use this version and the attached references.</p>
  ${v.reviewDetails?.length?`<div class="fields"><strong>Which details worked?</strong><p class="hint">Choose a detail to remember on this device for future AI prompts.</p><div class="row wrap">${v.reviewDetails.map((x,i)=>btn('rememberDetail:'+i,x)).join('')}${btn('dismissDetails','Done reviewing','','plain')}</div></div>`:''}
+ ${data.projects.some(p=>p.id===s.id&&p.active===v.id)?btn('echoes:'+s.id,'Find visual echoes','compare'):''}
  <a href="#meaning" class="ml-entry">Explore meaning &amp; technique →</a>
  <details><summary>Why this image?</summary><p>${esc(v.prompt||v.label)}</p>
  ${v.parent?'Based on version '+(s.versions.findIndex(a=>a.id===v.parent)+1)+'. ':''}${esc(v.model||v.kind)} · ${new Date(v.created).toLocaleDateString()}</details>
@@ -358,6 +361,7 @@ function today(){
  <a class="primary bd-explore" href="#discover">Explore by feeling →</a>
  </div><section class="panel"><span class="meta">${new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</span>
  <h1>Inner weather</h1><div class="row between wrap"><select aria-label="Theme for today" id="theme">${options(['Daily pick',...art.map(a=>a.theme)],entry.theme||'Daily pick')}</select>${btn('sky',chart?chart.sun.name+' Sun':'Add a birth chart','today','plain')}</div>
+ <a class="al-link" href="#almanac"><span>Creative Almanac</span><span aria-hidden="true">→</span></a>
  <a class="bc-link" href="#birthday">Explore the 366-day calendar →</a>
  ${profile?portrait(profile,chart,sky,anniversary,a,practice):chart&&sky?`<p>${esc(skyRelation(sky,chart))}</p>${btn('sky','Explore birthday curation')}`:'<p class="hint">Add a birthday for a creative portrait and daily art picks, or explore without one.</p>'}
  <p class="line">${a.line}</p><label>${a.question}<textarea id="journal" maxlength="4000" placeholder="Write privately…">${esc(entry.note)}</textarea></label>
@@ -370,12 +374,14 @@ function today(){
 }
 function folio(){
  const saved=data.projects.map(p=>({p,v:p.versions.find(v=>v.id===p.active)}));
- const card=(img,title,action,detail,remove='')=>`<article><button class="card" data-act="${esc(action)}">${img?`<img src="${img}" alt="">`:''}<strong>${esc(title)}</strong><span>${esc(detail)}</span></button>${remove?btn(remove,'Remove','','plain'):''}</article>`;
+ const card=(img,title,action,detail,remove='',echo='')=>`<article><button class="card" data-act="${esc(action)}">${img?`<img src="${img}" alt="">`:''}<strong>${esc(title)}</strong><span>${esc(detail)}</span></button>${echo?btn(echo,'Find visual echoes','compare'):''}${remove?btn(remove,'Remove','','plain'):''}</article>`;
  main.innerHTML=`<section class="archive"><div class="row between"><h1>Folio</h1>${btn('reset','New work','plus','primary')}</div><p>${data.link?.vault?'Encrypted Studio sync is on.':'Private to this browser until you enable Studio sync.'} Download pieces you want to keep elsewhere.</p>
  <div class="row wrap">${btn('boards','Moodboards','folio')}${btn('print','Print chapter')}${link('world','Earlier chapters')}${link('journal','Journal archive')}</div>
- <a class="sig-entry" href="#signature">Signature · ${data.vocabulary?.length||0} saved studies →</a><a class="sig-entry" href="#patterns">My patterns →</a><a class="sig-entry" href="#meaning">My visual language →</a><h2>Saved work</h2><div class="shelf">${saved.filter(x=>x.v).map(({p,v})=>card(v.image,p.title,'open:'+p.id,p.versions.length+' versions · '+p.day,'remove:'+p.id)).join('')}
- ${legacy.map(p=>card(p.image,p.title,'legacy:'+p.id,p.day)).join('')}
+ <a class="sig-entry" href="#year-in-art">Your year in art →</a>
+ <a class="sig-entry" href="#signature">Signature · ${data.vocabulary?.length||0} saved studies →</a><a class="sig-entry" href="#patterns">My patterns →</a><a class="sig-entry" href="#meaning">My visual language →</a><h2>Saved work</h2><div class="shelf">${saved.filter(x=>x.v).map(({p,v})=>card(v.image,p.title,'open:'+p.id,p.versions.length+' versions · '+p.day,'remove:'+p.id,'echoes:'+p.id)).join('')}
+ ${legacy.map(p=>card(p.image,p.title,'legacy:'+p.id,p.day,'',p.image?'legacyEchoes:'+p.id:'')).join('')}
  ${prior?.versions?.length?btn('prior','Import earlier reference session'):''}</div>
+ ${!saved.some(x=>x.v)&&!legacy.some(p=>p.image)?btn('echoDemo','Preview visual echoes with sample art','compare'):''}
  ${!saved.length&&!legacy.length?`<p>Save a piece from Studio to keep the image, its references and every revision together.</p>${btn('start','Open Studio')}`:''}
  <h2>Journal</h2><div class="shelf">${Object.entries(data.days).filter(([,e])=>e.note||e.saved).reverse().map(([date,e])=>card('',date,'entry:'+date,e.note||e.theme||'Today’s work','forget:'+date)).join('')||btn('day','Write about today','today')}</div>
  <h2>Bookmarks</h2>${data.pins.length?gallery(data.pins.map(i=>art[i])):btn('start','Browse inspiration')}</section>`;
@@ -487,7 +493,9 @@ function render(){
  }});
  const meaning=()=>languageView({...props,apply:addExperiment});
  const birthday=()=>calendarView({...props,apply:addExperiment,go});
- header();({studio,birthday,meaning,start:openVisual,validation:()=>validationView(props),evolution:()=>evolutionView(props),model:()=>imageModelView(props),account:()=>accountView(props),train:()=>trainerView(props),atlas:()=>atlasView(props),signature:signaturePage,today,folio}[route()])();
+ const almanac=()=>almanacView({...props,esc,apply:addExperiment,sync});
+ const year=()=>yearView({...props,esc,sync});
+ header();({studio,almanac,year,birthday,meaning,start:openVisual,validation:()=>validationView(props),evolution:()=>evolutionView(props),model:()=>imageModelView(props),account:()=>accountView(props),train:()=>trainerView(props),atlas:()=>atlasView(props),signature:signaturePage,today,folio}[route()])();
  layout();observeBrief();
  const bar=main.querySelector('.iw-ghost'),field=$('#prompt');
  if(!bar||!field)return;
@@ -846,6 +854,22 @@ async function act(command,force=false){
  case 'compare':comparing=!comparing;break;
  case 'version':selectVersion(s.versions.find(v=>v.id===key));return;
  case 'full':return modal('Artwork',`<img class="feature" src="${s.versions.find(v=>v.id===key).image}" alt="Enlarged artwork">`,true);
+ case 'echoDemo':
+  return showEchoes({work:art[0],earlier:art.slice(1),modal,dialog,esc});
+ case 'echoes':case 'legacyEchoes':{
+  let work,earlier;
+  if(op==='legacyEchoes'){
+   work=legacy.find(p=>String(p.id)===key);
+   if(!work)return;
+   earlier=legacy.filter(p=>p.image&&p.day&&p.day<work.day).sort((a,b)=>b.day.localeCompare(a.day));
+  }else{
+   const project=data.projects.find(p=>p.id===key);
+   if(!project)return;
+   work={title:project.title,day:project.day,image:projectImage(project)};
+   earlier=earlierWorks(data.projects,key);
+  }
+  return showEchoes({work,earlier,modal,dialog,esc,journal:()=>data.days[localDay()]?.note||''});
+ }
  case 'keep':return namePrompt('Save to Folio',s.title,'saved');
  case 'saved':s.title=$('#name').value.trim()||'Untitled';s.day=day;
  data.projects=[structuredClone(s),...data.projects.filter(p=>p.id!==s.id)];dialog.close();if(await flush())notice('Saved to Folio in this browser.');render();return;
@@ -870,7 +894,7 @@ async function act(command,force=false){
  const date=$('#date').value;
  setBirthday(data,{on:true,discovery:$('#bd-discovery').checked,
   ...(date?{date,time:$('#time').value,place:$('#place').value}:{monthDay:data.sky.monthDay}),
-  hemisphere:$('#bc-season').value,leap:$('#bc-leap').value,votes:data.sky.votes,cycle:data.sky.cycle});
+  hemisphere:$('#bc-season').value,leap:$('#bc-leap').value,votes:data.sky.votes,cycle:data.sky.cycle,almanacSun:data.sky.almanacSun});
  lastIdea=null;await flush();go('today');return;
  }
  case 'unsign':setBirthday(data,{});lastIdea=null;await flush();dialog.close();break;
@@ -1008,7 +1032,8 @@ window.addEventListener('pagehide',()=>{if(!volatile)flush()});
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){if(!volatile)flush();return}
  // Discovery is a live exploration. Only refresh date-dependent Today on return.
- if(route()==='today'&&location.hash!=='#discover')render();
+ const day=main.querySelector('[data-al-current]')?.dataset.alCurrent;
+ if((route()==='today'&&location.hash!=='#discover')||(day&&day!==localDay()))render();
 });
 async function start(){
  membershipContext(()=>data.link?.code||null);
