@@ -1,3 +1,4 @@
+import {cards} from './validation.js';
 import {credentials,seal,unseal} from './account-data.js';
 
 const utf8=new TextEncoder();
@@ -43,10 +44,10 @@ export async function passwordLogin(email,password,code=null,send=fetch){
  return result.code;
 }
 
-const fields=['s','projects','boards','pins','taste','defaults','elements','variations','signature','vocabulary','language'];
+const fields=['s','projects','boards','pins','taste','defaults','elements','variations','signature','vocabulary','language','validation'];
 const privateFields=new Set(['reflection','fit','note','journal','sky','days','resonance','apiKey','providerKey','link','creditAuto']);
 export function localStudio(data){
- return Object.fromEntries(fields.filter(k=>data[k]!==undefined).map(k=>[k,data[k]]));
+ return Object.fromEntries(fields.filter(k=>data[k]!==undefined).map(k=>[k,k==='validation'?cards(data[k]):data[k]]));
 }
 export function pack(data){
  const images=new Map();

@@ -56,3 +56,11 @@ Visit `#birthday` to browse 366 original creative studies without saving a date.
 Use a month and day alone or add a full birth chart from Today. Seasonal exercises are optional, with northern and southern settings. February 29 artists can select February 28 or March 1 for observance in common years. The default celebrates only in leap years. Daily exercises rotate locally. Positive feedback favors a technique in future rotations, while negative feedback removes it from the daily technique pool. Reset feedback from Today.
 
 Previewing the calendar never links a profile or spends credits. Date, chart, hemisphere, leap-day choice and exercise feedback live in the local sky settings, outside the synced workspace. Attaching an exercise to Studio deliberately adds its visual instructions to a draft. Drafts can sync and be sent when generating. Selected generic technique and palette codes can sync with the Atlas. Legacy month-based influences remain recognizable until removed. Pausing birthday guidance removes those influences from the Atlas and clears exercise feedback. Existing artwork and drafts are preserved.
+
+## Creative Intelligence Validation Lab
+
+Open `#validation` from Atlas, Image models or Model Evolution Studio. Practice uses existing artworks and records nothing. Import two comparable outputs and a held-out reference for a free label-blind review. Imported seeds and settings are supplied by the artist. Recognizable images can affect blinding.
+
+Optional generation requires an enabled personal model, a separate fal key, paid consent and confirmation. Both calls use the Studio trigger, prompt, safety checks, requested seed and 960 × 960 size. Only the personal call applies the adapter. The reference stays in the browser. A failed second call can still incur a charge for the first. There are no automatic retries.
+
+Ten equally weighted 1–5 artist ratings are mapped to 0–100. Preference is independent. Protected details below 4 take priority for follow-up. Pixel summaries never contribute to scores. Use multiple seeds and held-out works before drawing conclusions. Review history stores scores, settings and one-way identifiers in the workspace and optional encrypted Studio sync. Use the same reference, brief, protected details, source, seed and strength to compare versions. Delete individual reviews from history.

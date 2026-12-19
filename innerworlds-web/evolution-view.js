@@ -28,7 +28,7 @@ export function evolutionView({root,data,save,manager}){
  let busy=false,panels=[],choices=[],pending=null,idea=0,caption='',stale=false;
  const blocked=()=>data.variations?.enabled===false||data.variations?.exclude?.includes('atlas');
  const suggested=()=>samples[idea];
- view.innerHTML=`<div class="dna-title"><a href="#atlas">← Artistic DNA Atlas</a><a href="#model">Manage FLUX models →</a></div>
+ view.innerHTML=`<div class="dna-title"><a href="#atlas">← Artistic DNA Atlas</a><a href="#validation">Blind validation →</a><a href="#model">Manage FLUX models →</a></div>
   <small>Comparative studies</small><h1>Model Evolution Studio</h1>
   <p>Look at the same detail twice. Choose what you’d like to keep from each study.</p>
   ${pair?`<details class="ev-brief" open><summary>One brief, two FLUX models</summary>

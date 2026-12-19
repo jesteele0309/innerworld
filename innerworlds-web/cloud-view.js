@@ -25,7 +25,7 @@ export function cloudPanel(link,manager,data){
    <p>Choosing a Studio replaces the other version, including drafts, references and Folio.</p>
    <div class="row wrap"><button class="primary" data-account="use-cloud">Use cloud Studio</button>
    <button class="soft" data-account="use-device">Use this Studio</button></div>`:''}
-  <p>Sync your canvas, drafts, edits, Folio, references, moodboards, bookmarks, Signature studies, saved visual language and creative preferences. Images and text are encrypted on this device before upload. Up to 64 MiB encrypted per account.</p>
+  <p>Sync your canvas, drafts, edits, Folio, references, moodboards, bookmarks, Signature studies, saved visual language, validation scorecards and creative preferences. Images and text are encrypted on this device before upload. Up to 64 MiB encrypted per account.</p>
   <p>Journals, private notes, reflections, feelings, birth details, local color models and provider keys stay here. Anything you type into prompts or include in artwork will sync.</p>
   ${link.vault?`<div class="row wrap"><button class="soft" data-account="disable-cloud">Turn off Studio sync</button></div>
     <p>Turning off sync or signing out restores the workspace from before you enabled it. Saved private notes on synced work can reopen only in this browser. Your cloud Studio remains available when you reconnect.</p>`:
