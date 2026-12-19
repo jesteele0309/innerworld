@@ -1,3 +1,4 @@
+import {inspectArt} from './art-viewer.js';
 import {livingCanvas} from './canvas-view.js';
 import {scopedCue,checkBrief} from './living.js';
 import {calibrationView} from './calibration-view.js';
@@ -5,7 +6,8 @@ import {activeStandard,guidance,evidence} from './calibration.js';
 import {directorView} from './director-view.js';
 import {checkedArea} from './director.js';
 import {restorePixels} from './regions.js';
-import {homeView,directory} from './home-view.js';
+import {navigation,currentSection,directory} from './wayfinding.js';
+import {homeView} from './home-view.js';
 import {destination,companionMemory} from './journey.js';
 import {almanacView,yearView} from './almanac-view.js';
 import {calendarView,swatches,practiceCard,seasonControl,leapControl,setBirthday} from './birthday-view.js';
@@ -71,7 +73,7 @@ const id=()=>crypto.randomUUID(),blank=()=>({...createSession(),id:id(),aspect:'
 let data={s:blank(),projects:[],pins:[],boards:[],days:{},taste:[],sky:{},defaults:'',local:false};
 let s=data.s,legacy=[],prior=null,filter='All',order=[0,9,3,2,1,5,7,8,4,11,6,10],showPins=false,search='',comparing=false,peer=null,frameImage,pan,inputs=[],saving,toastTimer,volatile=false,working=false,requestError='',readingOpen=false;
 const active=()=>s.versions.find(v=>v.id===s.active);
-const route=()=>({canvas:'canvas',calibration:'calibration',director:'director',home:'home','':'home','folio-map':'folio-map',almanac:'almanac','year-in-art':'year',birthday:'birthday','birthday-atlas':'atlas',meaning:'meaning',start:'start',validation:'validation',evolution:'evolution',model:'model',train:'train',account:'account',atlas:'atlas',discover:'today',patterns:'signature',signature:'signature',today:'today',folio:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
+const route=()=>({canvas:'canvas',calibration:'calibration',director:'director',home:'home','':'home','folio-map':'folio-map',almanac:'almanac','year-in-art':'year',birthday:'birthday','birthday-atlas':'atlas',meaning:'meaning',start:'start',validation:'validation',evolution:'evolution',model:'model',train:'train',account:'account',atlas:'atlas',discover:'today',patterns:'signature',signature:'signature',today:'today',folio:'folio',bookmarks:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
 const sync=()=>{data.s=s;clearTimeout(saving);if(!volatile)saving=setTimeout(flush,160)};
 async function flush(internal=false){
  clearTimeout(saving);saving=undefined;data.s=s;
@@ -116,8 +118,11 @@ function header(){
  $('#canvas-context').innerHTML=resume?`<a href="#studio">${thumb?`<img alt="" src="${esc(thumb)}">`:icon('studio')}
   <span>Return to canvas · ${esc(s.title||'Unfinished brief')}</span><small>${s.refs.length} refs${active()?' · V'+(s.versions.indexOf(active())+1):''} →</small></a>`:'';
 
- document.title='INNERWORLDS — '+({canvas:'Living Canvas',calibration:'Your standard',director:'Art Director',home:'Home',almanac:'Creative Almanac',year:'Your year in art',birthday:'Birthday calendar',meaning:'My visual language',start:'Visual choices',validation:'Creative Intelligence Validation Lab',evolution:'Model Evolution Studio',model:'Image models',train:'Train my model',account:'Artist account',atlas:'Artistic DNA Atlas',signature:'Signature',studio:'Studio',today:'Today',folio:'Folio','folio-map':'Folio map'}[section]);
- $('nav').innerHTML=['home','studio','signature','atlas','today','folio'].map((n,i)=>`<a href="#${n}" ${(section===n||n==='studio'&&['director','calibration','canvas'].includes(section)||n==='today'&&section==='almanac'||n==='folio'&&['year','folio-map'].includes(section)||n==='atlas'&&['account','train','model','evolution','validation','meaning'].includes(section))?'aria-current="page"':''}>${icon(n==='signature'?'mix':n)}${['Home','Studio','Signature','Atlas','Today','Folio'][i]}</a>`).join('');
+ const id=location.hash.slice(1)||'home',parent=currentSection(id);
+ document.body.dataset.view=section;
+ const title=({journal:'Journal',bookmarks:'Bookmarks',today:'Today',signature:'Signature'})[id]||destination(id)[1];
+ document.title='INNERWORLDS — '+(id==='studio'||section==='studio'?'Studio':title);
+ $('nav').innerHTML=navigation.map(([key,name])=>`<a href="#${key}" ${parent===key?`aria-current="${id===key?'page':'location'}"`:''}>${icon(key)}${name}</a>`).join('');
  $('#utilities').innerHTML=`<button class="ih-tools" data-act="directory" aria-label="All tools" title="All tools">${icon('directory')}<span>All tools</span></button><button class="cp-open" data-act="companion" data-continued="${continued}" aria-label="${continued?'Resume Creative Companion':'Open Creative Companion'}" title="${continued?'Resume Creative Companion':'Creative Companion'}">${icon('companion')}<span>${continued?'Resume chat':'Companion'}</span></button>`+ib('comfort','Studio comfort','comfort')+ib('settings','Preferences','prefs')+ib('profile','Your space','person','profile');
 }
 const dots=colors=>`<span class="swatches">${colors.map(c=>`<i title="${esc(c)}" style="background:${/^#[a-f0-9]{6}$/i.test(c)?c:'#fff'}"></i>`).join('')}</span>`;
@@ -213,7 +218,7 @@ function composer(){
  ${!working?`<div class="cp-anchor"><a class="lc-link" href="#canvas">Living Canvas ↗</a><a class="adr-open" href="#director">${v?.area?'Protected areas · '+v.area.boxes.length:v?'Critique & protect':'Art Director'} →</a>${btn('companion','Ask Creative Companion','companion','plain')}${s.keep?btn('direction','Protected details','done','plain'):''}</div>`:''}
  <button class="plain iw-expand" data-act="extras" hidden></button>
  ${tray()}
- <div class="ws-controls">
+ <div class="ws-controls"><a href="#signature">Signature</a><a href="#patterns">My patterns →</a>
  ${btn('brief','View brief','edit','plain')}
  <a class="cq-link" href="#calibration">${activeStandard(data)?'Recipe · '+esc(activeStandard(data).name)+' v'+activeStandard(data).rev:'Your standard'} →</a>
  ${!v?btn('import','Edit an image','image','plain'):''}
@@ -251,7 +256,7 @@ function tray(){
    <select aria-label="Role for attached image ${i+1}" data-ws-role="${i}">${options(roles,r.role)}</select>
    ${ib('wsRemove:'+i,'Detach reference '+(i+1),'close')}</div>`).join('')}</div>
    <div class="row between wrap">${dots(palette(s.refs).slice(0,5))}${s.refs.length<7?btn('board','Save board','save','plain'):''}</div>`:
-   '<p>Drop images here or pick a study. Assign a role to each image to guide your piece.</p>'}
+   '<p>Drop images here or pick a study from the library.</p>'}
   </div>`;
 }
 function libraryNav(){
@@ -273,9 +278,9 @@ function studio(){
  </div>
  <aside class="ws-desk"><div class="row between wrap ws-heading"><small>New canvas</small>
  ${focusButton()}</div>
- <h1>What would you like to make?</h1>
- <a class="vs-entry" href="#start">${data.atlas?.visual?.length?'Revisit visual choices':'Start with images'} →</a>${composer()}
- <div class="ws-shortcuts"><a href="#signature">Find your artistic signature →</a><a href="#patterns">My patterns →</a></div>
+ <h1>Create a <em>study.</em></h1>
+ <button class="iw-browse" data-act="jumpLibrary"><span>${[0,1,5].map(i=>`<img src="${art[i].image}" alt="">`).join('')}</span>Browse references ↓</button>
+ <a class="vs-entry" href="#start">${data.atlas?.visual?.length?'Revisit visual choices':'Build a brief from images'} →</a>${composer()}
  </aside></div>${mobileReturn()}</div>`;
  library();
 }
@@ -373,34 +378,76 @@ function today(){
   return;
  }
  main.innerHTML=`<div class="workgrid daily bd-daily"><div>
- <figure><img src="${a.image}" alt="${esc(a.desc)}"><figcaption>${esc(a.title)} · ${a.type}</figcaption></figure>
- <a class="primary bd-explore" href="#discover">Explore by feeling →</a>
+ <figure><button data-act="viewPlate" class="iw-enlarge" aria-label="View artwork full screen"><img src="${a.image}" alt="${esc(a.desc)}"><span aria-hidden="true">⤢</span></button><figcaption>${esc(a.title)} · ${a.type}</figcaption></figure>
+ <a class="bd-explore" href="#discover">Explore by feeling →</a>
  </div><section class="panel"><span class="meta">${new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</span>
  <h1>Inner weather</h1><div class="row between wrap"><select aria-label="Theme for today" id="theme">${options(['Daily pick',...art.map(a=>a.theme)],entry.theme||'Daily pick')}</select>${btn('sky',chart?chart.sun.name+' Sun':'Add a birth chart','today','plain')}</div>
- <a class="al-link" href="#almanac"><span>Creative Almanac</span><span aria-hidden="true">→</span></a>
- <a class="bc-link" href="#birthday">Explore the 366-day calendar →</a>
- ${profile?portrait(profile,chart,sky,anniversary,a,practice):chart&&sky?`<p>${esc(skyRelation(sky,chart))}</p>${btn('sky','Explore birthday curation')}`:'<p class="hint">Add a birthday for a creative portrait and daily art picks, or explore without one.</p>'}
  <p class="line">${a.line}</p><label>${a.question}<textarea id="journal" maxlength="4000" placeholder="Write privately…">${esc(entry.note)}</textarea></label>
  <div class="row wrap">${promptKey(a.i,a.title)}${btn('paintday','Make from today','studio','primary')}${btn('saveDay','Save in Folio','save')}</div>
  <p class="hint">Your words stay here. Only the visual theme and image move into the studio.</p>
  <details><summary>Why this?</summary><p>${esc(reasons.join(' '))} ${a.desc}. Journal and chart data stay out of AI requests.</p></details>
- <div class="row wrap">${link('journal','Journal archive')}${link('sky','Full sky chart')}</div></section>
+ <button class="iw-reveal" aria-expanded="false" aria-controls="daily-tools">Almanac and birthday tools</button>
+ <div class="iw-further" id="daily-tools"><h2>Daily practice</h2>
+ <a class="al-link" href="#almanac"><span>Creative Almanac</span><span aria-hidden="true">→</span></a>
+ <a class="bc-link" href="#birthday">Explore the 366-day calendar →</a>
+ ${profile?portrait(profile,chart,sky,anniversary,a,practice):chart&&sky?`<p>${esc(skyRelation(sky,chart))}</p>${btn('sky','Explore birthday curation')}`:'<p class="hint">Add a birthday for a creative portrait and daily art picks, or explore without one.</p>'}
+ </div>
+ <div class="row wrap"><a href="#journal" class="soft">Your journal</a>${link('sky','Full sky chart')}</div></section>
  <section class="bd-museum"><div><span class="meta">A minute at The Met</span><h2>${esc(work.title)}</h2><p>${esc(work.artist)}</p></div>
  <div><p>${esc(work.look)}</p><a href="${work.url}" rel="noreferrer" target="_blank">View at The Met ↗</a></div></section></div>`;
 }
 function folio(){
  const saved=data.projects.map(p=>({p,v:p.versions.find(v=>v.id===p.active)}));
- const card=(img,title,action,detail,remove='',echo='')=>`<article><button class="card" data-act="${esc(action)}">${img?`<img src="${img}" alt="">`:''}<strong>${esc(title)}</strong><span>${esc(detail)}</span></button>${echo?btn(echo,'Find visual echoes','compare'):''}${remove?btn(remove,'Remove','','plain'):''}</article>`;
- main.innerHTML=`<section class="archive"><div class="row between"><h1>Folio</h1>${btn('reset','New work','plus','primary')}</div><p>${data.link?.vault?'Encrypted Studio sync is on.':'Private to this browser until you enable Studio sync.'} Download pieces you want to keep elsewhere.</p>
- <div class="row wrap"><a class="primary" href="#folio-map">Explore Folio map</a><a class="lc-link" href="#canvas">Living Canvas & Ateliers →</a>${btn('boards','Moodboards','folio')}${btn('print','Print chapter')}${link('world','Earlier chapters')}${link('journal','Journal archive')}</div>
- <a class="sig-entry" href="#year-in-art">Your year in art →</a>
- <a class="sig-entry" href="#signature">Signature · ${data.vocabulary?.length||0} saved studies →</a><a class="sig-entry" href="#patterns">My patterns →</a><a class="sig-entry" href="#meaning">My visual language →</a><h2>Saved work</h2><div class="shelf">${saved.filter(x=>x.v).map(({p,v})=>card(v.image,p.title,'open:'+p.id,p.versions.length+' versions · '+p.day,'remove:'+p.id,'echoes:'+p.id)).join('')}
- ${legacy.map(p=>card(p.image,p.title,'legacy:'+p.id,p.day,'',p.image?'legacyEchoes:'+p.id:'')).join('')}
- ${prior?.versions?.length?btn('prior','Import earlier reference session'):''}</div>
- ${!saved.some(x=>x.v)&&!legacy.some(p=>p.image)?btn('echoDemo','Preview visual echoes with sample art','compare'):''}
- ${!saved.length&&!legacy.length?`<p>Save a piece from Studio to keep the image, its references and every revision together.</p>${btn('start','Open Studio')}`:''}
- <h2>Journal</h2><div class="shelf">${Object.entries(data.days).filter(([,e])=>e.note||e.saved).reverse().map(([date,e])=>card('',date,'entry:'+date,e.note||e.theme||'Today’s work','forget:'+date)).join('')||btn('day','Write about today','today')}</div>
- <h2>Bookmarks</h2>${data.pins.length?gallery(data.pins.map(i=>art[i])):btn('start','Browse inspiration')}</section>`;
+ const card=(img,title,action,detail,remove='',echo='')=>`<article><button class="card" data-act="${esc(action)}">${img?`<img src="${esc(img)}" loading="lazy" alt="">`:''}<strong>${esc(title)}</strong><span>${esc(detail)}</span></button>${echo?btn(echo,'Find visual echoes','compare'):''}${remove?btn(remove,'Remove','','plain'):''}</article>`;
+ const entries=Object.entries(data.days).filter(([,e])=>e.note||e.saved).sort(([a],[b])=>b.localeCompare(a));
+ const artworks=saved.filter(x=>x.v),total=artworks.length+legacy.length;
+ const view=location.hash==='#journal'?'journal':location.hash==='#bookmarks'?'bookmarks':'folio';
+ const sections=[['folio','Artworks',total],['journal','Journal',entries.length],['bookmarks','Bookmarks',data.pins.length]];
+ const empty=(title,copy,action)=>`<div class="iw-empty">
+  <div class="iw-samples" aria-hidden="true">${[5,0,2].map(i=>`<img src="${art[i].image}" alt="">`).join('')}</div>
+  <div><small>Studio examples</small><h2>${title}</h2><p>${copy}</p>${action}</div></div>`;
+ function collection(){
+  if(view==='bookmarks')return data.pins.length?gallery(data.pins.map(i=>art[i])):empty('Keep what catches your eye.','Bookmark images in the Studio library to revisit them here.',btn('start','Browse inspiration'));
+  if(view==='journal')return entries.length?`<div class="shelf iw-notes">${entries.map(([date,e])=>card('',date,'entry:'+date,e.note||e.theme||'Today’s work','forget:'+date)).join('')}</div>`:empty('A place for your words.','Write a private reflection in Today. Your entries will appear here.',btn('day','Write about today','today'));
+  return `${total?`<div class="shelf">${artworks.map(({p,v})=>card(v.image,p.title,'open:'+p.id,p.versions.length+' versions · '+p.day,'remove:'+p.id,'echoes:'+p.id)).join('')}
+   ${legacy.map(p=>card(p.image,p.title,'legacy:'+p.id,p.day,'',p.image?'legacyEchoes:'+p.id:'')).join('')}</div>`:
+   empty('Your first piece starts in Studio.','Save a study to keep the artwork, its references and every revision together.',btn('start','Open Studio'))}
+   ${prior?.versions?.length?btn('prior','Import earlier reference session'):''}
+   ${!artworks.length&&!legacy.some(p=>p.image)?btn('echoDemo','Preview visual echoes with sample art','compare','plain'):''}`;
+ }
+ const count=sections.find(([key])=>key===view)[2];
+ main.innerHTML=`<section class="archive">
+  <div class="row between wrap"><h1>Folio</h1>${btn('reset','New work','plus','primary')}</div>
+  <p>${data.link?.vault?'Encrypted Studio sync is on.':'Private to this browser until you enable Studio sync.'} Download pieces you want to keep elsewhere.</p>
+  <div class="iw-collection-bar">
+   <div class="iw-switch" role="group" aria-label="Folio collections">
+    ${sections.map(([key,name,n])=>`<a href="#${key}" ${key===view?'aria-current="page"':''}>${name} <span>${n}</span></a>`).join('')}
+   </div>
+   ${count?`<input type="search" aria-label="Search this collection" placeholder="Search ${view==='folio'?'artworks':view}">`:''}
+  </div>
+  <div class="iw-collection">${collection()}</div>
+  <p class="iw-found" role="status"></p>
+  <button class="iw-reveal" aria-expanded="false" aria-controls="folio-tools">Map, year and moodboards</button>
+  <div class="iw-related" id="folio-tools">
+   <a href="#folio-map">Explore Folio map</a><a href="#year-in-art">Your year in art →</a>
+   <a href="#canvas">Living Canvas & Ateliers →</a>${btn('boards','Moodboards','folio')}
+  </div>
+  <details><summary>Printing, earlier chapters and style studies</summary>
+   <div class="row wrap">${btn('print','Print chapter')}${link('world','Earlier chapters')}${link('journal','Journal archive')}
+   <a class="soft" href="#signature">Signature · ${data.vocabulary?.length||0} saved studies →</a><a class="soft" href="#patterns">My patterns →</a><a class="soft" href="#meaning">My visual language →</a></div>
+  </details></section>`;
+ const search=main.querySelector('.iw-collection-bar input');
+ if(search)search.oninput=()=>{
+  const terms=search.value.trim().toLowerCase().split(/\s+/);
+  let n=0;
+  for(const article of main.querySelectorAll('.iw-collection article')){
+   const sample=art[article.dataset.study];
+   const text=(sample?[sample.desc,sample.title,sample.type,sample.theme]:[...article.querySelectorAll('.card strong,.card span')].map(el=>el.textContent)).join(' ').toLowerCase();
+   article.hidden=!terms.every(word=>text.includes(word));
+   if(!article.hidden)n++;
+  }
+  main.querySelector('.iw-found').textContent=search.value.trim()?(n?n+' of '+count+' shown':'No matches. Try a different word or clear the search.'):'';
+ };
 }
 async function detailImage({image,point}){
  const box=region(point);
@@ -934,6 +981,14 @@ async function act(command,force=false){
  case 'reset':reset();go('studio');return;
  case 'start':go('studio');return;
  case 'directory':return directory(modal,esc);
+ case 'jumpLibrary':{
+  const current=$('.ws-tab[aria-pressed=true]');
+  current?.focus({preventScroll:true});current?.scrollIntoView({block:'start'});return}
+ case 'viewPlate':{
+  const image=main.querySelector('.iw-enlarge img');
+  if(!image)return;
+  const caption=main.querySelector('.ih-plate h2,.daily figcaption').textContent;
+  return inspectArt({modal,dialog,esc},caption,image.src,image.alt)}
  case 'companion':return companion(key==='idea');
  case 'day':go('today');return;
  case 'rememberDetail':{
@@ -999,7 +1054,10 @@ async function act(command,force=false){
   version($('#frame').toDataURL('image/png'),'crop',s.change||'Reframed ×'+z,'Original pixels',{crop:{z,x,y}});dialog.close();break}
  case 'compare':comparing=!comparing;break;
  case 'version':selectVersion(s.versions.find(v=>v.id===key));return;
- case 'full':return modal('Artwork',`<img class="feature" src="${s.versions.find(v=>v.id===key).image}" alt="Enlarged artwork">`,true);
+ case 'full':{
+  const work=s.versions.find(v=>v.id===key);
+  if(work)return inspectArt({modal,dialog,esc},s.title||'Artwork',work.image,work.label||'Studio artwork');
+  return}
  case 'echoDemo':
   return showEchoes({work:art[0],earlier:art.slice(1),modal,dialog,esc});
  case 'echoes':case 'legacyEchoes':{
@@ -1080,7 +1138,12 @@ async function act(command,force=false){
  sync();render();
 }
 function fail(e){if(e.name==='AbortError')return;if(dialog.open)dialog.close();notice(e.message||'Unable to complete this action.');render()}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)act(b.dataset.act).catch(fail)});
+document.addEventListener('click',e=>{
+ const reveal=e.target.closest('.iw-reveal');
+ if(reveal){reveal.setAttribute('aria-expanded',String(reveal.getAttribute('aria-expanded')!=='true'));return}
+ const b=e.target.closest('[data-act]');
+ if(b)act(b.dataset.act).catch(fail);
+});
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!e.defaultPrevented&&comfort.focus&&route()==='studio'&&!working&&
   !document.querySelector('dialog[open]')&&!e.target.closest('input,textarea,select,[contenteditable]')){

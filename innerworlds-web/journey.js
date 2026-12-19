@@ -22,7 +22,9 @@ export const groups=[
   ['almanac','Creative Almanac','Choose a daily exercise or sign study','technique'],
   ['birthday','Birthday calendar','Browse 366 creative portraits','experiment']]],
  ['Remember',[
-  ['folio','Folio','Open a saved piece or revisit a journal entry','signature'],
+  ['folio','Folio','Open saved artwork and versions','signature'],
+  ['journal','Journal','Revisit private reflections','words'],
+  ['bookmarks','Bookmarks','Return to your saved references','signature'],
   ['folio-map','Folio map','Zoom into groups of related works and visual echoes','signature'],
   ['year-in-art','Your year in art','Revisit a year of saved work','signature'],
   ['atlas','Artistic DNA Atlas','Choose what shapes your recommendations','signature'],
@@ -36,7 +38,7 @@ export const groups=[
   ['account','Artist account','Manage sign-in and private Studio sync','words']]]
 ];
 export function destination(hash){
- const key=({'birthday-atlas':'atlas',journal:'folio',world:'folio',sky:'today'})[hash]||hash;
+ const key=({'birthday-atlas':'atlas',bookmarks:'folio',journal:'folio',world:'folio',sky:'today'})[hash]||hash;
  return groups.flatMap(g=>g[1]).find(r=>r[0]===key)||groups[0][1][0];
 }
 export function canvasState(s){

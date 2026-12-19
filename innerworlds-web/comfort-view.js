@@ -3,6 +3,7 @@ import {preferences,guidance} from './comfort.js';
 export function applyReading(p){
  const html=document.documentElement;
  html.dataset.reading=p.size;
+ html.classList.toggle('iw-simple',p.simple);
  html.classList.toggle('iw-contrast',p.contrast);
  html.classList.toggle('iw-still',p.motion);
 }
@@ -21,7 +22,7 @@ export function updateGuide(root,session,local){
 }
 
 const rows={
- simple:['Fewer controls','Tuck extra tools and tips behind one button in Studio.'],
+ simple:['Fewer controls','Fold secondary tools in Studio, Today, Atlas and Folio. Simplify Home.'],
  focus:['Focus on the canvas','Hide the Studio library and pause automatic AI suggestions. Use Show library to leave Focus.'],
  contrast:['Stronger contrast','Darken supporting text, borders and focus indicators. Artwork colors stay intact.'],
  motion:['Reduce motion','Remove transitions and animations. Your device’s reduced motion setting always applies.'],
@@ -40,6 +41,8 @@ export function openComfort(current,commit){
    <h2 id="comfort-title" tabindex="-1" autofocus>Studio comfort</h2></div>
    <button type="button" class="icon" aria-label="Cancel changes" data-cancel>×</button></div>
   <div class="comfort-body">
+   <div class="iw-quiet"><button type="button" class="soft" data-quiet aria-describedby="quiet-hint"></button>
+    <p id="quiet-hint"></p></div>
    <fieldset><legend>How would you like to work?</legend>
     <div class="comfort-modes">
      <label><input type="radio" name="mode" value="independent"><b>Independent</b>
@@ -73,8 +76,26 @@ export function openComfort(current,commit){
  };
  let applied=false;
  fill(current);
- form.onchange=()=>applyReading(read());
- form.querySelector('[data-defaults]').onclick=()=>{fill(preferences());applyReading(read());form.querySelector('input').focus()};
+ const quick=form.querySelector('[data-quiet]'),hint=form.querySelector('#quiet-hint');
+ let before;
+ function updateQuick(){
+  const {simple,focus,motion}=read();
+  quick.textContent=before?'Undo preset':simple&&focus?'Show more controls':'Try quiet workspace';
+  hint.textContent=before?'Review the settings below. Apply to keep them on this device.':
+   simple&&focus?'Show the Studio library and extra tools again. Your motion setting stays the same.':
+   'Fewer controls, reduced motion and Studio Focus. Automatic suggestions pause in Focus.';
+ }
+ quick.onclick=()=>{
+  if(before){fill(before);before=null}
+  else{
+   before=read();
+   fill(before.simple&&before.focus?{...before,simple:false,focus:false}:{...before,simple:true,focus:true,motion:true});
+  }
+  applyReading(read());updateQuick();
+ };
+ updateQuick();
+ form.onchange=()=>{before=null;applyReading(read());updateQuick()};
+ form.querySelector('[data-defaults]').onclick=()=>{fill(preferences());before=null;applyReading(read());updateQuick();form.querySelector('input').focus()};
  form.querySelector('[data-cancel]').onclick=()=>panel.close();
  form.onsubmit=e=>{
   e.preventDefault();

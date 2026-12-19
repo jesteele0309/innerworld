@@ -1,3 +1,4 @@
+import {checkDesign} from './design-browser.mjs';
 // Run against the Vercel directory, not the separate root application.
 // Uses repository artwork as input and an intercepted provider at the HTTP boundary.
 import {checkLiving} from './living-browser.mjs';
@@ -31,6 +32,7 @@ export async function checkStudio(browser){
  await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
  cloud=cloudStore('http://127.0.0.1:'+server.address().port);
  try{
+ for(const width of [320,390,1366])await checkDesign(browser,server.address().port,width);
  for(const width of [390,1366])await checkLiving(browser,server.address().port,width);
  for(const width of [390,1366])await checkCalibration(browser,server.address().port,width);
  for(const width of [390,1366])await checkDirector(browser,server.address().port,width);

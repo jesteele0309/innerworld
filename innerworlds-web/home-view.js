@@ -1,36 +1,9 @@
-import {canvasState,directions,groups,proposal} from './journey.js';
+import {canvasState,directions,proposal} from './journey.js';
 import {art,photo} from './engine.js';
 import {describeImage} from './curator.js';
 import {projectImage} from './workspace.js';
 import {profileFor,recommend} from './blend.js';
 import {atlasEnabled} from './atlas.js';
-
-export function directory(modal,esc){
- const sections=groups.map(([name,links])=>`<section><h3>${name}</h3>
-  ${links.map(([id,title,task])=>`<a href="#${id}"><span>${esc(title)}<small>${esc(task)}</small></span><span aria-hidden="true">↗</span></a>`).join('')}</section>`);
- modal('All tools',`<div class="iw-directory">
-  <input type="search" aria-label="Find a tool" placeholder="Try “signature”, “train” or “map”…">
-  <p role="status" hidden>No matches. Try “art”, “model” or “study”.</p>
-  <div>${sections.join('')}</div>
-  <footer><button class="soft" data-act="comfort">Studio comfort</button>
-  <button class="soft" data-act="settings">Preferences</button>
-  <button class="soft" data-act="membership">Membership & credits</button></footer></div>`,true);
- const menu=document.querySelector('.iw-directory'),field=menu.querySelector('input');
- field.oninput=()=>{
-  const words=field.value.toLowerCase().trim().split(/\s+/);
-  for(const link of menu.querySelectorAll('a')){
-   const text=link.textContent.toLowerCase();
-   link.hidden=!words.every(w=>text.includes(w));
-  }
-  for(const group of menu.querySelectorAll('section'))group.hidden=!group.querySelector('a:not([hidden])');
-  menu.querySelector('p').hidden=!!menu.querySelector('a:not([hidden])');
- };
- field.onkeydown=e=>{
-  if(e.key==='Enter'&&!e.isComposing){e.preventDefault();menu.querySelector('a:not([hidden])')?.click()}
- };
- menu.onclick=e=>{if(e.target.closest('a,button'))menu.closest('dialog').close()};
- field.focus();
-}
 
 const notes=new WeakMap();
 export function homeView({root,data,day,comfort,esc,apply,valid,signal,working}){
@@ -48,7 +21,8 @@ export function homeView({root,data,day,comfort,esc,apply,valid,signal,working})
  const home=document.createElement('section');
  home.className='iw-home';home.dataset.day=day.date;root.replaceChildren(home);
  const q=sel=>home.querySelector(sel);
- const entry=(hash,title,description)=>`<a href="#${hash}"><span>${title}<small>${esc(description)}</small></span><span aria-hidden="true">↗</span></a>`;
+ const plates={today:day.pick.i,discover:3,atlas:5,start:5,meaning:0,signature:0,'folio-map':1,almanac:4};
+ const entry=(hash,title,description)=>`<a href="#${hash}"><img loading="lazy" src="${art[plates[hash]].image}" alt=""><span>${title}<small>${esc(description)}</small></span><span aria-hidden="true">↗</span></a>`;
  const practice=`<div class="ih-links">
   ${entry('today','Today',day.pick.title+' · '+day.pick.theme)}
   ${entry('discover','Explore by feeling','Choose the emotion that draws you in')}
@@ -58,21 +32,21 @@ export function homeView({root,data,day,comfort,esc,apply,valid,signal,working})
   ${entry('almanac','Creative Almanac','Find a ten-minute exercise')}</div>`;
  home.innerHTML=`<div class="ih-date"><span>${esc(date)}</span><span>${active?'Atlas on':data.variations?.enabled===false?'Personalization paused':'Your creative space'}</span></div>
   <div class="ih-spread">
-   <figure class="ih-plate"><div class="ih-mat"><img id="ih-image" alt=""></div>
+   <figure class="ih-plate"><div class="ih-mat"><button class="iw-enlarge" data-act="viewPlate" aria-label="View artwork full screen"><img id="ih-image" alt=""><span aria-hidden="true">⤢</span></button></div>
     <figcaption><div><span class="ih-label" id="ih-caption"></span><h2></h2></div>
      <div id="ih-swatches" aria-label="Sampled palette"></div></figcaption>
     <div class="ih-actions" id="ih-photo-tools"></div>
    </figure>
-   <section class="ih-work"><div class="ih-label">${current} · Creative Companion</div>
-    <h1>${ongoing?'Pick up the thread.':fresh?'Begin with what <em>draws you in.</em>':'What will you <em>explore today?</em>'}</h1>
+   <section class="ih-work"><div class="ih-label">${current}</div>
+    <h1>${ongoing?'Continue your <em>study.</em>':fresh?'What draws <em>you in?</em>':'What will you <em>explore today?</em>'}</h1>
     ${ongoing?`<div class="ih-resume"><span>${esc(ctx.title)} · ${s.refs.length} reference${s.refs.length===1?'':'s'}${s.keep?' · Details protected':''}</span>
      <a class="primary" id="ih-resume" href="#studio">Resume ${version?'editing':'brief'} →</a></div>`:''}
-    ${comfort.mode==='guided'?`<p class="ih-guide">${ongoing?'Resume your work as it is, or try one change below.':'Choose a direction. Use the suggestion or write a few words of your own. You can edit everything in Studio.'}</p>`:''}
+    ${comfort.mode==='guided'?`<p class="ih-guide">${ongoing?'Resume your work as it is, or try one change below.':'Choose a direction, then try a suggestion or write your own idea.'}</p>`:''}
     <div class="ih-tabs" role="group" aria-label="Creative direction">
      ${directions.map((label,i)=>`<button type="button" data-ih-mode="${i}">${label}</button>`).join('')}
     </div>
-    <div class="ih-pad"><label for="ih-input">${ongoing?'A possible next step':'Your starting idea'}</label>
-     <textarea id="ih-input" maxlength="${version?800:1650}" rows="4" aria-describedby="ih-help"></textarea>
+    <div class="ih-pad"><label for="ih-input">${ongoing?'A possible next step':'Your idea or a suggestion'}</label>
+     <textarea id="ih-input" maxlength="${version?800:1650}" rows="2" aria-describedby="ih-help"></textarea>
      <div class="ih-actions">
       <button id="ih-use">Use suggestion</button><button id="ih-next">Another idea ↻</button>
       <button id="ih-clear" hidden>Clear</button><span id="ih-origin"></span>
@@ -83,7 +57,7 @@ export function homeView({root,data,day,comfort,esc,apply,valid,signal,working})
      <button id="ih-apply" class="primary" hidden>${ctx.text?'Add to '+(version?'edit':'brief'):'Use in Studio'} →</button>
      ${!ongoing?'<a class="primary" id="ih-visual" href="#start">Start with images →</a>':''}
      <button class="soft" data-act="companion:idea" title="Ask the Companion about this idea">Ask Companion</button>
-     ${!ongoing?'<a class="plain" href="#studio">Open Studio</a>':''}
+
     </div>
     <p role="status" id="ih-status"></p>
     <details class="ih-reason"><summary>Why this suggestion?</summary><p id="ih-why"></p>
@@ -93,6 +67,7 @@ export function homeView({root,data,day,comfort,esc,apply,valid,signal,working})
      <button id="ih-request" class="soft">Request ideas · 1 credit</button></details>
    </section>
   </div>
+  <a ${quiet?'hidden':''} class="ih-canvas" href="#canvas"><img src="${art[5].image}" alt=""><span><small>Living Canvas</small>Experiment with light and texture</span><span aria-hidden="true">↗</span></a>
   ${quiet?`<details class="ih-more"><summary>Explore your practice</summary>${practice}</details>`:`<section class="ih-more"><h2>Explore your practice</h2>${practice}</section>`}
   ${recent.length&&!quiet?`<section class="ih-more"><div class="row between"><h2>From your Folio</h2><a href="#folio">View all →</a></div>
    <div class="ih-recent">${recent.map(p=>`<button data-act="open:${esc(p.id)}"><img alt="" loading="lazy" src="${esc(projectImage(p))}"><span>${esc(p.title||'Untitled study')} ↗</span></button>`).join('')}</div></section>`:''}`;
@@ -102,7 +77,7 @@ export function homeView({root,data,day,comfort,esc,apply,valid,signal,working})
  const suggestion=()=>ideas[index]||model.idea;
  const fit=()=>{
   field.style.height='auto';
-  field.style.height=Math.min(238,Math.max(108,field.scrollHeight+5))+'px';
+  field.style.height=Math.min(238,Math.max(76,field.scrollHeight+5))+'px';
  };
  function update(){
   const typing=!!field.value;
@@ -116,7 +91,7 @@ export function homeView({root,data,day,comfort,esc,apply,valid,signal,working})
   if(reference)reference.hidden=typing;
   q('#ih-origin').textContent=typing?'Your draft':ideas.length?'AI · '+(index+1)+' of 3':'On device';
   q('#ih-help').textContent=typing?'Kept in this tab until reload. Review in Studio before creating.':
-   'Type your own words or use the suggestion. Nothing is added automatically.';
+   'Only words you choose go into Studio.';
   fit();
  }
  function cancel(){request?.abort();request=null;q('#ih-request').disabled=false}
