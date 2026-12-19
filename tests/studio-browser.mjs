@@ -1,5 +1,6 @@
 // Run against the Vercel directory, not the separate root application.
 // Uses repository artwork as input and an intercepted provider at the HTTP boundary.
+import {checkHome} from './home-browser.mjs';
 import {checkValidation} from './validation-browser.mjs';
 import {checkAlmanac} from './almanac-browser.mjs';
 import {cloudStore} from './cloud-store.js';
@@ -27,6 +28,7 @@ export async function checkStudio(browser){
  await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
  cloud=cloudStore('http://127.0.0.1:'+server.address().port);
  try{
+ for(const width of [390,1366])await checkHome(browser,server.address().port,width);
  for(const width of [390,1366])await checkValidation(browser,server.address().port,width);
  for(const width of [390,1366])await checkAlmanac(browser,server.address().port,width);
  for(const width of [390,1366])await checkFolioMap(browser,server.address().port,width);
@@ -55,6 +57,7 @@ export async function checkStudio(browser){
     await route.fulfill({json:body.action==='analyze'?{direction:'AI sample reading',model:'fixture'}:{image:img,model:'fixture'}});
   });
   await page.goto('http://127.0.0.1:'+server.address().port+'/');
+  await page.locator('#ih-visual').click();
   await page.locator('.vs-head a').click();
   await button('Create').waitFor();await fit();
   const rewrites=[];
@@ -917,7 +920,7 @@ async function checkVisual(browser,width,port){
  const el=x=>page.locator(x),click=x=>el(x).click();
  const fit=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'visual overflow at '+width);
  const base='http://127.0.0.1:'+port+'/';
- await page.goto(base);
+ await page.goto(base);await click('#ih-visual');
  await el('.vs-grid').waitFor();await fit();
  await click('[data-next]');await click('[data-back]');
  for(const id of ['horse','ink','linen','hush','couture','block']){
@@ -943,7 +946,7 @@ async function checkVisual(browser,width,port){
  assert.equal(await el('#dna-live').isChecked(),true);
  await click('.vs-entry');await click('.vs-list [data-step="1"]');await click('[data-pick="ink"]');
  await click('.vs-head a');assert.equal(await el('#prompt').inputValue(),brief);
- await page.goto(base);await el('#prompt').waitFor();
+ await page.goto(base);await click('#ih-resume');await el('#prompt').waitFor();
  assert.equal(await el('#prompt').inputValue(),brief);
  await click('.vs-entry');await el('.vs-list').waitFor();
  assert.match(await el('.vs-copy p').innerText(),/dusty rose/);

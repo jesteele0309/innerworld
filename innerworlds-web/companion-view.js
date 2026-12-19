@@ -4,7 +4,7 @@ import {readAnswer} from './companion-ai.js';
 import {photo,resize} from './engine.js';
 import {describeImage} from './curator.js';
 
-export function openCompanion({data,session,version,valid,apply,remember,esc}){
+export function openCompanion({data,session,version,valid,apply,remember,esc,thread,onLeave,locationInfo}){
  const existing=document.querySelector('.cp-dialog');
  if(existing?.open)return;
  const editing=!!version,brief=editing?session.change:session.draft;
@@ -16,8 +16,11 @@ export function openCompanion({data,session,version,valid,apply,remember,esc}){
  const d=document.createElement('dialog');
  d.className='cp-dialog';d.setAttribute('aria-labelledby','cp-title');
  const q=sel=>d.querySelector(sel);
- let goal='words',offset=0,move,job,latest=null,generation=0;
- const turns=[];
+ const saved=thread.read(session,version,data.link,fingerprint);
+ const [,place,task,mode]=locationInfo;
+ let goal=saved?.goal||mode,offset=saved?.offset||0,move,job,latest=null,generation=0;
+ const turns=saved?.turns.slice()||[];
+ const canvas=session.title||(editing?'Current study':brief?'Working brief':'New canvas');
  const usable=()=>d.open&&valid()&&JSON.stringify(signals(data))===fingerprint;
  const note=text=>{q('#cp-status').textContent=text};
  const selected=()=>[...d.querySelectorAll('[data-cp-image]:checked')].map(el=>images[+el.dataset.cpImage]);
@@ -27,6 +30,11 @@ export function openCompanion({data,session,version,valid,apply,remember,esc}){
   <h2 id="cp-title">Creative Companion</h2></div>
   <button class="icon" id="cp-close" aria-label="Close Creative Companion" autofocus>×</button></div>
  <section class="cp-body">
+  <div class="cp-context"><small>${esc(place)} · ${esc(canvas)}</small>
+   <p>${esc(task)}. Suggestions apply to your ${editing?'canvas edit':'Studio brief'}.</p>
+   <label><input type="checkbox" id="cp-pin" ${saved?'checked':''}> Keep this conversation as I explore</label>
+   <p class="cp-hint">Only in this tab, for this canvas version. Reopening resets attachments and sharing of the previous exchange.</p>
+  </div>
   <div class="cp-modes" role="group" aria-label="What kind of help would you like?">${Object.entries(modes).map(([id,name])=>`<button data-goal="${id}">${name}</button>`).join('')}</div>
   <div class="cp-lead"><div class="row between wrap"><small>On this device</small>
    <button id="cp-another">Another idea ↻</button></div>
@@ -68,11 +76,20 @@ export function openCompanion({data,session,version,valid,apply,remember,esc}){
     <button id="cp-reset" hidden>Clear conversation</button></div>
    <div id="cp-status" role="status"></div>
    <p class="cp-hint" id="cp-sharing"></p>
-   <p class="cp-hint">Each Ask AI reply uses 1 credit and sends the selected context through Vercel. Journal entries and birth details stay private. Conversation clears when closed.</p>
+   <p class="cp-hint">Each Ask AI reply uses 1 credit and sends the selected context through Vercel. Journal entries and birth details stay private. Unpinned conversations clear when closed.</p>
   </div>
  </section>`;
  document.body.append(d);
  const field=q('#cp-question');
+ function history(){
+  q('#cp-turns').innerHTML=turns.map(t=>`<details><summary>${esc(t.question)}</summary><p>${esc(t.observation)}</p><p>${esc(t.exercise)}</p><p>${esc(t.draft)}</p></details>`).join('');
+  q('#cp-history').hidden=!turns.length;
+  q('#cp-reset').hidden=!(turns.length||q('#cp-pin').checked);
+ }
+ if(saved){
+  field.value=saved.question;history();
+  q('#cp-follow').checked=false;
+ }
  function disclosure(){
   const shares=['question'];
   if(medium!=='Automatic')shares.push(medium);
@@ -147,8 +164,7 @@ export function openCompanion({data,session,version,valid,apply,remember,esc}){
    if(!usable()||controller.signal.aborted)throw Error('Your canvas changed. Reopen the companion.');
    if(!answer)throw Error(limitMessage(response)||(response.status===429?'AI limit reached. Try the on-device exercise.':'AI unavailable. Your question is still here. Try the on-device exercise.'));
    turns.push({question,...answer});
-   q('#cp-turns').innerHTML=turns.map(t=>`<details><summary>${esc(t.question)}</summary><p>${esc(t.observation)}</p><p>${esc(t.exercise)}</p><p>${esc(t.draft)}</p></details>`).join('');
-   q('#cp-reset').hidden=q('#cp-history').hidden=false;
+   history();
    q('#cp-follow').checked=true;
    field.value='';q('#cp-next').hidden=q('#cp-use').hidden=false;
    field.placeholder='How would I try '+answer.quality+' in another medium?';
@@ -161,6 +177,10 @@ export function openCompanion({data,session,version,valid,apply,remember,esc}){
 
  d.onchange=e=>{
   const t=e.target;
+  if(t.id==='cp-pin'){
+   if(!t.checked)thread.clear();
+   q('#cp-reset').hidden=!(turns.length||t.checked);
+  }
   if(t.hasAttribute('data-cp-image')&&selected().length>3){t.checked=false;note('Select up to three images.');return}
   if(['cp-brief','cp-personal'].includes(t.id)||t.hasAttribute('data-cp-image')){
    q('#cp-follow').checked=false;
@@ -190,7 +210,7 @@ export function openCompanion({data,session,version,valid,apply,remember,esc}){
     display({quality:move.quality,draft:move.draft,observation:q('#cp-why').textContent,exercise:q('#cp-practice').textContent},false);
    }else if(id==='cp-send')await ask();
    else if(id==='cp-reset'){
-    turns.length=0;latest=null;q('#cp-turns').replaceChildren();
+    thread.clear();q('#cp-pin').checked=false;turns.length=0;latest=null;q('#cp-turns').replaceChildren();
     q('#cp-follow').checked=false;q('#cp-history').hidden=q('#cp-result').hidden=q('#cp-reset').hidden=true;
     field.value='';q('#cp-draft').value='';suggest();note('Conversation cleared.');
    }else if(id==='cp-remember'){
@@ -213,6 +233,12 @@ export function openCompanion({data,session,version,valid,apply,remember,esc}){
  };
  const leave=()=>d.close();
  window.addEventListener('hashchange',leave);
- d.onclose=()=>{job?.abort();window.removeEventListener('hashchange',leave);d.remove()};
+ d.onclose=()=>{
+  job?.abort();window.removeEventListener('hashchange',leave);
+  if(valid()&&q('#cp-pin').checked&&JSON.stringify(signals(data))===fingerprint){
+   thread.write(session,version,data.link,fingerprint,{turns:turns.slice(-8),question:field.value,goal,offset});
+  }else thread.clear();
+  d.remove();onLeave();
+ };
  d.showModal();suggest();
 }
