@@ -1,3 +1,4 @@
+import {draftEntry,draftRoom} from './draft-view.js';
 import {art,readImage,photo,measure,reading,palette} from './engine.js';
 import {roles,buildPrompt} from './atelier-state.js';
 import {studyImage} from './director.js';
@@ -36,10 +37,10 @@ export function livingCanvas({root,data,save,esc,go,request,valid,signal,commit,
  const active=activeStandard(data);
  const saved=standards(data.standards);
  let recipe=active,work=structuredClone(active||{...blankMix('custom'),name:'Studio mix'});
- const tag=v?'V'+(idx+1):demo?'Example · Ivory Horse':'Reference 1';
+ const tag=v?'V'+(idx+1)+(v.draftRecipe?' · Final':''):demo?'Example · Ivory Horse':'Reference 1';
  const steps=Object.entries(tabs).map(([key,label])=>`<button type="button" data-tab="${key}" aria-pressed="false" aria-controls="lc-${key}-panel">${label}</button>`).join('');
  el.innerHTML=`<div class="lc-head"><div><small>Studio &nbsp; / &nbsp; ${tag}</small><h1>Living Canvas</h1></div>
-  <div class="lc-row"><a href="#studio">Studio</a><button id="lc-focus" class="soft" aria-pressed="false">Focus</button>
+  <div class="lc-row"><a href="#studio">Studio</a>${v?.draftRecipe?'<button class="soft" data-act="download">Download PNG</button>':''}<button id="lc-focus" class="soft" aria-pressed="false">Focus</button>
   <button class="primary" id="lc-save">Save to Folio</button></div></div>
  <div class="lc-space">
   <div class="lc-work">
@@ -68,6 +69,7 @@ export function livingCanvas({root,data,save,esc,go,request,valid,signal,commit,
    <div class="lc-row" id="lc-ideas"><button id="lc-use" class="soft">Use suggestion</button><button id="lc-next">Another idea ↻</button></div>
    <label>Keep intact<textarea id="lc-keep" maxlength="800" rows="2" placeholder="The gaze, the angle of the head…">${esc(s.keep)}</textarea></label>
    <div class="lc-check" id="lc-check" aria-live="polite"></div>
+   ${draftEntry}
    <h2>Light & surface</h2>
    <div class="lc-presets">${Object.keys(presets).map((key,i)=>`<button data-preset="${i}">${key}</button>`).join('')}</div>
    <label>Framing<select id="lc-frame">${options(frames,t.frame)}</select></label>
@@ -76,8 +78,9 @@ export function livingCanvas({root,data,save,esc,go,request,valid,signal,commit,
    <button id="lc-branch" class="primary" disabled>Save study as a branch</button>
    <details><summary>Review the generation brief</summary><pre id="lc-prompt"></pre></details>
    <a href="#studio" class="soft" id="lc-handoff">Review in Studio →</a>
-   <p>Generation is a separate action. Standard images and edits cost 2 credits. Personal FLUX has separate billing.</p>
+   <p>Cloud generation is a separate action. Standard images and edits cost 2 credits. Personal FLUX has separate billing.</p>
   </div>
+  <div id="gd-panel" data-panel="drafts" hidden></div>
   <div id="lc-mix-panel" data-panel="mix" hidden>
    <h2>Reference board</h2><div id="lc-refs"></div>
    <label class="lc-upload">＋ Add references<input type="file" id="lc-add" multiple accept="image/png,image/jpeg,image/webp"></label>
@@ -95,7 +98,7 @@ export function livingCanvas({root,data,save,esc,go,request,valid,signal,commit,
    <a href="#calibration">Review or forget recipes →</a>
   </div>
   <div id="lc-protect-panel" data-panel="protect" hidden>
-   ${v?'<div id="adr-area"></div>':'<p>Save your first study or open an artwork before marking protected areas.</p>'}
+   ${v?'<div id="adr-area"></div>':'<p>Keep this original as a version to mark exact areas.</p><button id="gd-original" class="soft">Keep original for protection</button>'}
    <a href="#director">Open Art Director →</a>
   </div>
   <div id="lc-review-panel" data-panel="review" hidden></div>
@@ -150,7 +153,23 @@ export function livingCanvas({root,data,save,esc,go,request,valid,signal,commit,
  };
  q('#lc-split').oninput=()=>paper.style.setProperty('--split',q('#lc-split').value+'%');
  q('#lc-focus').onclick=e=>{const on=el.classList.toggle('lc-focus');e.currentTarget.textContent=on?'Exit focus':'Focus';e.currentTarget.setAttribute('aria-pressed',on)};
+ const clearDrafts=draftRoom({q,tab,live,run,commit,readArea,s,src,demo,field,settings:t,
+  context:()=>({image:im,colors,recipe:active?.name,pending:previewMix}),status,layout,esc,compareMode});
+ if(!v)q('#gd-original').onclick=()=>run(async()=>{
+  if(!allowReplacement())return;
+  await importWork(src);
+ });
+ signal.addEventListener('abort',clearDrafts,{once:true});
  function tab(key){
+  if(currentTab==='drafts'&&key!=='drafts'){clearDrafts();compareMode(false)}
+  if(key==='drafts'){
+   clearTimeout(scheduled);
+   currentTab=key;
+   each('[data-tab]',b=>b.setAttribute('aria-pressed','false'));
+   each('[data-panel]',p=>p.hidden=p.dataset.panel!==key);
+   q('.lc-panel').scrollTop=0;
+   return;
+  }
   currentTab=key;each('[data-tab]',b=>b.setAttribute('aria-pressed',b.dataset.tab===key));
   each('[data-panel]',p=>p.hidden=p.dataset.panel!==key);
   el.classList.toggle('lc-mark',key==='protect');if(['protect','review','folio'].includes(key)){compareMode(false);magnify(1)}
@@ -250,12 +269,12 @@ export function livingCanvas({root,data,save,esc,go,request,valid,signal,commit,
   const issues=checkBrief({words:words.value,keep:s.keep,refs:s.refs,area:v?.area,frame:t.frame});
   q('#lc-check').textContent=issues.join(' ')||(v?.area?'Pixel protection active · '+v.area.boxes.length+' areas':'No obvious conflict. Review the brief before generation.');
   q('#lc-prompt').textContent=buildPrompt(request(v?'edit':'generate'));
-  clearTimeout(scheduled);q('#lc-branch').disabled=true;
+  clearTimeout(scheduled);q('#lc-branch').disabled=true;q('#gd-start').disabled=true;
   scheduled=setTimeout(paint,65);
  }
  function update(){(v||s).canvasSettings={...t};changed();refresh()}
  function paint(){
-  if(!live()||!im)return;
+  if(!live()||!im||currentTab==='drafts')return;
   try{
    const base=s.refs.length?palette(s.refs):study.palette;
    const r=currentTab==='mix'?work:active;
@@ -270,7 +289,10 @@ export function livingCanvas({root,data,save,esc,go,request,valid,signal,commit,
    const sample=reviewing?tuning():currentTab==='mix'?{...t,tone:Math.max(t.tone,55)}:t;
    renderProof(im,c,sample,colors,readArea());
    q('#lc-meta').textContent=tag+' · '+(currentTab==='mix'?'Palette preview · no generation':reviewing?'Saved pixels':hasEdit(t)?'Local preview · unsaved pixels':'Original pixels');
-   q('#lc-branch').disabled=!hasEdit(t);layout();
+   q('#lc-branch').disabled=!hasEdit(t);
+   q('#gd-start').disabled=false;
+   q('#gd-start').textContent=previewMix?'Review unapplied mix →':'Explore 3 drafts →';
+   layout();
   }catch(e){status(e.message);q('#lc-branch').disabled=true}
  }
  q('#lc-branch').onclick=()=>run(async()=>{
