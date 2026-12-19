@@ -1,3 +1,4 @@
+import {weightedLab} from './living.js';
 import {art,photo,readImage} from './engine.js';
 import {describeImage} from './curator.js';
 import {amount,activeAdapter,fal,keyField,priceLink} from './image-model.js';
@@ -16,7 +17,8 @@ const results=row=>`<div class="vl-totals"><div>Standard <strong>${score(row.sta
  <div class="vl-note"><small>Next experiment</small><p>${advice(row.personal)}</p></div>
  <table><caption>Your ratings · 1 to 5</caption><thead><tr><th>Quality</th><th>Standard</th><th>Personal</th></tr></thead>
  <tbody>${axes.map(([label],i)=>`<tr><th scope="row">${label}</th><td>${row.standard[i]}</td><td>${row.personal[i]}</td></tr>`).join('')}</tbody></table>
- <p>Each quality counts equally. An average of 1 scores 0, 3 scores 50 and 5 scores 100. Your preference is separate.</p>`;
+ <p>Weighted review · Standard ${weightedLab(row.standard)}/100 · Personal ${weightedLab(row.personal)}/100. Intent and protection each count for 25%, signature and material with lighting each count for 20%, and originality counts for 10%. Confirm preservation separately on the Living Canvas.</p>
+ <p>In the original totals above, each quality counts equally. An average of 1 scores 0, 3 scores 50 and 5 scores 100. Your preference is separate.</p>`;
 const input=(id,title)=>`<label class="vl-file">${title}<input type="file" accept="image/jpeg,image/webp,image/png" id="vl-${id}" required></label>`;
 const inspect=async src=>{
  const image=await photo(src);

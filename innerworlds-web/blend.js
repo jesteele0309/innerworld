@@ -1,3 +1,4 @@
+import {scopedCue} from './living.js';
 import {activeStandard,evidence} from './calibration.js';
 import {studioRequest,limitMessage} from './membership.js';
 import {tasteOf,requestFor} from './variations.js';
@@ -12,6 +13,7 @@ export function profileFor(data,art){
  const profile=tasteOf(data,art);
  const r=activeStandard(data);
  if(r)profile.direction=[evidence(data,r).idea,profile.direction].filter(Boolean).join(' ').slice(0,400);
+ if(scopedCue(data))profile.direction=[scopedCue(data),profile.direction].filter(Boolean).join(' ').slice(0,400);
  for(const key of data.variations?.exclude||[])delete profile[key];
  return profile;
 }
