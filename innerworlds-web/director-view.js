@@ -78,7 +78,12 @@ export function directorView({root,data,day,esc,signal,valid,request,apply,commi
  words.value=original||'';keep.value=s.keep||'';direction.value=s.direction||'';
  function idea(){
   const plan=proposal(data,day,round%3,Math.floor(round/3));
-  words.placeholder=demo?art[0].desc+'. '+[plan.exercise,'Let cool violet shadows frame a narrow copper highlight.','Crop tightly around the turned head, with one interrupted contour.'][round%3]:plan.idea;
+  const horse=[
+   'Turn the head slightly into warm light. Model the cheek in four broad value planes and keep the eye crisp against a softer jaw.',
+   'Exchange the warm ground for a wash of indigo. Let one copper highlight catch in the mane and keep the shadow side quiet.',
+   'Frame an abstract close-up. Let the tips of the ears leave the frame and break the contour where the mane meets the ground.'
+  ];
+  words.placeholder=demo?art[0].desc+'. '+horse[round%3]:plan.idea;
   q('#adr-ideas').hidden=!!words.value;
   q('#adr-use').textContent='Use suggestion · '+directions[round%3];
  }
@@ -107,7 +112,7 @@ export function directorView({root,data,day,esc,signal,valid,request,apply,commi
  function showStudy(){
   if(!local)return;
   const ai=reviews.get(at),review=ai||local;
-  q('#adr-origin').textContent=ai?'AI reading':'On device · 64 × 64 sample';
+  q('#adr-origin').textContent=ai?'AI reading'+ai.context:'On device · 64 × 64 sample';
   q('#adr-return').hidden=!ai;
   q('#adr-rows').innerHTML=lensKeys.map(k=>{
    const [see,tryIt]=review.rows[k],entry=picks[k];
@@ -194,7 +199,7 @@ export function directorView({root,data,day,esc,signal,valid,request,apply,commi
    const result=await response.json();
    if(!live())return;
    if(!lensKeys.every(k=>Array.isArray(result.rows?.[k])&&result.rows[k].length===2))throw Error('Incomplete reading. Your choices are unchanged.');
-   reviews.set(at,result);showStudy();
+   reviews.set(at,{...result,context:ids.length>1?' · Compared with '+sources[ids[1]].label:''});showStudy();
    status.textContent='Critique ready. Review it above. Your earlier selections are unchanged.';
    q('#adr-rows').scrollIntoView({block:'start'});
   }catch(e){if(live())status.textContent=controller.signal.aborted?'Request stopped. Check credits before retrying.':e.message}

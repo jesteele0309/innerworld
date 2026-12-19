@@ -47,9 +47,9 @@ export async function checkDirector(browser,port,width){
   await el('#adr-palette').fill('Use small copper accents.');
   await el('#adr-keep').fill('Keep the gaze');
   assert.match(await el('#adr-prompt').textContent(),/Reference 1.*\n.*Reference 2.*copper/);
-  await click('#adr-apply');await el('#prompt').waitFor();await click('[data-act=brief]');
+  await click('#adr-apply');await el('#prompt').waitFor();await click('.ws [data-act=brief]');
   assert.match(await el('#brief').inputValue(),/copper accents/);await page.keyboard.press('Escape');
-  await click('[data-act=undoPrompt]');await click('[data-act=brief]');
+  await click('[data-act=undoPrompt]');await click('.ws [data-act=brief]');
   assert.doesNotMatch(await el('#brief').inputValue(),/copper accents|Keep the gaze/);await page.keyboard.press('Escape');
   await el('#import').setInputFiles(file(0));await el('.stage img').waitFor();
   await open();await click('#adr-add');
