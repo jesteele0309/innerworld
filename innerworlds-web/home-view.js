@@ -82,7 +82,7 @@ export function homeView({root,data,day,comfort,esc,apply,valid,signal,working})
     <div class="ih-actions ih-start">
      <button id="ih-apply" class="primary" hidden>${ctx.text?'Add to '+(version?'edit':'brief'):'Use in Studio'} →</button>
      ${!ongoing?'<a class="primary" id="ih-visual" href="#start">Start with images →</a>':''}
-     <button class="soft" data-act="companion">Ask Companion</button>
+     <button class="soft" data-act="companion:idea" title="Ask the Companion about this idea">Ask Companion</button>
      ${!ongoing?'<a class="plain" href="#studio">Open Studio</a>':''}
     </div>
     <p role="status" id="ih-status"></p>

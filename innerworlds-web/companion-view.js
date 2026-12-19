@@ -4,7 +4,7 @@ import {readAnswer} from './companion-ai.js';
 import {photo,resize} from './engine.js';
 import {describeImage} from './curator.js';
 
-export function openCompanion({data,session,version,valid,apply,remember,esc,thread,onLeave,locationInfo}){
+export function openCompanion({data,session,version,valid,apply,remember,esc,thread,onLeave,locationInfo,startingIdea}){
  const existing=document.querySelector('.cp-dialog');
  if(existing?.open)return;
  const editing=!!version,brief=editing?session.change:session.draft;
@@ -103,12 +103,19 @@ export function openCompanion({data,session,version,valid,apply,remember,esc,thr
  async function suggest(){
   const id=++generation;
   const {detail,evidence,language,method}=tip(),refs=selected();
-  const text=q('#cp-brief').checked?brief:'';
+  const text=startingIdea||(q('#cp-brief').checked?brief:'');
   move=chooseMove({goal,offset,brief:text,detail,language,method,ref:refs[0]});
   const {work}=move;
   field.placeholder=language?.now.meaning&&offset===0&&goal==='words'?
    'How could I suggest “'+language.now.meaning+'” through '+move.quality.toLowerCase()+' without repeating the literal motif of '+language.now.motif+'?':
    questionFor(goal,move,detail,editing);
+  if(language?.now.meaning&&goal==='signature'&&offset===0){
+   field.placeholder='Which details in my work suggest “'+language.now.meaning+'”? How could I carry that meaning into a different subject?';
+  }
+  if(startingIdea&&goal==='words'&&offset===0){
+   const ask='How can I develop this idea into a visual direction? ';
+   field.placeholder=ask+(startingIdea.length+ask.length>900?startingIdea.slice(0,899-ask.length)+'…':startingIdea);
+  }
   q('#cp-next').hidden=q('#cp-use').hidden=!!field.value;
   q('#cp-title-move').textContent=move.quality;
   q('#cp-museum').innerHTML=`<a rel="noreferrer" target="_blank" href="${work.url}">${esc(work.artist)} · ${esc(work.title)} ↗</a><p>${esc(work.look)}</p>`;

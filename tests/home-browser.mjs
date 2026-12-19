@@ -18,9 +18,6 @@ export async function checkHome(browser,port,width){
  });
  try{
   await page.goto(base);await el('#ih-palette').waitFor();await fit();
-  // Temporary layout review of the isolated, empty test workspace.
-  const shot=(await page.screenshot({type:'jpeg',quality:65})).toString('base64');
-  for(const chunk of shot.match(/.{1,6500}/g))console.log('empty-layout-'+width+' '+chunk);
   const field=el('#ih-input'),idea=()=>field.getAttribute('placeholder');
   assert.equal(await field.inputValue(),'');
   assert.ok((await idea()).length>20);assert.ok(await el('#ih-apply').isHidden());
@@ -50,6 +47,10 @@ export async function checkHome(browser,port,width){
   await el('#ih-status').filter({hasText:'Three suggestions'}).waitFor();
   assert.equal(await field.inputValue(),'');assert.equal(await idea(),'Frame the gesture');
   await click('#ih-next');assert.equal(await idea(),'Crop the shadows');assert.equal(calls.length,1);
+  await click('[data-act="companion:idea"]');
+  assert.match(await el('#cp-question').getAttribute('placeholder'),/Crop the shadows/);
+  assert.equal(await el('#cp-question').inputValue(),'');await close();
+  assert.equal(await idea(),'Crop the shadows');assert.equal(calls.length,1);
   await click('nav a[href="#today"]');await el('#journal').waitFor();await click('.cp-open');
   assert.equal(await el('[data-goal=technique]').getAttribute('aria-pressed'),'true');
   await el('#cp-pin').check();await el('#cp-question').fill('How should I work with ink?');await click('#cp-send');

@@ -533,12 +533,23 @@ function render(){
   lastIdea={key,text:''};bar.querySelectorAll('button')[1].click();
  }
 }
-function companion(){
+function companion(fromHome=false){
  if(working||document.querySelector('.cp-dialog[open]'))return;
  const session=s,v=active(),field=v?'change':'draft',atlas=data.atlas;
  const link=data.link;
  const valid=()=>s===session&&active()===v&&data.atlas===atlas&&data.link===link&&!working;
- openCompanion({data,session,version:v,valid,esc,thread,onLeave:()=>{header();if(route()==='home')render()},locationInfo:destination(location.hash.slice(1)),
+ const input=fromHome?main.querySelector('#ih-input'):null;
+ const startingIdea=input?(input.value.trim()||input.placeholder):'';
+ const onLeave=()=>{
+  const button=$('.cp-open');
+  if(!button)return;
+  const resumed=thread.current(s,active(),data.link);
+  button.dataset.continued=String(resumed);
+  button.title=resumed?'Resume Creative Companion':'Creative Companion';
+  button.setAttribute('aria-label',resumed?'Resume Creative Companion':'Open Creative Companion');
+  button.querySelector('span').textContent=resumed?'Resume chat':'Companion';
+ };
+ openCompanion({data,session,version:v,valid,esc,thread,onLeave,startingIdea,locationInfo:destination(location.hash.slice(1)),
   remember:async quality=>{
    if(!valid())return false;
    const before=data.elements;
@@ -817,7 +828,7 @@ async function act(command,force=false){
  case 'reset':reset();go('studio');return;
  case 'start':go('studio');return;
  case 'directory':return directory(modal,esc);
- case 'companion':return companion();
+ case 'companion':return companion(key==='idea');
  case 'day':go('today');return;
  case 'rememberDetail':{
   const choice=v.reviewDetails.splice(+key,1)[0];if(choice)data.elements=learn(data.elements,[choice]);lastIdea=null;break}
