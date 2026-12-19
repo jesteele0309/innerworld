@@ -1,4 +1,4 @@
-import {deviceNotes,localStudio,installStudio,plan,transfer} from './cloud.js';
+import {deviceNotes,localStudio,installStudio,plan,transfer,clearTransfer} from './cloud.js';
 import {modelFor} from './learner.js';
 import {credentials,seal,openProfile,snapshot,same,merge} from './account-data.js';
 
@@ -22,7 +22,9 @@ export function accountManager({data,persist,refresh,available=()=>true,currentT
  let disconnected=false;
  if(tabs)tabs.onmessage=()=>{
   if(!data.link)return;
-  disconnected=true;clearTimeout(timer);restoreLocal(data.link);
+  disconnected=true;clearTimeout(timer);
+  if(data.link.vault)credentials(data.link.code).then(clearTransfer).catch(()=>{});
+  restoreLocal(data.link);
   data.atlas=data.link.original||{keys:[],enabled:false,stretch:false};
   delete data.link;conflict=null;show('Signed out in another tab. Reload before linking.');refresh();
  };
@@ -190,6 +192,7 @@ export function accountManager({data,persist,refresh,available=()=>true,currentT
      await exchange(auth,'delete',null,link.etag,send);
      await deviceNotes(data,auth,'forget');
     }
+    if(link.vault)await clearTransfer(await credentials(link.code));
     restoreLocal(link);
     if(action!=='disable-cloud'){
      data.atlas=link.original||{keys:[],enabled:false,stretch:false};delete data.link;conflict=null;
