@@ -1,3 +1,5 @@
+@import url("./almanac.css");
+@import url("./folio-map.css");
 @import url("./blend.css");
 @import url("./prompt-panel.css");
 *{box-sizing:border-box}

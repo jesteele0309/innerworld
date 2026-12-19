@@ -259,3 +259,59 @@ test('a missing physical ciphertext cannot be published from a stale ready reser
  const result=await call('commit',{etag:null,parts:[part.part],body:await seal(auth.studio,{})});
  assert.equal(result.status,409);assert.equal((await head()).etag,null);
 });
+
+test('legacy deployment cannot discover a migrated head ETag or overwrite its catalog',async()=>{
+ const {handleCloud:legacy}=await import('./fixtures/cloud-v1.js');
+ const env=await setup(),{auth,files,prefix,store,call,change,writePart}=env;
+ const old=await seedLegacy(env,0);
+ const request=(action,payload={})=>legacy(new Request('https://studio.test/api/cloud',{
+  method:'POST',headers:{origin:'https://studio.test',authorization:'Bearer '+auth.token,'content-type':'application/json'},
+  body:JSON.stringify({action,...payload})
+ }),store,'test');
+ const cached=(await (await request('head')).json()).etag;assert.equal(cached,old.etag);
+ const migrated=await (await call('head')).json();assert.equal(migrated.etag,old.etag);
+ assert.match(files.get(prefix+'current').value,/^INNERWORLDS-STUDIO-CATALOG-2\n/);
+ assert.equal((await request('head')).status,503);
+ const part=await writePart('legacy change',cached);
+ assert.equal((await request('upload',part)).status,409);
+ const legacyCommit={etag:cached,body:await seal(auth.studio,{v:1}),parts:old.parts};
+ assert.equal((await request('commit',legacyCommit)).status,409);
+ const data=blank();data.s.draft='new version';
+ const updated=await change(data,{etag:old.etag});
+ assert.ok(updated.state.etag);assert.notEqual(updated.state.etag,old.etag);
+ assert.equal((await request('head')).status,503);
+ const restored=await change(blank(),undefined,{empty:true});
+ assert.deepEqual(pack(restored.studio),pack(data));
+});
+
+test('a legacy commit already in flight cannot overwrite a CAS-protected migrated catalog',async()=>{
+ const {handleCloud:legacy}=await import('./fixtures/cloud-v1.js');
+ const env=await setup(),{auth,files,prefix,store,call}=env;
+ const old=await seedLegacy(env,0),body=await seal(auth.studio,{v:1});
+ let started,release;
+ const pending=new Promise(r=>started=r),gate=new Promise(r=>release=r);
+ const put=store.put;
+ store.put=async(path,value,opts)=>{
+  if(path===prefix+'current'&&value[0]==='{'){started();await gate}
+  return put(path,value,opts);
+ };
+ const attempt=legacy(new Request('https://studio.test/api/cloud',{method:'POST',headers:{origin:'https://studio.test',authorization:'Bearer '+auth.token,'content-type':'application/json'},body:JSON.stringify({action:'commit',etag:old.etag,body,parts:old.parts})}),store,'test');
+ await pending;
+ try{const migrated=await (await call('head')).json();assert.equal(migrated.etag,old.etag)}
+ finally{release();store.put=put}
+ assert.equal((await attempt).status,409);
+ assert.match(files.get(prefix+'current').value,/^INNERWORLDS-STUDIO-CATALOG-2\n/);
+});
+
+test('JSON-only v2 preview is rewrapped without altering its public revision or encrypted references',async()=>{
+ const env=await setup(),{files,prefix,store,change,call}=env;
+ const data=blank();data.s.draft='existing preview';
+ const saved=await change(data);
+ const row=files.get(prefix+'current'),state=JSON.parse(row.value.slice(row.value.indexOf('\n')+1));
+ await store.put(prefix+'current',JSON.stringify(state),{...privateWrite,allowOverwrite:true,ifMatch:row.etag});
+ const migrated=await (await call('head')).json();
+ assert.equal(migrated.etag,saved.state.etag);assert.deepEqual(migrated.parts,state.parts);
+ assert.match(files.get(prefix+'current').value,/^INNERWORLDS-STUDIO-CATALOG-2\n/);
+ const restored=await change(blank(),undefined,{empty:true});
+ assert.deepEqual(pack(restored.studio),pack(data));
+});

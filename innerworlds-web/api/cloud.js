@@ -70,20 +70,37 @@ async function identity(store,space,id,input){
 }
 const max=64*1024*1024,expiry=86400000;
 const precondition=e=>e.name==='BlobPreconditionFailedError'||e.constructor?.name==='BlobPreconditionFailedError';
+// Deliberately not a JSON document: legacy handlers expose the physical
+// head ETag only after JSON.parse succeeds. After migration older clients
+// cannot acquire the new write precondition, and cached ETags are stale.
+const envelope='INNERWORLDS-STUDIO-CATALOG-2\n';
+const encodeCatalog=state=>envelope+JSON.stringify(state);
 
 // The current blob is the single CAS authority for publication and staging.
 // Physical blob ETags fence metadata edits. The public revision changes only
 // on commit, so uploads, retries and garbage collection cannot cause conflicts.
 async function catalog(store,head,folder){
- const entry=await read(store,head),old=entry&&JSON.parse(entry.body);
- if(old?.format===2)return {entry,state:old};
+ const entry=await read(store,head);
+ if(entry?.body.startsWith(envelope)){
+  const state=JSON.parse(entry.body.slice(envelope.length));
+  if(state?.format!==2)throw Error('Unrecognized Studio catalog');
+  return {entry,state};
+ }
+ const old=entry&&JSON.parse(entry.body);
+ // Preserve the same public revision and entries if an earlier v2 preview
+ // already made the JSON-only catalog. CAS invalidates its physical ETag.
+ if(old?.format===2){
+  try{await write(store,head,encodeCatalog(old),entry.etag)}
+  catch(e){if(!precondition(e))throw e}
+  return null;
+ }
  const slots={};
  for(const b of await files(store,folder)){
   const path=b.pathname.slice(folder.length);
   if(hex.test(path))slots[path]={path,size:b.size,at:new Date(b.uploadedAt).getTime(),ready:true};
  }
  const state={format:2,revision:entry?.etag??null,body:old?.body??null,parts:old?.parts??[],slots};
- try{await write(store,head,JSON.stringify(state),entry?.etag)}
+ try{await write(store,head,encodeCatalog(state),entry?.etag)}
  catch(e){if(!precondition(e)&&!(await read(store,head)))throw e}
  return null; // Re-read the winning catalog; never act on a losing migration.
 }
@@ -93,7 +110,7 @@ async function change(store,head,folder,edit){
   if(!current)continue;
   const {entry,state}=current,result=edit(state);
   if(!result.changed)return result;
-  try{await write(store,head,JSON.stringify(state),entry.etag);return result}
+  try{await write(store,head,encodeCatalog(state),entry.etag);return result}
   catch(e){if(!precondition(e))throw e}
  }
  throw Error('Concurrent Studio operation; retry');

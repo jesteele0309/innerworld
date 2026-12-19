@@ -21,10 +21,11 @@ export function dailySelection(data,day,chart,sky){
  const practice=dailyPractice(profile,day,data.sky,data.sky?.cycle?.day===day?data.sky.cycle.value:0);
  const fallback=todayArt(day,manual,data.taste)||todayArt(day);
  const atlas=atlasPicks(data,art).slice(0,3);
- let pick=fallback,reasons=[];
+ let pick=fallback,reasons=[],fromAtlas=false;
  const anniversary=!!practice?.anniversary;
  if(manual)reasons.push('You chose '+fallback.theme+'.');
  else if(atlas.length&&!anniversary){
+  fromAtlas=true;
   const slot=(dayIndex(day)+(profile?.day||0)+(profile?.month||0))%atlas.length;
   const chosen=atlas[slot];pick=art[chosen.index];
   reasons.push('Your Atlas · '+chosen.why+'.',profile?'Your birthday and today’s date rotate your Atlas picks.':'Your Atlas picks rotate daily.');
@@ -55,7 +56,7 @@ export function dailySelection(data,day,chart,sky){
   pick=winner.a;reasons=winner.why;
   reasons.push('The calendar day and your birth day rotate the shortlist.');
  }else reasons.push(dayIndex(day)%3===0&&data.taste.includes(pick.type)?'Today’s medium matches a favorite.':'The artwork rotates with the date.');
- return {pick,profile,practice,anniversary,reasons,work:museum(pick.i)};
+ return {pick,profile,practice,anniversary,reasons,fromAtlas,work:museum(pick.i)};
 }
 
 export function pathsFor(index,chosen,memory={},visited=[]){
