@@ -36,6 +36,9 @@ jobs:
           npm install --no-save playwright@1
           npx playwright install --with-deps chromium
 
+      - name: Verify resumable Studio transfers in Chromium
+        run: node tests/cloud-resume-browser.mjs
+
       - name: Run the app
         run: |
           node server.js &

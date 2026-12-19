@@ -1,10 +1,10 @@
-import {createHash,timingSafeEqual} from 'node:crypto';
+import {createHash,timingSafeEqual,randomUUID} from 'node:crypto';
 
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const hex=/^[0-9a-f]{64}$/;
 const version=/^"?[0-9a-zA-Z._:-]{1,128}"?$/;
 const cipher=/^[\w-]{16}\.[\w-]{22,}$/;
-const reply=(status,value={})=>Response.json(value,{status,headers:{'cache-control':'private, no-store','vary':'Authorization'}});
+const reply=(status,value={})=>Response.json(value,{status,headers:{'cache-control':'private, no-store','vary':'Authorization',...(status===429?{'retry-after':'60'}:{})}});
 const attempts=new Map();
 function limit(key,n){
  const now=Date.now(),times=(attempts.get(key)||[]).filter(t=>now-t<60000);
@@ -41,7 +41,7 @@ export async function purge(store,space,id){
   if(entry&&JSON.parse(entry.body).id===id)await store.del(path,{ifMatch:entry.etag});
  }
  const paths=(await files(store,prefix)).map(b=>b.pathname);
- if(paths.length)await store.del(paths);
+ for(let i=0;i<paths.length;i+=100)await store.del(paths.slice(i,i+100));
 }
 async function identity(store,space,id,input){
  const {name,proof,wrapped,action}=input;
@@ -68,41 +68,155 @@ async function identity(store,space,id,input){
  }
  return reply(200,{saved:true});
 }
-const max=64*1024*1024;
+const max=64*1024*1024,expiry=86400000;
+const precondition=e=>e.name==='BlobPreconditionFailedError'||e.constructor?.name==='BlobPreconditionFailedError';
+// Deliberately not a JSON document: legacy handlers expose the physical
+// head ETag only after JSON.parse succeeds. After migration older clients
+// cannot acquire the new write precondition, and cached ETags are stale.
+const envelope='INNERWORLDS-STUDIO-CATALOG-2\n';
+const encodeCatalog=state=>envelope+JSON.stringify(state);
+
+// The current blob is the single CAS authority for publication and staging.
+// Physical blob ETags fence metadata edits. The public revision changes only
+// on commit, so uploads, retries and garbage collection cannot cause conflicts.
+async function catalog(store,head,folder){
+ const entry=await read(store,head);
+ if(entry?.body.startsWith(envelope)){
+  const state=JSON.parse(entry.body.slice(envelope.length));
+  if(state?.format!==2)throw Error('Unrecognized Studio catalog');
+  return {entry,state};
+ }
+ const old=entry&&JSON.parse(entry.body);
+ // Preserve the same public revision and entries if an earlier v2 preview
+ // already made the JSON-only catalog. CAS invalidates its physical ETag.
+ if(old?.format===2){
+  try{await write(store,head,encodeCatalog(old),entry.etag)}
+  catch(e){if(!precondition(e))throw e}
+  return null;
+ }
+ const slots={};
+ for(const b of await files(store,folder)){
+  const path=b.pathname.slice(folder.length);
+  if(hex.test(path))slots[path]={path,size:b.size,at:new Date(b.uploadedAt).getTime(),ready:true};
+ }
+ const state={format:2,revision:entry?.etag??null,body:old?.body??null,parts:old?.parts??[],slots};
+ try{await write(store,head,encodeCatalog(state),entry?.etag)}
+ catch(e){if(!precondition(e)&&!(await read(store,head)))throw e}
+ return null; // Re-read the winning catalog; never act on a losing migration.
+}
+async function change(store,head,folder,edit){
+ for(let n=0;n<32;n++){
+  const current=await catalog(store,head,folder);
+  if(!current)continue;
+  const {entry,state}=current,result=edit(state);
+  if(!result.changed)return result;
+  try{await write(store,head,encodeCatalog(state),entry.etag);return result}
+  catch(e){if(!precondition(e))throw e}
+ }
+ throw Error('Concurrent Studio operation; retry');
+}
+const expired=(slot,now)=>!Number.isFinite(slot.at)||now-slot.at>=expiry;
+async function sweep(store,head,folder){
+ // Mark first, using CAS against the same record that commits must update.
+ // Once marked, a slot can never be committed or reused. Each new reservation
+ // has a unique physical path: even delayed duplicate deletes are harmless.
+ const retired=await change(store,head,folder,state=>{
+  const keep=new Set(state.parts),now=Date.now();
+  let changed=false;
+  for(const [id,slot] of Object.entries(state.slots)){
+   if(!keep.has(id)&&!slot.retired&&expired(slot,now)){slot.retired=true;changed=true}
+  }
+  return {changed,rows:Object.entries(state.slots).filter(([,slot])=>slot.retired)};
+ });
+ if(!retired.rows.length)return;
+ // Bounded batches avoid provider request limits; failed batches retain
+ // reservations and quota until a later sweep succeeds.
+ const removed=[];
+ for(let i=0;i<retired.rows.length;i+=100){
+  const batch=retired.rows.slice(i,i+100);
+  try{await store.del(batch.map(([,slot])=>folder+slot.path));removed.push(...batch)}catch{}
+ }
+ if(!removed.length)return;
+ await change(store,head,folder,state=>{
+  let changed=false;
+  for(const [id,slot] of removed){
+   if(state.slots[id]?.path===slot.path&&state.slots[id].retired){
+    delete state.slots[id];changed=true;
+   }
+  }
+  return {changed};
+ });
+}
 async function workspace(store,prefix,input){
  const {action,etag,body,part,parts}=input,folder=prefix+'parts/',head=prefix+'current';
  if(action==='download'){
   if(typeof part!=='string'||!hex.test(part))return reply(400);
-  const file=await read(store,folder+part);
+  const {slot}=await change(store,head,folder,state=>({slot:state.slots[part]}));
+  if(!slot?.ready||slot.retired)return reply(404);
+  const file=await read(store,folder+slot.path);
   return file?reply(200,{body:file.body}):reply(404);
  }
- const old=await read(store,head);
- if(action==='head')return reply(200,old?{...JSON.parse(old.body),etag:old.etag}:{etag:null});
+ if(action==='head'){
+  return reply(200,await change(store,head,folder,state=>({
+   etag:state.revision,...(state.revision?{body:state.body,parts:state.parts}:{}),
+   available:Object.entries(state.slots).filter(([id,s])=>s.ready&&!s.retired&&(state.parts.includes(id)||!expired(s,Date.now()))).map(([id])=>id)
+  })));
+ }
  if(etag!==null&&(typeof etag!=='string'||!version.test(etag)))return reply(400);
- if((old?.etag??null)!==etag)return reply(409);
  if(typeof body!=='string'||!cipher.test(body))return reply(400);
  if(action==='upload'){
   if(typeof part!=='string'||part!==digest(body))return reply(400);
-  const all=await files(store,folder);
-  if(all.some(b=>b.pathname===folder+part))return reply(200);
-  if(all.length>=1024||all.reduce((n,b)=>n+b.size,0)+body.length>max*2)return reply(413);
-  await write(store,folder+part,body);
-  return reply(200);
+  // Reject stale devices before doing cleanup or reserving additional storage.
+  if((await change(store,head,folder,s=>({etag:s.revision}))).etag!==etag)return reply(409);
+  await sweep(store,head,folder);
+  const reserved=await change(store,head,folder,state=>{
+   if(state.revision!==etag)return {status:409};
+   const existing=state.slots[part];
+   if(existing?.retired)return {status:503};
+   if(existing)return {slot:existing};
+   const all=Object.values(state.slots);
+   if(all.length>=1024||all.reduce((n,b)=>n+b.size,0)+body.length>max*2)return {status:413};
+   const slot={path:randomUUID()+'/'+part,size:body.length,at:Date.now(),ready:false};
+   state.slots[part]=slot;
+   return {changed:true,slot};
+  });
+  if(reserved.status)return reply(reserved.status,reserved.status===413?{reason:'staging'}:{});
+  const slot=reserved.slot,path=folder+slot.path;
+  if(slot.ready)return reply(200);
+  try{await write(store,path,body)}
+  catch(e){
+   const found=await read(store,path);
+   if(!found||digest(found.body)!==part)throw e;
+  }
+  const done=await change(store,head,folder,state=>{
+   const current=state.slots[part];
+   if(!current||current.path!==slot.path||current.retired)return {status:409,orphan:true};
+   if(state.revision!==etag)return {status:409};
+   if(current.ready)return {status:200};
+   current.ready=true;current.at=Date.now();
+   return {changed:true,status:200};
+  });
+  // A delayed writer whose reservation expired must never resurrect that slot.
+  if(done.orphan)await store.del(path).catch(()=>{});
+  return reply(done.status);
  }
  if(action!=='commit'||body.length>180000||!Array.isArray(parts)||!parts.length||parts.length>500||
    parts.some(v=>typeof v!=='string'||!hex.test(v))||new Set(parts).size!==parts.length)return reply(400);
- const all=await files(store,folder),sizes=new Map(all.map(b=>[b.pathname,b.size]));
- if(parts.some(p=>!sizes.has(folder+p)))return reply(409);
- if(parts.reduce((n,p)=>n+sizes.get(folder+p),0)>max)return reply(413);
- // Publish only after all encrypted parts exist. Concurrent commits must match the same revision.
- const saved=await write(store,head,JSON.stringify({body,parts}),etag);
- const prior=new Set(old?JSON.parse(old.body).parts:[]);
- const keep=new Set(parts);
- const retired=all.filter(b=>{
-  const key=b.pathname.slice(folder.length);
-  return !keep.has(key)&&(prior.has(key)||Date.now()-new Date(b.uploadedAt).getTime()>86400000);
+ // Check physical presence as well as the CAS reservation. Only the latter
+ // can fence a concurrent sweep, and the former detects a missing blob.
+ const physical=new Set((await files(store,folder)).map(b=>b.pathname));
+ const saved=await change(store,head,folder,state=>{
+  if(state.revision!==etag)return {status:409};
+  if(parts.some(p=>!state.slots[p]?.ready||state.slots[p].retired||!physical.has(folder+state.slots[p].path)))return {status:409};
+  if(parts.reduce((n,p)=>n+state.slots[p].size,0)>max)return {status:413};
+  const keep=new Set(parts);
+  for(const p of state.parts)if(!keep.has(p)&&state.slots[p])state.slots[p].retired=true;
+  state.body=body;state.parts=parts;state.revision=randomUUID();
+  return {changed:true,status:200,etag:state.revision};
  });
- if(retired.length)await store.del(retired.map(b=>b.pathname)).catch(()=>{});
+ if(saved.status!==200)return reply(saved.status);
+ // Publication succeeded; a failed cleanup must not invalidate it.
+ await sweep(store,head,folder).catch(()=>{});
  return reply(200,{etag:saved.etag});
 }
 export async function POST(request){
@@ -136,10 +250,14 @@ export async function handleCloud(request,store,space){
   if(!token)return reply(401);
   const id=digest(token);
   if(!(await read(store,atlas(space,id))))return reply(401);
-  const result=action==='bind'?await identity(store,space,id,input):await workspace(store,root(space,id),input);
-  if(result.ok&&['bind','upload','commit'].includes(action)&&!(await read(store,atlas(space,id)))){
-   await purge(store,space,id);
-   return reply(401);
+  let result;
+  try{result=action==='bind'?await identity(store,space,id,input):await workspace(store,root(space,id),input)}
+  finally{
+   // Even an interrupted mutation can have written private staging metadata.
+   if(!(await read(store,atlas(space,id)))){
+    await purge(store,space,id);
+    return reply(401);
+   }
   }
   return result;
  }catch(e){

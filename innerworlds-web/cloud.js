@@ -1,6 +1,7 @@
 import {standards} from './calibration.js';
 import {cards} from './validation.js';
 import {credentials,seal,unseal} from './account-data.js';
+import {checkpoints} from './cloud-resume.js';
 
 const utf8=new TextEncoder();
 async function hash(text){
@@ -15,9 +16,9 @@ async function call(send,token,action,payload={}){
  if(!response.ok){
   const message=({401:action==='login'?'Check your email and password.':'Reconnect with your artist key.',
    409:action==='bind'?'Use the original email for this account, or choose an unused email for a new login.':'Another device saved first. Sync again to compare.',
-   413:'Studio storage is full. Reduce the collection and retry. Your changes remain here.',
+   413:'Studio storage is full. Reduce the collection or retry after interrupted uploads expire. Your changes remain here.',
    429:'Too many attempts. Try again in a minute.'})[response.status];
-  throw Object.assign(Error(message||'Cloud unavailable. Try again.'),{status:response.status});
+  throw Object.assign(Error(message||'Cloud unavailable. Try again.'),{status:response.status,retryAfter:response.headers.get('retry-after')});
  }
  return response.json();
 }
@@ -107,18 +108,38 @@ export async function plan(data){
  if(pieces.size>500)throw Error('Too many files to sync. Reduce the collection and retry.');
  return {files,pieces,count:data.projects.length,fingerprint:await hash(JSON.stringify(files))};
 }
-export async function transfer(auth,local,base,{send=fetch,resolve,empty=false,guard=async()=>true}={}){
- const api=(action,payload)=>call(send,auth.token,action,payload);
- const remote=await api('head'),etag=remote.etag;
+const checkpointId=auth=>hash('innerworld.cloud-resume.v1/'+auth.token);
+export async function clearTransfer(auth){await checkpoints.clear(await checkpointId(auth))}
+const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+export async function transfer(auth,local,base,{send=fetch,resolve,empty=false,guard=async()=>true,
+ checkpoint=checkpoints,wait=pause}={}){
+ const check=async()=>{if(!await guard())throw Error('This device changed. Reload before syncing.')};
+ const api=async(action,payload)=>{
+  // Preserve the server's abuse limit. Retry only explicitly throttled
+  // transfer requests, not password attempts or ambiguous network failures.
+  for(let retry=0;;retry++){
+   await check();
+   try{const result=await call(send,auth.token,action,payload);await check();return result}
+   catch(error){
+    if(error.status!==429||retry>=5)throw error;
+    const seconds=Number(error.retryAfter);
+    const delay=error.retryAfter!==null&&Number.isFinite(seconds)?Math.max(1000,Math.min(120000,seconds*1000)):60000;
+    for(let elapsed=0;elapsed<delay;elapsed+=1000){
+     await wait(Math.min(1000,delay-elapsed));await check();
+    }
+   }
+  }
+ };
+ const key=await checkpointId(auth),remote=await api('head'),etag=remote.etag;
  if(resolve&&resolve.etag!==etag)throw Error('The cloud changed again. Compare before choosing.');
  if(base.etag&& !etag)throw Error('Cloud revision missing. Reconnect before syncing.');
  const dirty=local.fingerprint!==base.fingerprint;
- if(base.etag===etag&&!dirty)return {state:base};
+ if(base.etag===etag&&!dirty){await checkpoint.clear(key);return {state:base}}
  let index;
  if(etag){
   index=await unseal(auth.studio,remote.body);
   if(index.v!==1||!Array.isArray(index.files))throw Error('Update INNERWORLDS to restore this Studio.');
-  if(index.fingerprint===local.fingerprint)return {state:{etag,fingerprint:index.fingerprint,cache:index.cache}};
+  if(index.fingerprint===local.fingerprint){await checkpoint.clear(key);return {state:{etag,fingerprint:index.fingerprint,cache:index.cache}}}
   if(etag!==base.etag&&dirty&&!empty&&!resolve)return {conflict:{etag,count:index.count,at:index.at}};
  }
  if(etag&&etag!==base.etag&&resolve?.choice!=='device'){
@@ -140,18 +161,34 @@ export async function transfer(auth,local,base,{send=fetch,resolve,empty=false,g
    values.push(value);
   }
   if(await hash(JSON.stringify(index.files))!==index.fingerprint)throw Error('Invalid Studio revision.');
+  await check();await checkpoint.clear(key);
   return {studio:unpack(values),state:{etag,fingerprint:index.fingerprint,cache:index.cache}};
  }
  const cache={},files=local.files,fingerprint=local.fingerprint;
+ const available=new Set(remote.available||[]);
+ let pending=await checkpoint.load(key);
+ if(pending?.etag!==etag||pending?.fingerprint!==fingerprint)pending={etag,fingerprint,cache:{},next:null};
  for(const [id,text] of local.pieces){
   if(index?.cache[id]){cache[id]=index.cache[id];continue}
-  const body=await seal(auth.studio,text),part=await hash(body);
-  if(!await guard())throw Error('This device changed. Reload before syncing.');
-  await api('upload',{etag,body,part});cache[id]=part;
+  if(pending.cache[id]&&available.has(pending.cache[id])){
+   cache[id]=pending.cache[id];continue;
+  }
+  await check();
+  if(pending.next?.id!==id){
+   const body=await seal(auth.studio,text),part=await hash(body);
+   pending.next={id,body,part};
+   await check();await checkpoint.save(key,pending);
+  }
+  const {body,part}=pending.next;
+  // Lost acknowledgement: reuse the exact ciphertext; never mint a second
+  // randomized part just because a request was interrupted.
+  if(!available.has(part))await api('upload',{etag,body,part});
+  cache[id]=part;pending.cache[id]=part;pending.next=null;
+  await check();await checkpoint.save(key,pending);
  }
  const body=await seal(auth.studio,{v:1,files,cache,fingerprint,count:local.count,at:Date.now()});
- if(!await guard())throw Error('This device changed. Reload before syncing.');
  const saved=await api('commit',{etag,parts:Object.values(cache),body});
+ await checkpoint.clear(key);
  return {state:{etag:saved.etag,cache,fingerprint}};
 }
 

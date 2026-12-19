@@ -15,10 +15,13 @@ export function cloudStore(origin="https://studio.test"){
   async put(path,value,opts){
    if(opts.access!=='private'||opts.addRandomSuffix!==false)throw Error('Wrong write options');
    if(files.has(path)&&(!opts.allowOverwrite||files.get(path).etag!==opts.ifMatch))throw new BlobPreconditionFailedError();
-   const row={etag:String(++rev),value,pathname:path,size:value.length,uploadedAt:new Date()};
+   const row={etag:String(++rev),value,pathname:path,size:value.length,uploadedAt:new Date(Date.now())};
    files.set(path,row);return row;
   },
-  async list({prefix}){return {blobs:[...files.values()].filter(row=>row.pathname.startsWith(prefix))}},
+  async list({prefix,cursor,limit=500}){
+   const all=[...files.values()].filter(row=>row.pathname.startsWith(prefix)),start=Number(cursor||0),end=start+limit;
+   return {blobs:all.slice(start,end),hasMore:end<all.length,cursor:end<all.length?String(end):undefined};
+  },
   async del(path,opts){
    if(opts?.ifMatch&&files.get(path)?.etag!==opts.ifMatch)throw new BlobPreconditionFailedError();
    for(const item of [path].flat())files.delete(item);
