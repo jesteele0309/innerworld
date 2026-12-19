@@ -76,3 +76,19 @@ Astrology starts off. Choose any sign without providing a birthday or choose My 
 The journal is shared with Today and Folio for the selected day. Journal entries, intentions, season overrides and sign choices are private to this browser, like birthday preferences. They are visible to others using the same browser profile. Clear an intention by deleting its text. The brief preview shows only visual directions. Adding it appends to the current draft or edit and supports Restore draft. Drafts can sync and be sent for generation, including the visual choices associated with the selected exercise. The Almanac makes no AI requests.
 
 Open Folio → Your year in art (`#year-in-art`) to revisit saved works by their most recent local save date, journal entries by day and a private intention for each year. Recurrences and changes use only enabled visual readings first saved in that year when Atlas guidance is active. Earlier Classic archives remain separate.
+
+## Home and Creative Companion
+
+The Studio root opens Home. Use the six main tabs for Home, Studio, Signature, Atlas, Today and Folio. The grid button opens All tools. Search by name or task, or press / outside a text field when shortcuts are enabled. Existing links such as `#studio` and `#start` still open directly.
+
+Home uses the current artwork or a curated study. Local suggestions use enabled preferences. The three directions and palette sampling work without a network request. Suggestions are placeholders until accepted. Requesting AI alternatives costs one Studio credit and sends the suggested visual text with enabled preferences. It never attaches the source image or private journal. A Home draft stays in this tab for the current canvas version until reload or transfer. Use in Studio appends to the current brief or edit, where Restore draft can undo it.
+
+The Companion offers an optional conversation that follows the current project across screens in this tab. It retains the last eight exchanges, unfinished question and mode in memory only. Changing project, version or account clears continuity. A reopened conversation requires fresh selection to send a prior exchange or image. Use Clear conversation to forget it. Studio sync excludes Home notes and Companion conversations.
+
+## Art Director
+
+Open `#director` from Studio or All tools. An empty workspace shows the built-in Ivory Horse example. To use your own material, add references in Studio, or open an image as an artwork for editing. Switch between the current canvas, attached references and its preceding version. Select one source per quality. Review and edit the chosen directions, the creative brief, and the details to keep before returning to Studio. Restore draft undoes the handoff.
+
+Local readings use 64 × 64 samples. They measure luminance, tonal changes, distribution across a grid and dominant colors. They cannot identify a material or infer personal meaning. A separate AI critique costs one analysis credit. It sends one resized image, optionally a second comparison image, the question and protected text. Possible interpretations are suggestions. Nothing is automatically added to the brief or learned as a permanent preference.
+
+To protect part of a canvas, mark up to six rectangles by dragging or using percentages. Choose to edit outside the rectangles or only inside them. Try a local color adjustment for free, or review in Studio before a normal paid edit. The app restores protected pixels from the current decoded canvas, blending only on the editable side. Edits use a lossless PNG at the canvas dimensions. The full image still goes to the model on AI edits. If output proportions change, the result is scaled to cover and centered before restoration. Inspect joins and alignment using Compare. Text instructions alone cannot guarantee preservation. Reframing changes coordinates and starts a new crop without locks.
