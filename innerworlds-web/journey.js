@@ -1,4 +1,4 @@
-import {activeStandard,evidence} from './calibration.js';
+import {activeStandard,evidence as recipeEvidence} from './calibration.js';
 import {signals,chooseMove} from './companion.js';
 import {atlasPicks} from './atlas.js';
 import {art,todayArt} from './engine.js';
@@ -77,7 +77,7 @@ export function proposal(data,day,mode=0,round=0){
  const opener=state.version?'Keep the subject intact.':state.text.trim()?'':ref?'Build from the main shapes of the reference.':pick.desc+'.';
  const qualities=[...new Set(touches.map(t=>t.replace(/[. ]+$/,'')))].filter(t=>t&&!cue.includes(t));
  const echo=qualities.length?'Carry through '+qualities.join(' · ')+'.':'';
- const recipe=activeStandard(data),test=recipe?evidence(data,recipe).idea:'';
+ const recipe=activeStandard(data),test=recipe?recipeEvidence(data,recipe).idea:'';
  const idea=[opener,cue,echo,mode===0?test:''].filter(Boolean).join(' ');
  const why=[mode===0&&test?'Your active recipe suggests a detail to test.':'',state.ongoing?'This direction builds on your current canvas.':match?'Your Atlas pairs this study with '+match.why+'.':
   manual?'This study follows the theme you chose in Today.':data.variations?.enabled===false?'Personalization is paused. This is a rotating study.':day.reasons.join(' '),evidence].filter(Boolean).join(' ');

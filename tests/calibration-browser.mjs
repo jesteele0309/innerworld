@@ -27,7 +27,13 @@ export async function checkCalibration(browser,port,width){
   await el('#prompt').waitFor();
   assert.equal(await el('#prompt').inputValue(),'');assert.match(await el('#prompt').getAttribute('placeholder'),/One amber rim/);
   await click('.ws [data-act=brief]');assert.match(await el('#brief').inputValue(),/One amber rim/);
-  await page.keyboard.press('Escape');await page.reload();await click('.ws .cq-link');
+  await page.keyboard.press('Escape');
+  await click('nav a[href="#home"]');await el('#ih-input').waitFor();
+  assert.equal(await el('#ih-input').inputValue(),'');
+  assert.match(await el('#ih-input').getAttribute('placeholder'),/One amber rim/);await fit();
+  await click('nav a[href="#studio"]');await click('.cp-anchor .adr-open');
+  await el('[data-lens=palette]').waitFor();await fit();
+  await page.reload();await click('.adr a[href="#calibration"]');
   await el('#cq-map').waitFor();assert.equal(await el('#cq-art option').count(),2);
   assert.match(await el('#cq-total').textContent(),/1 saved/);await fit();
   await el('#cq-name').fill('Material study');await click('#cq-save');
