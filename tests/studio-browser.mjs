@@ -31,6 +31,19 @@ export async function checkStudio(browser){
  await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
  cloud=cloudStore('http://127.0.0.1:'+server.address().port);
  try{
+ // Isolated visual inspection with bundled artwork only.
+ for(const width of [1366,390]){
+  const page=await browser.newPage({viewport:{width,height:860},deviceScaleFactor:width===390?.77:.5});
+  await page.route('**/api/**',r=>r.abort());
+  for(const route of (width===390?['home','studio','canvas','today','folio']:['home','studio','canvas','today','folio','atlas','director','start'])){
+   await page.goto('http://127.0.0.1:'+server.address().port+'/#'+route);
+   await page.waitForTimeout(280);
+   await page.evaluate(async()=>{await document.fonts.ready;scrollTo(0,0)});
+   const jpeg=(await page.screenshot({type:'jpeg',quality:64})).toString('base64');
+   for(const chunk of jpeg.match(/.{1,4800}/g))console.log('study14-'+width+'-'+route+' '+chunk);
+  }
+  await page.close();
+ }
  for(const width of [390,1366])await checkLiving(browser,server.address().port,width);
  for(const width of [390,1366])await checkCalibration(browser,server.address().port,width);
  for(const width of [390,1366])await checkDirector(browser,server.address().port,width);
