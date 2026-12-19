@@ -34,7 +34,8 @@ export async function checkCalibration(browser,port,width){
   await el('#cq-status').filter({hasText:'Changes saved'}).waitFor();
   assert.match(await el('#cq-total').textContent(),/1 saved/);
   assert.equal(await el('#cq-history option').count(),3);
-  await click('#cq-delete');await el('#cq-status').filter({hasText:'Changes saved'}).waitFor();
+  await click('#cq-delete');await el('#cq-status').filter({hasText:'Revision forgotten'}).waitFor();
+  await page.reload();await el('#cq-map').waitFor();
   assert.equal(await el('#cq-history option').count(),2);
   await click('#cq-pause');await el('#cq-pause').waitFor({state:'detached'});
   await click('.cq a[href="#studio"]');await el('#prompt').waitFor();

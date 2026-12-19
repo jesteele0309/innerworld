@@ -192,10 +192,11 @@ export function calibrationView({root,data,manager,save,go,esc}){
     }
     if(action==='apply')s.standard=current.id;
    }
+   message('Saving…');
    const saved=await save();
    if(!live())return;
    if(saved&&action==='apply'){go('studio');return}
-   draw();message(saved?'Changes saved.':'Changes are only in this tab. Check storage before leaving.');
+   draw();message(saved?(action==='delete'?'Revision forgotten.':action==='pause'?'Recipe paused.':'Changes saved.'):'Changes are only in this tab. Check storage before leaving.');
   }catch(e){message(e.message)}
   finally{saving=false;page.inert=false}
  }
