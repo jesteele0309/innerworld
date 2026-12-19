@@ -1,3 +1,4 @@
+import {checkOriginal} from './original-browser.mjs';
 import {checkDrafts} from './draft-browser.mjs';
 import {checkDesign} from './design-browser.mjs';
 // Run against the Vercel directory, not the separate root application.
@@ -33,6 +34,7 @@ export async function checkStudio(browser){
  await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
  cloud=cloudStore('http://127.0.0.1:'+server.address().port);
  try{
+ for(const width of [320,390,1366])await checkOriginal(browser,server.address().port,width);
  for(const width of [320,390,1366])await checkDrafts(browser,server.address().port,width);
  for(const width of [320,390,1366])await checkDesign(browser,server.address().port,width);
  for(const width of [390,1366])await checkLiving(browser,server.address().port,width);

@@ -2,7 +2,7 @@ import {groups} from './journey.js';
 
 export const navigation=[
  ['home','Home',[]],
- ['studio','Studio',['canvas','start','director','calibration']],
+ ['studio','Studio',['original','canvas','start','director','calibration']],
  ['today','Today',['discover','almanac','birthday','sky']],
  ['atlas','Atlas',['signature','patterns','meaning','train','model','evolution','validation','birthday-atlas','account']],
  ['folio','Folio',['folio-map','year-in-art','world','journal','bookmarks']]
@@ -11,6 +11,7 @@ export function currentSection(id){
  return navigation.find(([key,,sub])=>id===key||sub.includes(id))?.[0]||(!id?'home':'studio');
 }
 const aliases={
+ original:'text to image text-to-image mac local prompt seed',
  studio:'make generate draw photos upload picture prompts',
  canvas:'drafts draft final finish neural surface texture protected preview branch collage variations palette mix sketchbook offline',
  start:'onboarding no words pictures inspiration',
