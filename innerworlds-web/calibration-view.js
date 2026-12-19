@@ -1,13 +1,11 @@
 import {art,photo,readImage} from './engine.js';
 import {studyImage,differences} from './director.js';
 import {studies} from './validation.js';
-import {blankMix,qualities,titles,proportions,evidence,standards,record,guidance,clause} from './calibration.js';
+import {styles,pigments,blankMix,qualities,titles,proportions,evidence,standards,record,guidance,clause} from './calibration.js';
 
 const modes={mix:'Blend',horse:'Ivory',form:'Editorial',own:'My words',off:'None'};
 const decisions={draft:'Recipe only',accept:'Keep this result',refine:'Refine this result',reject:'Reject this result'};
 const controls={'':'Unrated',keep:'Keep',revise:'Refine',skip:'Leave out'};
-const swatches=['#231f28','#353955','#a05836','#d4b38e','#f3e9d2'];
-const textile=['#090e18','#18202b','#51473b','#b58c51','#dccaa8'];
 const options=(map,key)=>Object.entries(map).map(([k,v])=>`<option value="${k}" ${k===key?'selected':''}>${v}</option>`).join('');
 const fraction=x=>Math.round(x*100)+'%';
 
@@ -15,6 +13,8 @@ const fraction=x=>Math.round(x*100)+'%';
 function proof(canvas,im,row,aspect){
  const [a]=proportions(row),p=row.power/100;
  const color=clause(row,1)&&row.roles[1]!=='own';
+ const swatches=pigments[row.roles[1]==='horse'?'horse':row.left||'horse'];
+ const textile=pigments[row.roles[1]==='form'?'form':row.right||'form'];
  const tint=row.roles[1]==='horse'?1:row.roles[1]==='form'?0:a/100;
  const w=canvas.width=270,h=canvas.height=aspect==='portrait'?405:aspect==='landscape'?180:270;
  const g=canvas.getContext('2d'),scale=Math.max(w/im.width,h/im.height);
@@ -60,7 +60,7 @@ export function calibrationView({root,data,manager,save,go,esc}){
  }
  function update(){
   const [a,b]=proportions(draft);
-  q('#cq-ratio').textContent=a+b?`${a}% ivory · ${b}% editorial`:'No blend';
+  q('#cq-ratio').textContent=a+b?`${a}% ${styles[draft.left||'horse']} · ${b}% ${styles[draft.right||'form']}`:'No blend';
   q('#cq-power').textContent=draft.power+'%';
   if(im)proof(q('#cq-map'),im,draft,s.aspect);
   const info=evidence(data,draft);
@@ -104,7 +104,7 @@ export function calibrationView({root,data,manager,save,go,esc}){
     <label>Study<select id="cq-study" ${current?'disabled':''}>${options(Object.fromEntries(Object.entries(studies).map(([k,v])=>[k,v.name])),draft.study)}</select></label>
     <div class="adr-line"><h2>Influences</h2><button class="soft" id="cq-reset">Reset mix</button></div>
     <small id="cq-ratio"></small>
-    ${[['a','Ivory & indigo'],['b','Sculptural editorial'],['power','Overall strength']].map(([key,name])=>`<label>${name} <output id="cq-${key}">${draft[key]}${key==='power'?'%':''}</output><input type="range" min="0" max="100" value="${draft[key]}" data-weight="${key}"></label>`).join('')}
+    ${[['a',styles[draft.left||'horse']],['b',styles[draft.right||'form']],['power','Overall strength']].map(([key,name])=>`<label>${name} <output id="cq-${key}">${draft[key]}${key==='power'?'%':''}</output><input type="range" min="0" max="100" value="${draft[key]}" data-weight="${key}"></label>`).join('')}
     <p>Weights express your intent. They don’t guarantee proportions in the result. Set both weights to zero to silence all roles.</p>
     <h2>What carries forward?</h2><p id="cq-total"></p>
     ${titles.map((label,i)=>`<div class="cq-role"><div class="adr-line"><b>${label}</b><button class="soft" data-copy="${i}">Use reading from first image</button></div><div class="cq-pair">
@@ -158,7 +158,7 @@ export function calibrationView({root,data,manager,save,go,esc}){
    q('[data-cq-role="'+i+'"]').value='own';q('#cq-own'+i).value=draft.words[i];
    dirty();update();q('#cq-own'+i).focus();
   });
-  q('#cq-reset').onclick=()=>{draft={...draft,...blankMix(draft.study)};draw();dirty()};
+  q('#cq-reset').onclick=()=>{draft={...draft,...blankMix(draft.study)};delete draft.left;delete draft.right;draw();dirty()};
   q('#cq-history').onchange=e=>{
    current=rows.find(x=>x.id===e.target.value);
    draft=current?structuredClone(current):defaults();draw();

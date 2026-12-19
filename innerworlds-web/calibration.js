@@ -3,7 +3,18 @@ import {cards,axes} from './validation.js';
 // Stable role order is also the tie-breaker when the evidence is sparse.
 export const qualities=['composition','palette','light','values','edges','texture'];
 export const titles=['Framing','Color','Light','Values','Edges','Material'];
+export const styles={horse:'Ivory & Indigo',form:'Sculptural Editorial',abstract:'Atelier Abstraction',couture:'Fragments & Form',inner:'Inner Landscapes'};
+export const pigments={
+ horse:['#231f28','#353955','#a05836','#d4b38e','#f3e9d2'],
+ form:['#090e18','#18202b','#51473b','#b58c51','#dccaa8'],
+ abstract:['#1c1b22','#244ea4','#b84229','#d69d55','#efe4d0'],
+ couture:['#180f1d','#493744','#7e5753','#c99787','#f0e2d5'],
+ inner:['#1f2e38','#3f5962','#718889','#c2b39e','#f2dbba']
+};
 export const recipes={
+ abstract:['Set large shapes against one irregular interval','Set cobalt against burnt red on raw paper','Treat light as a cut shape','Separate three bold masses','Alternate a torn edge with a precise cut','Let dragged pigment catch the fibers'],
+ couture:['Build tension between the silhouette and its crop','Use muted plum, bone and a blush accent','Let side light reveal the construction','Keep open shadows through the folds','Trace the seam against a soft veil','Let netting and raised stitches follow the volume'],
+ inner:['Place a small motif in a wide field','Hold blue greens against pale apricot','Diffuse the light across a single horizon','Compress distant tones into a narrow band','Let distant contours dissolve','Build depth through translucent layers'],
  horse:['Crop tightly around a single gesture','Pair warm ivory with indigo and a trace of copper','Let a warm highlight meet a cool shadow','Organize the planes into a few clear steps','Keep the gaze crisp and soften adjacent contours','Vary brush pressure and let the ground show through'],
  form:['Give the silhouette room against the ground','Set muted ochre against ink blue','Rake light across the folds','Keep detail in the broad dark shapes','Use a decisive outer contour with quiet internal seams','Show the weave turning around the volume']
 };
@@ -30,7 +41,9 @@ export function standards(value){
    !['draft','accept','refine','reject'].includes(v.result)||v.roles.some((x,i)=>x==='own'&&!v.words[i].trim()))continue;
   const {id,series,name,study,rev,at,a,b,power,result}=v;
   seen.add(id);
-  list.push({id,series,name,study,rev,at,a,b,power,result,vote:token(v.vote)?v.vote:id,roles:[...v.roles],marks:[...v.marks],
+  const drivers={};
+  for(const k of ['left','right'])if(typeof v[k]==='string'&&Object.hasOwn(styles,v[k]))drivers[k]=v[k];
+  list.push({id,series,name,study,...drivers,rev,at,a,b,power,result,vote:token(v.vote)?v.vote:id,roles:[...v.roles],marks:[...v.marks],
    words:v.words.map((x,i)=>v.roles[i]==='own'?x.trim():'')});
  }
  return list;
@@ -45,8 +58,9 @@ export function clause(row,i){
  if(role==='off')return '';
  if(role==='own')return row.words[i].trim();
  const [a,b]=proportions(row);
- if(role==='mix'&&a&&b)return (a>=b?[recipes.horse[i],recipes.form[i]]:[recipes.form[i],recipes.horse[i]]).join(' / ');
- return recipes[role==='mix'?(a?'horse':'form'):role][i];
+ const left=row.left||'horse',right=row.right||'form';
+ if(role==='mix'&&a&&b&&left!==right)return (a>=b?[recipes[left][i],recipes[right][i]]:[recipes[right][i],recipes[left][i]]).join(' / ');
+ return recipes[role==='mix'?(a?left:right):role][i];
 }
 export function guidance(row){
  if(!row)return '';
@@ -54,7 +68,7 @@ export function guidance(row){
   return text?titles[i]+(row.marks[i]==='revise'?' · refine':row.marks[i]==='keep'?' · retain':'')+' — '+text:''}).filter(Boolean);
  if(!parts.length)return '';
  const [a,b]=proportions(row);
- return ['Optional style · '+row.power+'% emphasis. Blend ivory study '+a+'% and editorial '+b+'% for mixed roles only. Follow protected details, the requested change and explicit art direction first.',...parts].join('\n');
+ return ['Optional style · '+row.power+'% emphasis. Blend '+styles[row.left||'horse']+' '+a+'% and '+styles[row.right||'form']+' '+b+'% for mixed roles only. Follow protected details, the requested change and explicit art direction first.',...parts].join('\n');
 }
 export function activeStandard(data){
  if(!data.s?.standard||data.variations?.enabled===false)return;

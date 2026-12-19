@@ -81,3 +81,14 @@
  .lc-caption{font-size:.8rem}
  .lc .lc-range{grid-template-columns:1fr 1fr 64px;gap:6px}
 }
+.lc-drivers{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lc .lc-drivers select{font-size:.91rem;padding:10px 4px}
+@media(max-width:880px) and (min-height:650px){
+ .lc:not(.lc-focus) .lc-work{display:contents}
+ .lc:not(.lc-focus) .lc-port{position:sticky;top:0;z-index:3;height:35dvh}
+ .lc:not(.lc-focus) .lc-tabs{top:35dvh}
+ .lc .lc-panel :is(button,input,select,textarea,summary){scroll-margin-top:calc(35dvh + 56px);scroll-margin-bottom:88px}
+ .lc-track{margin:0}
+ .lc-caption{margin:0}
+ .lc #lc-status:empty{display:none}
+}

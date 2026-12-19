@@ -2,11 +2,11 @@ import {art,readImage,photo,measure,reading,palette} from './engine.js';
 import {roles,buildPrompt} from './atelier-state.js';
 import {studyImage} from './director.js';
 import {areaEditor} from './director-area.js';
-import {standards,blankMix,activeStandard,guidance,proportions,record,qualities,titles,clause} from './calibration.js';
+import {styles,pigments,standards,blankMix,activeStandard,guidance,proportions,record,qualities,titles,clause} from './calibration.js';
 import {controls,frames,tuning,hasEdit,renderProof,presets,mixColors,checkBrief,scopedCue} from './living.js';
 import {reviewPanel,atelierPanel} from './canvas-panels.js';
 
-const ivory=['#211e32','#4a4966','#c07644','#ffedd2'],editorial=['#101c28','#3b362d','#967548','#e2ccaa'];
+const ivory=pigments.horse;
 const tabs={direct:'Direct',mix:'Mix',protect:'Protect',review:'Review',folio:'Ateliers'};
 const range=(key,label,min,max,n)=>`<div class="lc-range"><label for="lc-${key}">${label}</label>
  <input id="lc-${key}" type="range" min="${min}" max="${max}" value="${n}" data-slider="${key}">
@@ -23,7 +23,7 @@ export function livingCanvas({root,data,save,esc,go,request,valid,signal,commit,
  const options=(map,key)=>Object.entries(map).map(([k,name])=>option(k,name,key===k)).join('');
  const status=t=>{if(live())q('#lc-status').textContent=t};
  const changed=()=>{el.dataset.editing='true';dirty()};
- const persist=async()=>{const ok=await save();if(live()&&ok)el.dataset.editing='false';return ok};
+ const persist=async()=>{const ok=await save();if(live()&&ok)el.dataset.editing=String(previewMix);return ok};
  let busy=false;
  async function run(fn){
   if(!live()||busy)return;
@@ -85,10 +85,13 @@ export function livingCanvas({root,data,save,esc,go,request,valid,signal,commit,
    <h2>Artistic DNA Mixer</h2><p>Start with a recipe or select a different source for each quality. Weights describe your intent.</p>
    <label>Starting recipe<select id="lc-recipe">${option('','New blend',!active)}${saved.map(r=>option(r.id,r.name+' · v'+r.rev,active?.id===r.id)).join('')}</select></label>
    <label>Name<input type="text" id="lc-recipe-name" maxlength="48"></label>
-   ${[['a','Ivory & indigo'],['b','Sculptural editorial'],['power','Overall strength']].map(([k,label])=>range(k,label,0,100,work[k])).join('')}
+   <div class="lc-drivers"><label>Influence A<select id="lc-left">${options(styles,'horse')}</select></label>
+   <label>Influence B<select id="lc-right">${options(styles,'form')}</select></label></div>
+   ${[['a','Weight A'],['b','Weight B'],['power','Overall strength']].map(([k,label])=>range(k,label,0,100,work[k])).join('')}
    <p id="lc-weight"></p><div id="lc-roles"></div>
    <details><summary>Inspect the mix</summary><pre id="lc-guide"></pre></details>
    <button class="primary" id="lc-apply">Apply recipe to project</button>
+   <button class="soft" id="lc-discard" hidden>Discard unapplied mix</button>
    <a href="#calibration">Review or forget recipes →</a>
   </div>
   <div id="lc-protect-panel" data-panel="protect" hidden>
@@ -150,35 +153,47 @@ export function livingCanvas({root,data,save,esc,go,request,valid,signal,commit,
  function tab(key){
   currentTab=key;each('[data-tab]',b=>b.setAttribute('aria-pressed',b.dataset.tab===key));
   each('[data-panel]',p=>p.hidden=p.dataset.panel!==key);
-  el.classList.toggle('lc-mark',key==='protect');if(key==='protect'){compareMode(false);magnify(1)}
+  el.classList.toggle('lc-mark',key==='protect');if(['protect','review','folio'].includes(key)){compareMode(false);magnify(1)}
   q('.lc-panel').scrollTop=0;refresh();
  }
  each('[data-tab]',b=>b.onclick=()=>tab(b.dataset.tab));
  function referenceList(){
   q('#lc-refs').innerHTML=s.refs.map((r,i)=>`<div class="lc-ref"><img src="${esc(r.image)}" alt="Reference ${i+1}"><select aria-label="Role of reference ${i+1}" data-ref="${i}">${roles.map(role=>option(role,role,r.role===role)).join('')}</select><button data-remove="${i}" aria-label="Remove reference ${i+1}">×</button></div>`).join('');
   each('[data-ref]',x=>x.onchange=()=>{s.refs[+x.dataset.ref].role=x.value;attach();update()});
-  each('[data-remove]',x=>x.onclick=()=>run(async()=>{s.refs.splice(+x.dataset.remove,1);attach();await persist();if(live())go('canvas')}));
+  each('[data-remove]',x=>x.onclick=()=>run(async()=>{if(!allowReplacement())return;s.refs.splice(+x.dataset.remove,1);attach();await persist();if(live())go('canvas')}));
   q('#lc-refmix').hidden=s.refs.length<2;
  }
  q('#lc-add').onchange=e=>run(async()=>{
-  const files=[...e.target.files];if(!files.length)return;
+  const files=[...e.target.files];if(!files.length||!allowReplacement())return;
   if(s.refs.length+files.length>7)throw Error('Select up to seven references in total.');
   const incoming=await Promise.all(files.map(async f=>{const image=await readImage(f,1080);return {image,role:'visual language',stats:await measure(image)}}));
   if(!live())return;s.refs.push(...incoming);attach();await persist();if(live())go('canvas');
  });
  q('#lc-open').onchange=e=>run(async()=>{
-  const file=e.target.files[0];if(!file)return;
+  const file=e.target.files[0];if(!file||!allowReplacement())return;
   const image=await readImage(file);if(live())await importWork(image);
  });
- each('[data-branch]',b=>b.onclick=()=>run(()=>pick(s.versions[+b.dataset.branch])));
+ each('[data-branch]',b=>b.onclick=()=>run(()=>allowReplacement()&&pick(s.versions[+b.dataset.branch])));
  if(q('#lc-combine'))q('#lc-combine').onclick=()=>compare(s.versions);
  q('#lc-refmix').onclick=()=>compare(s.refs);
+ function markMix(){
+  previewMix=true;el.dataset.editing='true';q('#lc-discard').hidden=false;
+ }
+ function allowReplacement(){
+  return !previewMix||confirm('Discard this unapplied mix? Cancel to apply it first.');
+ }
+ q('#lc-discard').onclick=()=>run(async()=>{
+  recipe=active;work=structuredClone(active||{...blankMix('custom'),name:'Studio mix'});
+  q('#lc-recipe').value=active?.id||'';previewMix=false;q('#lc-discard').hidden=true;
+  mixer();refresh();await persist();
+ });
+ for(const side of ['left','right'])q('#lc-'+side).onchange=e=>{work[side]=e.target.value;markMix();refresh()};
  function setValue(k,n){
   q('[data-slider="'+k+'"]').value=n;q('[data-numeric="'+k+'"]').value=n;
  }
  function adjust(k,n){
   setValue(k,n);
-  if(['a','b','power'].includes(k)){work[k]=n;previewMix=true;refresh()}
+  if(['a','b','power'].includes(k)){work[k]=n;markMix();refresh()}
   else{t[k]=n;update()}
  }
  each('[data-slider]',a=>a.oninput=()=>adjust(a.dataset.slider,+a.value));
@@ -189,6 +204,7 @@ export function livingCanvas({root,data,save,esc,go,request,valid,signal,commit,
  });
  q('#lc-frame').onchange=e=>{t.frame=e.target.value;update()};
  function mixer(){
+  q('#lc-left').value=work.left||'horse';q('#lc-right').value=work.right||'form';
   q('#lc-recipe-name').value=work.name;
   for(const k of ['a','b','power'])setValue(k,work[k]);
   const choices={mix:'Blend',horse:'Ivory',form:'Editorial',own:'My words',off:'Leave out'};
@@ -197,7 +213,7 @@ export function livingCanvas({root,data,save,esc,go,request,valid,signal,commit,
    ${saved.map((r,j)=>option('s'+j,r.name+' · v'+r.rev)).join('')}</select>
    <textarea rows="2" data-own="${i}" maxlength="145" ${work.roles[i]==='own'?'':'hidden'}>${esc(work.words[i])}</textarea></label>`).join('');
   each('[data-lens-choice]',x=>x.onchange=()=>run(async()=>{
-   const i=+x.dataset.lensChoice,code=x.value;let value='';
+   el.dataset.editing='true';const i=+x.dataset.lensChoice,code=x.value;let value='';
    if(/^r\d+$/.test(code))value=(await studyImage(s.refs[+code.slice(1)].image)).rows[qualities[i]][1];
    if(/^s\d+$/.test(code))value=clause(saved[+code.slice(1)],i);
    if(!live())return;
@@ -205,16 +221,17 @@ export function livingCanvas({root,data,save,esc,go,request,valid,signal,commit,
    const own=q('[data-own="'+i+'"]');
    work.roles[i]=value?'own':code;work.marks[i]='';own.hidden=work.roles[i]!=='own';
    if(value)work.words[i]=own.value=value.slice(0,145);
-   previewMix=true;refresh();
+   markMix();refresh();
   }));
-  each('[data-own]',x=>x.oninput=()=>{work.words[x.dataset.own]=x.value;previewMix=true;refresh()});
+  each('[data-own]',x=>x.oninput=()=>{work.words[x.dataset.own]=x.value;markMix();refresh()});
  }
  q('#lc-recipe').onchange=e=>{
+  if(!allowReplacement()){e.target.value=recipe?.id||'';return}
   recipe=saved.find(r=>r.id===e.target.value);
   work=structuredClone(recipe||{...blankMix('custom'),name:'Studio mix'});
-  previewMix=true;mixer();refresh();
+  markMix();mixer();refresh();
  };
- q('#lc-recipe-name').oninput=e=>{work.name=e.target.value;previewMix=true;refresh()};
+ q('#lc-recipe-name').oninput=e=>{work.name=e.target.value;markMix();refresh()};
  q('#lc-apply').onclick=()=>run(async()=>{
   if(data.variations?.enabled===false)throw Error('Enable personalization before applying a recipe.');
   if(!guidance(work))throw Error('Enable at least one quality and raise the strength.');
@@ -227,7 +244,7 @@ export function livingCanvas({root,data,save,esc,go,request,valid,signal,commit,
  function refresh(){
   if(!live())return;
   const [a,b]=proportions(work);
-  q('#lc-weight').textContent=`${a}% ivory · ${b}% editorial · ${work.power}% strength. ${previewMix?'Preview only. Apply before leaving this tool.':''}`;
+  q('#lc-weight').textContent=`${a}% ${styles[work.left||'horse']} · ${b}% ${styles[work.right||'form']} · ${work.power}% strength. ${previewMix?'Preview only. Apply before leaving this tool.':''}`;
   q('#lc-guide').textContent=guidance(work)||'No optional style.';
   q('#lc-frame').disabled=!!v?.area;
   const issues=checkBrief({words:words.value,keep:s.keep,refs:s.refs,area:v?.area,frame:t.frame});
@@ -244,7 +261,10 @@ export function livingCanvas({root,data,save,esc,go,request,valid,signal,commit,
    const r=currentTab==='mix'?work:active;
    const influence=r&&clause(r,1)&&['mix','horse','form'].includes(r.roles[1])?r.power:0;
    const ratio=r?.roles[1]==='form'?0:r?.roles[1]==='horse'?100:r?proportions(r)[0]:50;
-   colors=mixColors(mixColors(ivory,editorial,ratio),base,influence);
+   const left=pigments[r?.roles[1]==='horse'?'horse':r?.left||'horse'];
+   const right=pigments[r?.roles[1]==='form'?'form':r?.right||'form'];
+   const four=list=>[list[0],list[1],list[3],list[4]];
+   colors=mixColors(mixColors(four(left),four(right),ratio),base,influence);
    q('#lc-chips').innerHTML=colors.map(hex=>`<i style="background:${hex}" title="${hex}"></i>`).join('');
    const reviewing=currentTab==='review'||currentTab==='folio';
    const sample=reviewing?tuning():currentTab==='mix'?{...t,tone:Math.max(t.tone,55)}:t;
@@ -254,14 +274,16 @@ export function livingCanvas({root,data,save,esc,go,request,valid,signal,commit,
   }catch(e){status(e.message);q('#lc-branch').disabled=true}
  }
  q('#lc-branch').onclick=()=>run(async()=>{
+  if(!allowReplacement())return;
   const canvas=document.createElement('canvas'),area=readArea();
   const preserved=renderProof(im,canvas,t,colors,area,Infinity);
   const image=canvas.toDataURL('image/png');
   if(!image.startsWith('data:image/png;base64,'))throw Error('Unable to create the image. Your original is unchanged.');
   await commit({src,image,area,preserved,colors,settings:{...t},label:[frames[t.frame],optical(t)].filter(Boolean).join(' · '),demo});
  });
- const shared={q,el,data,s,v,esc,live,run,persist,status,changed,idea,refresh,option,storeWork,openWork,tab};
+ const shared={q,el,data,s,v,esc,live,run,persist,status,changed,idea,refresh,option,storeWork,openWork:item=>allowReplacement()&&openWork(item),tab};
  reviewPanel(shared);atelierPanel(shared);
+ el.addEventListener('click',e=>{if(e.target.closest('a[href]')&&!allowReplacement())e.preventDefault()});
  q('#lc-save').onclick=()=>{tab('folio');q('#lc-title').focus()};
  referenceList();mixer();idea();tab('direct');
  Promise.all([photo(src),studyImage(src)]).then(([image,stats])=>{

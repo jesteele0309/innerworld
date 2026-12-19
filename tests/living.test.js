@@ -62,3 +62,20 @@ test('scoped choices can override, fall back, opt out, pause and leave the accou
  installStudio(data,{s:{versions:[]},projects:[]},false);
  assert.equal(scopedCue(data),'');assert.equal(data.canvasPrefs,undefined);
 });
+
+import {blankMix,record,clause,guidance,styles} from '../innerworlds-web/calibration.js';
+test('all five named influences blend independently and survive storage without changing legacy defaults',()=>{
+ const base={...blankMix('custom'),name:'My influences'};
+ assert.equal(Object.keys(styles).length,5);
+ for(const left of Object.keys(styles)){
+  for(const right of Object.keys(styles)){
+   const [r]=record([],{...base,left,right});
+   assert.deepEqual(JSON.parse(pack({standards:[r]})[0]).standards,[r]);
+   assert.ok(guidance(r).includes(styles[left]));
+   assert.ok(guidance(r).includes(styles[right]));
+   assert.equal(clause(r,0).split(' / ').length,left===right?1:2);
+   assert.match(clause({...r,roles:Array(6).fill('horse')},0),/tightly/);
+  }
+ }
+ assert.equal(clause(base,1),clause({...base,left:'horse',right:'form'},1));
+});
