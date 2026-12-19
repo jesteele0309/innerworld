@@ -323,6 +323,7 @@ export async function checkStudio(browser){
   await fit();assert.deepEqual(errors,[]);
   await page.close();
   await checkMembership(browser,width,server.address().port,img);
+  await checkCrossTabPause(browser,width,server.address().port,img);
   await checkComfort(browser,width,server.address().port);
   await checkVisual(browser,width,server.address().port);
   await checkAtlas(browser,width,server.address().port,img);
@@ -1053,6 +1054,78 @@ async function checkMembership(browser,width,port,img){
  assert.match(account[0][1],/^[a-f0-9-]{36}$/);assert.notEqual(paid[0]['x-iw-attempt'],paid[1]['x-iw-attempt']);
  assert.equal(paid[0].authorization,undefined);assert.deepEqual(errors,[]);
  await page.close();console.log('Membership costs, guest usage, pause, failure recovery and balance updates passed at '+width);
+}
+
+// Both pages share browser storage; every API and external request is intercepted.
+// This tests the actual Studio controls, not just a synthetic storage event.
+export async function checkCrossTabPause(browser,width,port,img){
+ const context=await browser.newContext({viewport:{width,height:844},hasTouch:width===390});
+ const url='http://127.0.0.1:'+port+'/',paid=[],unexpected=[],errors=[];
+ try{
+  await context.route('**/*',async route=>{
+   const req=route.request(),target=new URL(req.url());
+   if(target.origin!==new URL(url).origin){unexpected.push(req.url());return route.abort()}
+   if(!target.pathname.startsWith('/api/'))return route.continue();
+   if(target.pathname==='/api/membership'&&req.postDataJSON()?.action==='status'){
+    return route.fulfill({json:{scope:'browser',plan:'free',billing:'closed',limit:12,spent:0,held:0,left:12,available:230,
+     reset:Date.now()+3600000,history:[]}});
+   }
+   if(target.pathname==='/api/rewrites'){
+    paid.push(target.pathname);
+    return route.fulfill({headers:{'x-iw-left':'11'},json:{ideas:['Quiet ivory light','A soft line of gold','A luminous shore']}});
+   }
+   if(target.pathname==='/api/paint'){
+    paid.push(target.pathname);
+    return route.fulfill({headers:{'x-iw-left':'9'},json:{image:img,model:'fixture'}});
+   }
+   unexpected.push(req.url());return route.abort();
+  });
+  const a=await context.newPage(),b=await context.newPage();
+  const balance=page=>page.locator('.mb-entry [data-balance]');
+  const pause=page=>page.locator('#mb-pause');
+  const open=async page=>{await page.locator('.mb-entry').click();await page.locator('.mb-balance').filter({hasText:'12 of 12'}).waitFor()};
+  const close=async page=>{await page.locator('[data-dismiss]').click();await page.locator('.mb-panel').waitFor({state:'detached'})};
+  for(const page of [a,b]){
+   page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(7000);
+   await page.goto(url+'#studio');await balance(page).waitFor();await open(page);
+   assert.equal(await pause(page).isChecked(),false);
+  }
+  await pause(a).check();
+  await b.waitForFunction(()=>document.querySelector('#mb-pause').checked);
+  await b.waitForFunction(()=>document.querySelector('[data-balance]').textContent==='AI paused');
+  await close(a);await close(b);
+  // Opting into automatic recommendations re-renders the existing empty canvas.
+  // The real automatic path must surface the pause without calling /api/rewrites.
+  await b.locator('#autoIdea').check();
+  await b.locator('.iw-ghost [role=status]').filter({hasText:/paused/}).waitFor();
+  assert.deepEqual(paid,[]);
+  await b.locator('#prompt').fill('Local study of a quiet shore');
+  await b.locator('[data-act=make]').click();
+  await b.locator('.composer .error').filter({hasText:/paused/}).waitFor();
+  assert.equal(await b.locator('#prompt').inputValue(),'Local study of a quiet shore');
+  assert.deepEqual(paid,[]);
+  await b.getByRole('button',{name:'Try local studies',exact:true}).click();
+  await b.locator('dialog [data-act="study:0"] img').waitFor();
+  assert.equal(await b.locator('dialog [data-act^="study:"] img').count(),4);
+  await b.locator('dialog [data-act="study:0"]').click();
+  await b.locator('.stage img').waitFor();
+  assert.match(await b.locator('.stage img').getAttribute('src'),/^data:image\//);
+  await b.locator('.iw-ghost [role=status]').filter({hasText:/paused/}).waitFor();
+  assert.deepEqual(paid,[]);
+  assert.equal(await balance(b).innerText(),'AI paused');
+  await open(a);await open(b);assert.ok(await pause(b).isChecked());
+  await pause(a).uncheck();
+  await b.waitForFunction(()=>!document.querySelector('#mb-pause').checked);
+  await b.waitForFunction(()=>document.querySelector('[data-balance]').textContent!=='AI paused');
+  await close(a);await close(b);
+  assert.deepEqual(paid,[],'resuming does not automatically send a request');
+  await b.getByRole('button',{name:'Suggest with AI',exact:true}).click();
+  await b.locator('.iw-ghost [role=status]').filter({hasText:'Suggestion ready'}).waitFor();
+  assert.deepEqual(paid,['/api/rewrites']);
+  assert.equal(await balance(b).innerText(),'11 credits left');
+  assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
+  console.log('Cross-tab pause, automatic suggestions, manual image request, free local studies and resume passed at '+width);
+ }finally{await context.close()}
 }
 
 async function checkCloud(browser,port,cloud){

@@ -1,11 +1,25 @@
 import {credentials} from './account-data.js';
 import {daily,actions} from './plans.js';
 
-let current=()=>null,device,paused=false,last;
+let current=()=>null,device,paused=false,tabPause=false,last;
 const browserKey='innerworld.credits.browser',pauseKey='innerworld.credits.pause';
+// Read the latest shared preference even before an asynchronous storage event
+// arrives. Keep the last known value if storage cannot be read. If a pause
+// cannot be saved, keep this tab paused independently of the shared value.
+function isPaused(){
+ try{paused=localStorage.getItem(pauseKey)==='true'}catch{}
+ return paused||tabPause;
+}
+function pauseChanged(event){
+ if(event.key!==pauseKey&&event.key!==null)return;
+ // Ignore sessionStorage and environments where localStorage is inaccessible.
+ try{if(event.storageArea!==localStorage)return}catch{return}
+ refresh();
+}
 export function membershipContext(getCode){
  current=getCode;
- try{paused=localStorage.getItem(pauseKey)==='true'}catch{}
+ isPaused();
+ window.addEventListener('storage',pauseChanged);
 }
 function browser(){
  if(device)return device;
@@ -31,12 +45,24 @@ const messages={
  account:'Account unavailable. Check the linked artist account.',
  paused:'AI credits are paused on this device. Resume in Membership.'
 };
-function caption(){
- if(paused)return 'AI paused';
+function caption(on=isPaused()){
+ if(on)return 'AI paused';
  return last&&last.account===current()&&last.day===new Date().toISOString().slice(0,10)?last.left+' credits left':'Membership';
 }
+const pauseNotice=on=>on?'New Studio AI requests are paused. Local tools still work.':'Studio AI is available again.';
 function refresh(){
- for(const label of document.querySelectorAll('[data-balance]'))label.textContent=caption();
+ const on=isPaused();
+ for(const label of document.querySelectorAll('[data-balance]'))label.textContent=caption(on);
+ const panel=document.querySelector('.mb-panel');
+ const checkbox=panel?.querySelector('#mb-pause');
+ if(checkbox&&checkbox.checked!==on){
+  checkbox.checked=on;
+  panel.querySelector('.mb-note').textContent=pauseNotice(on);
+ }
+}
+function pausedResponse(){
+ refresh();
+ return Response.json({error:'paused'},{status:429,headers:{'x-iw-limit':'paused'}});
 }
 export function creditLink(label){
  return `<button type="button" data-act="membership" class="mb-entry" aria-label="Membership and credits"><span>${label}</span><b data-balance>${caption()}</b></button>`;
@@ -44,10 +70,15 @@ export function creditLink(label){
 export function limitMessage(response){return messages[response.headers.get('x-iw-limit')]||''}
 export async function studioRequest(url,options){
  if(url!=='/api/paint'&&url!=='/api/rewrites'&&url!=='/api/insight')throw Error('Unknown studio action.');
- if(paused)return Response.json({error:'paused'},{status:429,headers:{'x-iw-limit':'paused'}});
+ if(isPaused())return pausedResponse();
  const account=current(),day=new Date().toISOString().slice(0,10);
+ const identity=await headers();
+ // Account credentials are asynchronous. A different tab can pause while
+ // they are being prepared. Check again with no await before fetch.
+ if(current()!==account)throw Error('Your account changed. Please reopen Studio.');
+ if(isPaused())return pausedResponse();
  const response=await fetch(url,{...options,cache:'no-store',redirect:'error',
-  headers:{...options.headers,...await headers(),'x-iw-attempt':crypto.randomUUID()}});
+  headers:{...options.headers,...identity,'x-iw-attempt':crypto.randomUUID()}});
  const left=response.headers.get('x-iw-left');
  if(current()===account&&left!==null&&/^\d+$/.test(left)){
   last={account,day,left:+left};refresh();
@@ -64,7 +95,7 @@ export function membershipView(){
   <h2 tabindex="-1" autofocus id="mb-title">Your credits</h2></div>
   <button class="icon" data-dismiss aria-label="Close membership">×</button></div>
   <div class="mb-balance" aria-live="polite"></div>
-  <div class="mb-controls"><label><input type="checkbox" id="mb-pause" ${paused?'checked':''}> Pause Studio AI on this device</label>
+  <div class="mb-controls"><label><input type="checkbox" id="mb-pause" ${isPaused()?'checked':''}> Pause Studio AI on this device</label>
    <button class="plain" data-refresh>Refresh</button></div>
   <p class="mb-note" role="status"></p>
   <section><h3>What uses credits?</h3>
@@ -89,9 +120,14 @@ export function membershipView(){
  q('[data-dismiss]').onclick=()=>panel.close();
  q('a').onclick=()=>panel.close();
  q('#mb-pause').onchange=e=>{
-  paused=e.target.checked;refresh();
-  note.textContent=paused?'New Studio AI requests are paused. Local tools still work.':'Studio AI is available again.';
-  try{localStorage.setItem(pauseKey,String(paused))}catch{note.textContent+=' This setting applies in this tab only.'}
+  const requested=e.target.checked;
+  let saved=true;
+  try{
+   localStorage.setItem(pauseKey,String(requested));paused=requested;tabPause=false;
+  }catch{tabPause=requested;saved=false}
+  refresh();
+  note.textContent=pauseNotice(isPaused());
+  if(!saved)note.textContent+=requested?' Could not save the pause for other tabs.':' Could not save resume to shared storage.';
  };
  function paint(info){
   const {limit,left,held,spent,reset,history,plan,scope,available}=info;
