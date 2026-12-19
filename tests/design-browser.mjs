@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 
 export async function checkDesign(browser,port,width){
  // Temporary PR review, in a separate empty browser context with bundled studies only.
- if(width!==320&&process.env.GITHUB_EVENT_NAME==='pull_request'){
+ if(width===390&&process.env.GITHUB_EVENT_NAME==='pull_request'){
   const proof=await browser.newPage({viewport:{width,height:860},deviceScaleFactor:width<700?.82:.56,reducedMotion:'reduce'});
   await proof.route('**/*',r=>{
    const u=new URL(r.request().url());
    return u.origin==='http://127.0.0.1:'+port&&!u.pathname.startsWith('/api/')?r.continue():r.abort();
   });
   try{
-   for(const view of ['home','viewer','studio','today','folio','atlas','canvas']){
+   for(const view of ['home']){
     if(view==='viewer')await proof.locator('.iw-enlarge').click();
     else await proof.goto('http://127.0.0.1:'+port+'/#'+view);
     await proof.waitForTimeout(350);
