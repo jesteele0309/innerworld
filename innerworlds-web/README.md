@@ -76,3 +76,11 @@ Astrology starts off. Choose any sign without providing a birthday or choose My 
 The journal is shared with Today and Folio for the selected day. Journal entries, intentions, season overrides and sign choices are private to this browser, like birthday preferences. They are visible to others using the same browser profile. Clear an intention by deleting its text. The brief preview shows only visual directions. Adding it appends to the current draft or edit and supports Restore draft. Drafts can sync and be sent for generation, including the visual choices associated with the selected exercise. The Almanac makes no AI requests.
 
 Open Folio → Your year in art (`#year-in-art`) to revisit saved works by their most recent local save date, journal entries by day and a private intention for each year. Recurrences and changes use only enabled visual readings first saved in that year when Atlas guidance is active. Earlier Classic archives remain separate.
+
+## Home and Creative Companion
+
+The Studio root opens Home. Use the six main tabs for Home, Studio, Signature, Atlas, Today and Folio. The grid button opens All tools. Search by name or task, or press / outside a text field when shortcuts are enabled. Existing links such as `#studio` and `#start` still open directly.
+
+Home uses the current artwork or a curated study. Local suggestions use enabled preferences. The three directions and palette sampling work without a network request. Suggestions are placeholders until accepted. Requesting AI alternatives costs one Studio credit and sends the suggested visual text with enabled preferences. It never attaches the source image or private journal. A Home draft stays in this tab for the current canvas version until reload or transfer. Use in Studio appends to the current brief or edit, where Restore draft can undo it.
+
+The Companion offers an optional conversation that follows the current project across screens in this tab. It retains the last eight exchanges, unfinished question and mode in memory only. Changing project, version or account clears continuity. A reopened conversation requires fresh selection to send a prior exchange or image. Use Clear conversation to forget it. Studio sync excludes Home notes and Companion conversations.

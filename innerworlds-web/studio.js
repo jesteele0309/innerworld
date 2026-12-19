@@ -1,3 +1,5 @@
+import {homeView,directory} from './home-view.js';
+import {destination,companionMemory} from './journey.js';
 import {almanacView,yearView} from './almanac-view.js';
 import {calendarView,swatches,practiceCard,seasonControl,leapControl,setBirthday} from './birthday-view.js';
 import {folioMap} from './folio-map.js';
@@ -33,7 +35,10 @@ const $=s=>document.querySelector(s),main=$('main'),dialog=$('dialog');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let comfort=readComfort(),extras=false;
 applyReading(comfort);
+const thread=companionMemory();
 const iconPaths={
+ home:'M3 10L12 3L21 10V21H15V14H9V21H3Z',
+ directory:'M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z',
  comfort:'M3 12a9 9 0 1 1 18 0 9 9 0 0 1-18 0M8 10l4 1 4-1M12 11v3m-2 3 2-3 2 3M11 7.5a1 1 0 1 0 2 0 1 1 0 1 0-2 0',
  companion:'M12 2c0 6-4 10-10 10 6 0 10 4 10 10 0-6 4-10 10-10-6 0-10-4-10-10M19 2v5m-2.5-2.5h5',
  atlas:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 3c-6 5-6 13 0 18 6-5 6-13 0-18M3 12h18',
@@ -59,7 +64,7 @@ const id=()=>crypto.randomUUID(),blank=()=>({...createSession(),id:id(),aspect:'
 let data={s:blank(),projects:[],pins:[],boards:[],days:{},taste:[],sky:{},defaults:'',local:false};
 let s=data.s,legacy=[],prior=null,filter='All',order=[0,9,3,2,1,5,7,8,4,11,6,10],showPins=false,search='',comparing=false,peer=null,frameImage,pan,inputs=[],saving,toastTimer,volatile=false,working=false,requestError='',readingOpen=false;
 const active=()=>s.versions.find(v=>v.id===s.active);
-const route=()=>({'folio-map':'folio-map',almanac:'almanac','year-in-art':'year',birthday:'birthday','birthday-atlas':'atlas',meaning:'meaning',start:'start',validation:'validation',evolution:'evolution',model:'model',train:'train',account:'account',atlas:'atlas',discover:'today',patterns:'signature',signature:'signature',today:'today',folio:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
+const route=()=>({home:'home','':'home','folio-map':'folio-map',almanac:'almanac','year-in-art':'year',birthday:'birthday','birthday-atlas':'atlas',meaning:'meaning',start:'start',validation:'validation',evolution:'evolution',model:'model',train:'train',account:'account',atlas:'atlas',discover:'today',patterns:'signature',signature:'signature',today:'today',folio:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
 const sync=()=>{data.s=s;clearTimeout(saving);if(!volatile)saving=setTimeout(flush,160)};
 async function flush(internal=false){
  clearTimeout(saving);saving=undefined;data.s=s;
@@ -98,14 +103,15 @@ function go(name){
 }
 function header(){
  const section=route();
+ const continued=thread.current(s,active(),data.link);
  const thumb=active()?.image||s.refs[0]?.image;
- const resume=section!=='studio'&&(thumb||s.draft||s.direction);
+ const resume=section!=='home'&&section!=='studio'&&(thumb||s.draft||s.direction);
  $('#canvas-context').innerHTML=resume?`<a href="#studio">${thumb?`<img alt="" src="${esc(thumb)}">`:icon('studio')}
   <span>Return to canvas · ${esc(s.title||'Unfinished brief')}</span><small>${s.refs.length} refs${active()?' · V'+(s.versions.indexOf(active())+1):''} →</small></a>`:'';
 
- document.title='INNERWORLD — '+({almanac:'Creative Almanac',year:'Your year in art',birthday:'Birthday calendar',meaning:'My visual language',start:'Visual choices',validation:'Creative Intelligence Validation Lab',evolution:'Model Evolution Studio',model:'Image models',train:'Train my model',account:'Artist account',atlas:'Artistic DNA Atlas',signature:'Signature',studio:'Studio',today:'Today',folio:'Folio','folio-map':'Folio map'}[section]);
- $('nav').innerHTML=['studio','signature','atlas','today','folio'].map((n,i)=>`<a href="#${n}" ${(section===n||n==='today'&&section==='almanac'||n==='folio'&&['year','folio-map'].includes(section)||n==='atlas'&&['account','train','model','evolution','validation','meaning'].includes(section))?'aria-current="page"':''}>${icon(n==='signature'?'mix':n)}${['Studio','Signature','Atlas','Today','Folio'][i]}</a>`).join('');
- $('#utilities').innerHTML=`<button class="cp-open" data-act="companion" aria-label="Open Creative Companion" title="Creative Companion">${icon('companion')}<span>Companion</span></button>`+ib('comfort','Studio comfort','comfort')+ib('settings','Preferences','prefs')+ib('profile','Your space','person','profile');
+ document.title='INNERWORLDS — '+({home:'Home',almanac:'Creative Almanac',year:'Your year in art',birthday:'Birthday calendar',meaning:'My visual language',start:'Visual choices',validation:'Creative Intelligence Validation Lab',evolution:'Model Evolution Studio',model:'Image models',train:'Train my model',account:'Artist account',atlas:'Artistic DNA Atlas',signature:'Signature',studio:'Studio',today:'Today',folio:'Folio','folio-map':'Folio map'}[section]);
+ $('nav').innerHTML=['home','studio','signature','atlas','today','folio'].map((n,i)=>`<a href="#${n}" ${(section===n||n==='today'&&section==='almanac'||n==='folio'&&['year','folio-map'].includes(section)||n==='atlas'&&['account','train','model','evolution','validation','meaning'].includes(section))?'aria-current="page"':''}>${icon(n==='signature'?'mix':n)}${['Home','Studio','Signature','Atlas','Today','Folio'][i]}</a>`).join('');
+ $('#utilities').innerHTML=`<button class="ih-tools" data-act="directory" aria-label="All tools" title="All tools">${icon('directory')}<span>All tools</span></button><button class="cp-open" data-act="companion" data-continued="${continued}" aria-label="${continued?'Resume Creative Companion':'Open Creative Companion'}" title="${continued?'Resume Creative Companion':'Creative Companion'}">${icon('companion')}<span>${continued?'Resume chat':'Companion'}</span></button>`+ib('comfort','Studio comfort','comfort')+ib('settings','Preferences','prefs')+ib('profile','Your space','person','profile');
 }
 const dots=colors=>`<span class="swatches">${colors.map(c=>`<i title="${esc(c)}" style="background:${/^#[a-f0-9]{6}$/i.test(c)?c:'#fff'}"></i>`).join('')}</span>`;
 const label=(n,txt,placeholder='',max=1600)=>`<label>${txt}<textarea data-field="${n}" maxlength="${max}" placeholder="${esc(placeholder)}">${esc(s[n])}</textarea></label>`;
@@ -465,7 +471,8 @@ function configure(next){
  if(changedFocus||next.simple!==comfort.simple)extras=false;
  comfort=next;applyReading(next);
  const saved=saveComfort(next);
- if(route()==='studio'&&active()&&next.focus&&source!=='canvas'){
+ if(route()==='home')render();
+ else if(route()==='studio'&&active()&&next.focus&&source!=='canvas'){
   source='canvas';render();
  }else layout();
  if(!saved)notice('Comfort settings apply in this tab only. Browser storage is unavailable.');
@@ -483,8 +490,9 @@ function addExperiment(text){
  previousDraft={session:s,version:s.active,field,text:s[field]};
  s[field]=next;lastIdea=null;requestError='';sync();go('studio');$('#prompt')?.focus();
 }
-let mapController;
+let mapController,homeController;
 function render(){
+ homeController?.abort();homeController=null;
  mapController?.abort();
  mapController=null;
  const openMap=()=>{
@@ -492,6 +500,13 @@ function render(){
   folioMap({root:main,data,legacy,art,esc,modal,dialog,journal:()=>data.days[localDay()]?.note||'',signal:mapController.signal}).catch(fail);
  };
  const props={root:main,data,manager,save:()=>{lastIdea=null;atlasOffset=0;return flush()}};
+ const home=()=>{
+  const session=s,link=data.link,date=localDay();
+  homeController=new AbortController();
+  homeView({...props,day:{date,...dailyContext(date)},comfort,esc,working,signal:homeController.signal,
+   valid:()=>route()==='home'&&session===s&&link===data.link,
+   apply:text=>{if(active())source='canvas';addExperiment(text)}});
+ };
  const canDraft=()=>!active()&&!working&&!s.draft&&!s.refs.length&&!s.direction&&!s.keep;
  const openVisual=()=>visualView({...props,canDraft,go:draft=>{
   if(!draft||!canDraft())return go('atlas');
@@ -503,7 +518,7 @@ function render(){
  const birthday=()=>calendarView({...props,apply:addExperiment,go});
  const almanac=()=>almanacView({...props,esc,apply:addExperiment,sync});
  const year=()=>yearView({...props,esc,sync});
- header();({'folio-map':openMap,studio,almanac,year,birthday,meaning,start:openVisual,validation:()=>validationView(props),evolution:()=>evolutionView(props),model:()=>imageModelView(props),account:()=>accountView(props),train:()=>trainerView(props),atlas:()=>atlasView(props),signature:signaturePage,today,folio}[route()])();
+ header();({home,'folio-map':openMap,studio,almanac,year,birthday,meaning,start:openVisual,validation:()=>validationView(props),evolution:()=>evolutionView(props),model:()=>imageModelView(props),account:()=>accountView(props),train:()=>trainerView(props),atlas:()=>atlasView(props),signature:signaturePage,today,folio}[route()])();
  layout();observeBrief();
  const bar=main.querySelector('.iw-ghost'),field=$('#prompt');
  if(!bar||!field)return;
@@ -518,11 +533,23 @@ function render(){
   lastIdea={key,text:''};bar.querySelectorAll('button')[1].click();
  }
 }
-function companion(){
+function companion(fromHome=false){
  if(working||document.querySelector('.cp-dialog[open]'))return;
  const session=s,v=active(),field=v?'change':'draft',atlas=data.atlas;
- const valid=()=>s===session&&active()===v&&data.atlas===atlas&&!working;
- openCompanion({data,session,version:v,valid,esc,
+ const link=data.link;
+ const valid=()=>s===session&&active()===v&&data.atlas===atlas&&data.link===link&&!working;
+ const input=fromHome?main.querySelector('#ih-input'):null;
+ const startingIdea=input?(input.value.trim()||input.placeholder):'';
+ const onLeave=()=>{
+  const button=$('.cp-open');
+  if(!button)return;
+  const resumed=thread.current(s,active(),data.link);
+  button.dataset.continued=String(resumed);
+  button.title=resumed?'Resume Creative Companion':'Creative Companion';
+  button.setAttribute('aria-label',resumed?'Resume Creative Companion':'Open Creative Companion');
+  button.querySelector('span').textContent=resumed?'Resume chat':'Companion';
+ };
+ openCompanion({data,session,version:v,valid,esc,thread,onLeave,startingIdea,locationInfo:destination(location.hash.slice(1)),
   remember:async quality=>{
    if(!valid())return false;
    const before=data.elements;
@@ -800,7 +827,8 @@ async function act(command,force=false){
  case 'close':dialog.close();return;
  case 'reset':reset();go('studio');return;
  case 'start':go('studio');return;
- case 'companion':return companion();
+ case 'directory':return directory(modal,esc);
+ case 'companion':return companion(key==='idea');
  case 'day':go('today');return;
  case 'rememberDetail':{
   const choice=v.reviewDetails.splice(+key,1)[0];if(choice)data.elements=learn(data.elements,[choice]);lastIdea=null;break}
@@ -948,6 +976,9 @@ document.addEventListener('keydown',e=>{
   !document.querySelector('dialog[open]')&&!e.target.closest('input,textarea,select,[contenteditable]')){
   e.preventDefault();act('wsFocus').catch(fail);return;
  }
+ if(!comfort.keys&&e.key==='/'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.repeat&&!document.querySelector('dialog[open]')&&!e.target.closest('input,textarea,select,[contenteditable]')){
+  e.preventDefault();act('directory').catch(fail);return;
+ }
  if(!comfort.keys&&e.key.toLowerCase()==='t'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.repeat&&!document.querySelector('dialog[open]')&&!e.target.closest('input,textarea,select,[contenteditable]')){
   const key=e.target.closest('.tile')?.querySelector('.prompt-key')||$('.tile:hover .prompt-key')||$('.panel .prompt-key');
   if(key){e.preventDefault();key.click();return}
@@ -1036,24 +1067,25 @@ window.addEventListener('hashchange',()=>{$('.mb-panel')?.close();$('.comfort-pa
  if(location.hash==='#membership'){history.replaceState(null,'','#studio');membershipView()}
  if(location.hash==='#comfort'){history.replaceState(null,'','#studio');comfortPanel()}
  if(location.hash==='#companion'){history.replaceState(null,'','#studio');companion()}});
-window.addEventListener('pagehide',()=>{if(!volatile)flush()});
+window.addEventListener('pagehide',()=>{thread.clear();if(!volatile)flush()});
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){if(!volatile)flush();return}
  // Discovery is a live exploration. Only refresh date-dependent Today on return.
- const day=main.querySelector('[data-al-current]')?.dataset.alCurrent;
+ const day=main.querySelector('[data-al-current]')?.dataset.alCurrent||main.querySelector('.iw-home')?.dataset.day;
  if((route()==='today'&&location.hash!=='#discover')||(day&&day!==localDay()))render();
 });
 async function start(){
  membershipContext(()=>data.link?.code||null);
  try{const stored=await disk.load();if(stored){Object.assign(data,stored);s=data.s}
- else if(!location.hash)history.replaceState(null,'','#start');}catch{volatile=true;warning()}
+ if(!location.hash)history.replaceState(null,'','#home');}catch{volatile=true;warning()}
  if(active())source='canvas';
  manager=accountManager({data,persist:()=>flush(true),
   empty:()=>!data.projects.length&&!data.pins.length&&!data.boards.length&&!data.taste.length&&!data.defaults&&
    !data.elements?.length&&!data.validation?.length&&!data.language?.length&&!data.variations&&!data.signature&&!data.vocabulary?.length&&
    JSON.stringify({...blank(),id:s.id,reflection:s.reflection})===JSON.stringify(s),
-  canInstall:()=>!working&&!main.querySelector('.ml[data-editing="true"],.vl[data-editing="true"]')&&!document.querySelector('dialog[open]')&&!document.activeElement.closest('textarea,input,select'),
+  canInstall:()=>!working&&!main.querySelector('.ml[data-editing="true"],.vl[data-editing="true"],.iw-home[data-editing="true"]')&&!document.querySelector('dialog[open]')&&!document.activeElement.closest('textarea,input,select'),
   installed:leaving=>{
+   thread.clear();
    s=data.s;source=active()?'canvas':'explore';previousDraft=null;lastIdea=null;
    comparing=false;peer=null;inputs=[];frameImage=null;requestError='';readingOpen=false;
    if(leaving){dialog.close();dialog.replaceChildren()}
@@ -1072,7 +1104,7 @@ async function start(){
    return;
   }
   if(['train','atlas','account'].includes(route())||(!working&&!dialog.open&&!document.querySelector('dialog[open]')&&
-   !document.activeElement.closest('textarea,input,select')&&['studio','today'].includes(route())&&location.hash!=='#discover'))render();
+   !document.activeElement.closest('textarea,input,select')&&['studio','today','home'].includes(route())&&location.hash!=='#discover'))render();
  }});
  render();manager.check();
  if(location.hash==='#membership'){history.replaceState(null,'','#studio');membershipView()}
