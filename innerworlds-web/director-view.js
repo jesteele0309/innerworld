@@ -24,7 +24,7 @@ export function directorView({root,data,day,esc,signal,valid,request,apply,commi
  let at=0,round=0,token=0,local=null,preview=null,loading=false,job;
  const original=v?s.change:s.draft;
  const action=v?'edit':'generate';
- page.innerHTML=`<div class="dna-title"><a href="#studio">← Studio</a><a href="#atlas">Artistic DNA Atlas →</a></div>
+ page.innerHTML=`<div class="dna-title"><a href="#studio">← Studio</a><a href="#calibration">Your standard →</a><a href="#atlas">Artistic DNA Atlas →</a></div>
   <div class="adr-heading"><div><small>${v?'Refine a version':'Build a brief'}</small><h1>Art Director</h1></div>
   <p>Choose what to carry forward from each image. Review your direction in Studio before generating. Leaving this page discards unapplied changes.</p></div>
   <div class="adr-layout">

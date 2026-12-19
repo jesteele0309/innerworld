@@ -30,7 +30,7 @@ export function validationView({root,data,manager,save}){
  const $=query=>view.querySelector(query);
  const here=()=>view.isConnected&&location.hash==='#validation';
  const blocked=()=>manager.busy||manager.conflict||manager.collision;
- const nav=`<div class="dna-title"><a href="#atlas">← Artistic DNA Atlas</a><a href="#evolution">Model Evolution Studio →</a></div>`;
+ const nav=`<div class="dna-title"><a href="#atlas">← Artistic DNA Atlas</a><a href="#calibration">Your standard →</a><a href="#evolution">Model Evolution Studio →</a></div>`;
  const message=s=>{if(here())$('#vl-status').textContent=s};
  const focus=()=>{const el=$('h1');el.tabIndex=-1;el.focus({preventScroll:true});view.scrollIntoView()};
  let busy=false;
@@ -236,7 +236,7 @@ export function validationView({root,data,manager,save}){
    $('.vl-panel').innerHTML=(metadata?
     `<small>${modelLabel(row)} · Seed ${row.seed}</small><p>${saved?'Scorecard saved.':'Could not save to this device. Scores are in this tab only.'} ${change(row,older)}</p>${results(row)}
      <p>A single pair can’t establish consistency. Repeat with new seeds before retraining.</p>
-     <a href="#model">Review the training collection →</a>`:
+     <a href="#calibration">Use these ratings in Your standard →</a><br><a href="#model">Review the training collection →</a>`:
     `<p>These examples are existing artworks. Your choice was ${choice}. No models were tested and nothing was saved.</p>
      <h2>How you rated them</h2><p>A · ${score(ratings[0])}/100 &nbsp; B · ${score(ratings[1])}/100</p>`)+
     `<p>Palette, light and edge descriptions come from a small local image sample. Only your ratings count toward scores.</p>
