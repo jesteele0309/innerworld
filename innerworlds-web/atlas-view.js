@@ -67,7 +67,8 @@ export function atlasView({root,data,save}){
   const isExample=images.every(item=>item.label==='Studio example');
   root.innerHTML=`<section class="dna">
    <div class="dna-title"><h1 tabindex="-1">Artistic DNA Atlas</h1>
-    <div class="row wrap"><a href="#signature">Signature</a><a href="#meaning">My visual language →</a><a href="#model">Train on my artwork →</a><a href="#train">Train my model →</a><a href="#account">Artist account</a><a href="#patterns">My patterns ↗</a></div></div>
+    <button type="button" class="iw-reveal" aria-expanded="false" aria-controls="dna-routes">Signature and model tools</button>
+    <div class="row wrap" id="dna-routes"><a href="#signature">Signature</a><a href="#meaning">My visual language →</a><a href="#model">Train on my artwork →</a><a href="#train">Train my model →</a><a href="#account">Artist account</a><a href="#patterns">My patterns ↗</a></div></div>
    <div class="dna-main"><div class="dna-plate">
     <div class="dna-caption"><small>${isExample?'Studio examples':'Your visual portrait'}</small><small>${visual.length?visual.length+' visual · ':''}${chosen.length} / ${maxCues} extra</small></div>
     ${quad(images,chosen)}

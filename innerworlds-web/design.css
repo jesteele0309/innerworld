@@ -238,3 +238,34 @@ main :is(.dna,.vs,.al,.signature,.bc,.adr,.cq) :where(textarea,input[type=text])
 @media(prefers-reduced-motion:reduce){
  :root *,:root *::before,:root *::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
 }
+
+/* Comfort changes never rebuild a study just to fold secondary links. */
+.iw-quiet{background:var(--mount);padding:14px;margin-bottom:20px}
+.iw-quiet button{background:var(--sheet);border-color:var(--rule)}
+.iw-quiet #quiet-hint{margin-top:8px}
+.iw-reveal{display:none}
+.iw-simple .iw-reveal{display:flex;min-height:44px;gap:10px;text-align:left;color:var(--accent);text-decoration:underline}
+.iw-simple .iw-reveal::before{content:'+';font-size:1.3rem}
+.iw-simple .iw-reveal[aria-expanded=true]::before{content:'−'}
+.iw-simple .iw-reveal[aria-expanded=false]+*{display:none}
+.iw-simple .iw-empty .iw-samples,.iw-simple .ih-links img{display:none}
+.iw-simple .iw-empty{grid-template-columns:minmax(0,1fr)}
+.iw-simple .ih-links{grid-template-columns:minmax(0,1fr)}
+.iw-simple .ih-links a{padding-block:12px}
+@media(max-width:710px){
+ .ih-plate .ih-mat .iw-enlarge img{max-height:clamp(169px,30dvh,310px)}
+ .ih-plate figcaption{margin-top:8px}
+ .ih-spread{gap:8px}
+ #ih-input{min-height:76px}
+ .ih-work h1{margin-bottom:6px}
+ .ih-pad>label{margin-bottom:3px}
+ .ih-pad #ih-origin{font-size:.73rem}
+ .ih-pad .ih-actions{justify-content:space-between}
+ .ih-pad .ih-actions button{min-height:44px}
+ .ih-pad .ih-actions{column-gap:9px}
+ .iw-home .ih-date{padding-block:8px}
+ .iw-home:has(#ih-resume) .ih-work{display:contents}
+ .iw-home:has(#ih-resume) .ih-work h1,.ih-resume{order:-1}
+ .iw-home:has(#ih-resume) .ih-work h1{margin:7px 0 0}
+ .ih-resume{border-top:0;padding:0 0 12px}
+}

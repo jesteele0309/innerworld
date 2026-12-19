@@ -279,7 +279,7 @@ function studio(){
  ${focusButton()}</div>
  <h1>Create a <em>study.</em></h1>
  <button class="iw-browse" data-act="jumpLibrary"><span>${[0,1,5].map(i=>`<img src="${art[i].image}" alt="">`).join('')}</span>Browse references ↓</button>
- <a class="vs-entry" href="#start">${data.atlas?.visual?.length?'Revisit visual choices':'Start with images'} →</a>${composer()}
+ <a class="vs-entry" href="#start">${data.atlas?.visual?.length?'Revisit visual choices':'Build a brief from images'} →</a>${composer()}
  </aside></div>${mobileReturn()}</div>`;
  library();
 }
@@ -378,14 +378,15 @@ function today(){
  }
  main.innerHTML=`<div class="workgrid daily bd-daily"><div>
  <figure><button data-act="viewPlate" class="iw-enlarge" aria-label="View artwork full screen"><img src="${a.image}" alt="${esc(a.desc)}"><span aria-hidden="true">⤢</span></button><figcaption>${esc(a.title)} · ${a.type}</figcaption></figure>
- <a class="primary bd-explore" href="#discover">Explore by feeling →</a>
+ <a class="bd-explore" href="#discover">Explore by feeling →</a>
  </div><section class="panel"><span class="meta">${new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</span>
  <h1>Inner weather</h1><div class="row between wrap"><select aria-label="Theme for today" id="theme">${options(['Daily pick',...art.map(a=>a.theme)],entry.theme||'Daily pick')}</select>${btn('sky',chart?chart.sun.name+' Sun':'Add a birth chart','today','plain')}</div>
  <p class="line">${a.line}</p><label>${a.question}<textarea id="journal" maxlength="4000" placeholder="Write privately…">${esc(entry.note)}</textarea></label>
  <div class="row wrap">${promptKey(a.i,a.title)}${btn('paintday','Make from today','studio','primary')}${btn('saveDay','Save in Folio','save')}</div>
  <p class="hint">Your words stay here. Only the visual theme and image move into the studio.</p>
  <details><summary>Why this?</summary><p>${esc(reasons.join(' '))} ${a.desc}. Journal and chart data stay out of AI requests.</p></details>
- <div class="iw-further"><h2>Daily practice</h2>
+ <button class="iw-reveal" aria-expanded="false" aria-controls="daily-tools">Almanac and birthday tools</button>
+ <div class="iw-further" id="daily-tools"><h2>Daily practice</h2>
  <a class="al-link" href="#almanac"><span>Creative Almanac</span><span aria-hidden="true">→</span></a>
  <a class="bc-link" href="#birthday">Explore the 366-day calendar →</a>
  ${profile?portrait(profile,chart,sky,anniversary,a,practice):chart&&sky?`<p>${esc(skyRelation(sky,chart))}</p>${btn('sky','Explore birthday curation')}`:'<p class="hint">Add a birthday for a creative portrait and daily art picks, or explore without one.</p>'}
@@ -396,7 +397,7 @@ function today(){
 }
 function folio(){
  const saved=data.projects.map(p=>({p,v:p.versions.find(v=>v.id===p.active)}));
- const card=(img,title,action,detail,remove='',echo='')=>`<article><button class="card" data-act="${esc(action)}">${img?`<img src="${img}" alt="">`:''}<strong>${esc(title)}</strong><span>${esc(detail)}</span></button>${echo?btn(echo,'Find visual echoes','compare'):''}${remove?btn(remove,'Remove','','plain'):''}</article>`;
+ const card=(img,title,action,detail,remove='',echo='')=>`<article><button class="card" data-act="${esc(action)}">${img?`<img src="${esc(img)}" loading="lazy" alt="">`:''}<strong>${esc(title)}</strong><span>${esc(detail)}</span></button>${echo?btn(echo,'Find visual echoes','compare'):''}${remove?btn(remove,'Remove','','plain'):''}</article>`;
  const entries=Object.entries(data.days).filter(([,e])=>e.note||e.saved).sort(([a],[b])=>b.localeCompare(a));
  const artworks=saved.filter(x=>x.v),total=artworks.length+legacy.length;
  const view=location.hash==='#journal'?'journal':location.hash==='#bookmarks'?'bookmarks':'folio';
@@ -425,7 +426,8 @@ function folio(){
   </div>
   <div class="iw-collection">${collection()}</div>
   <p class="iw-found" role="status"></p>
-  <div class="iw-related">
+  <button class="iw-reveal" aria-expanded="false" aria-controls="folio-tools">Map, year and moodboards</button>
+  <div class="iw-related" id="folio-tools">
    <a href="#folio-map">Explore Folio map</a><a href="#year-in-art">Your year in art →</a>
    <a href="#canvas">Living Canvas & Ateliers →</a>${btn('boards','Moodboards','folio')}
   </div>
@@ -438,7 +440,8 @@ function folio(){
   const terms=search.value.trim().toLowerCase().split(/\s+/);
   let n=0;
   for(const article of main.querySelectorAll('.iw-collection article')){
-   const text=(article.querySelector('.card')?.textContent||art[article.dataset.study]?.desc+' '+art[article.dataset.study]?.title).toLowerCase();
+   const sample=art[article.dataset.study];
+   const text=(sample?[sample.desc,sample.title,sample.type,sample.theme]:[...article.querySelectorAll('.card strong,.card span')].map(el=>el.textContent)).join(' ').toLowerCase();
    article.hidden=!terms.every(word=>text.includes(word));
    if(!article.hidden)n++;
   }
@@ -1132,7 +1135,12 @@ async function act(command,force=false){
  sync();render();
 }
 function fail(e){if(e.name==='AbortError')return;if(dialog.open)dialog.close();notice(e.message||'Unable to complete this action.');render()}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)act(b.dataset.act).catch(fail)});
+document.addEventListener('click',e=>{
+ const reveal=e.target.closest('.iw-reveal');
+ if(reveal){reveal.setAttribute('aria-expanded',String(reveal.getAttribute('aria-expanded')!=='true'));return}
+ const b=e.target.closest('[data-act]');
+ if(b)act(b.dataset.act).catch(fail);
+});
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!e.defaultPrevented&&comfort.focus&&route()==='studio'&&!working&&
   !document.querySelector('dialog[open]')&&!e.target.closest('input,textarea,select,[contenteditable]')){

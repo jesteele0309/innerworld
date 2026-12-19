@@ -21,7 +21,8 @@ export function homeView({root,data,day,comfort,esc,apply,valid,signal,working})
  const home=document.createElement('section');
  home.className='iw-home';home.dataset.day=day.date;root.replaceChildren(home);
  const q=sel=>home.querySelector(sel);
- const entry=(hash,title,description)=>`<a href="#${hash}"><img loading="lazy" src="${art[({today:day.pick.i,discover:3,atlas:5,start:5,meaning:0,signature:0,'folio-map':1,almanac:4})[hash]].image}" alt=""><span>${title}<small>${esc(description)}</small></span><span aria-hidden="true">↗</span></a>`;
+ const plates={today:day.pick.i,discover:3,atlas:5,start:5,meaning:0,signature:0,'folio-map':1,almanac:4};
+ const entry=(hash,title,description)=>`<a href="#${hash}"><img loading="lazy" src="${art[plates[hash]].image}" alt=""><span>${title}<small>${esc(description)}</small></span><span aria-hidden="true">↗</span></a>`;
  const practice=`<div class="ih-links">
   ${entry('today','Today',day.pick.title+' · '+day.pick.theme)}
   ${entry('discover','Explore by feeling','Choose the emotion that draws you in')}
@@ -45,7 +46,7 @@ export function homeView({root,data,day,comfort,esc,apply,valid,signal,working})
      ${directions.map((label,i)=>`<button type="button" data-ih-mode="${i}">${label}</button>`).join('')}
     </div>
     <div class="ih-pad"><label for="ih-input">${ongoing?'A possible next step':'Your idea or a suggestion'}</label>
-     <textarea id="ih-input" maxlength="${version?800:1650}" rows="4" aria-describedby="ih-help"></textarea>
+     <textarea id="ih-input" maxlength="${version?800:1650}" rows="2" aria-describedby="ih-help"></textarea>
      <div class="ih-actions">
       <button id="ih-use">Use suggestion</button><button id="ih-next">Another idea ↻</button>
       <button id="ih-clear" hidden>Clear</button><span id="ih-origin"></span>
@@ -66,7 +67,7 @@ export function homeView({root,data,day,comfort,esc,apply,valid,signal,working})
      <button id="ih-request" class="soft">Request ideas · 1 credit</button></details>
    </section>
   </div>
-  <a ${quiet?'hidden':''} class="ih-canvas" href="#canvas"><img src="${art[5].image}" alt=""><span><small>Living Canvas</small>Explore a study by hand</span><span aria-hidden="true">↗</span></a>
+  <a ${quiet?'hidden':''} class="ih-canvas" href="#canvas"><img src="${art[5].image}" alt=""><span><small>Living Canvas</small>Experiment with light and texture</span><span aria-hidden="true">↗</span></a>
   ${quiet?`<details class="ih-more"><summary>Explore your practice</summary>${practice}</details>`:`<section class="ih-more"><h2>Explore your practice</h2>${practice}</section>`}
   ${recent.length&&!quiet?`<section class="ih-more"><div class="row between"><h2>From your Folio</h2><a href="#folio">View all →</a></div>
    <div class="ih-recent">${recent.map(p=>`<button data-act="open:${esc(p.id)}"><img alt="" loading="lazy" src="${esc(projectImage(p))}"><span>${esc(p.title||'Untitled study')} ↗</span></button>`).join('')}</div></section>`:''}`;
@@ -76,7 +77,7 @@ export function homeView({root,data,day,comfort,esc,apply,valid,signal,working})
  const suggestion=()=>ideas[index]||model.idea;
  const fit=()=>{
   field.style.height='auto';
-  field.style.height=Math.min(238,Math.max(108,field.scrollHeight+5))+'px';
+  field.style.height=Math.min(238,Math.max(76,field.scrollHeight+5))+'px';
  };
  function update(){
   const typing=!!field.value;
