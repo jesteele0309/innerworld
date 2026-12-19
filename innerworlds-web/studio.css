@@ -137,3 +137,12 @@ label:not(.find) select{padding-right:36px}textarea{resize:vertical}label textar
 @media(max-width:355px){.actions .row{gap:0}.actions .soft svg{display:none}.actions .soft{padding:0 6px}.panel .actions{flex-wrap:wrap}.worktop .row .icon{display:none}.intro .quick{justify-content:center}.filter select{max-width:66px}.archive .primary{padding:0 10px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{body:has(#print)>:not(#print){display:none!important}#print{display:block}#print figure{break-before:page}#print img{max-width:100%;max-height:85vh;display:block;margin:auto}}
+
+.echo-view {display:grid;gap:1rem}
+.echo-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:1rem}
+.echo-grid figure {margin:0;min-width:0}
+.echo-grid img {display:block;width:100%;height:clamp(9rem,24vw,19rem);object-fit:contain;background:var(--paper)}
+.echo-grid figcaption {display:grid;gap:.25rem;padding-block:.6rem;overflow-wrap:anywhere}
+.echo-grid figcaption p {margin:0}
+.echo-view details label {display:grid;gap:.5rem;margin-top:.7rem}
+@media (max-width:600px) {.echo-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}}
