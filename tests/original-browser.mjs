@@ -68,10 +68,6 @@ export async function checkOriginal(browser,port,width){
   assert.equal(await page.getAttribute('#og-actions a','href'),basePNG);
   await page.locator('#dt-mix').press('ArrowLeft');
   assert.ok(await page.isHidden('#dt-save a'));
-  if(process.env.GITHUB_EVENT_NAME==='pull_request'&&width!==320){
-   const shot=await page.locator('#dt').screenshot({type:'jpeg',quality:55});
-   for(const part of shot.toString('base64').match(/.{1,4000}/g))console.log('iw-detail-'+width+' '+part);
-  }
   await page.locator('#dt-x').press('ArrowRight');
   assert.ok(await page.isHidden('#dt-save'));
   assert.ok(!await page.isChecked('#dt-ready'));
