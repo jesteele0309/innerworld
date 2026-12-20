@@ -121,7 +121,10 @@ export async function checkOriginal(browser,port,width){
   assert.equal(await page.getAttribute('#og-actions a','href'),basePNG);
   await page.click('#sf-clear');
   assert.equal(await page.locator('#sf-ref').getAttribute('src'),null);
-  assert.equal(await page.isHidden('#sf-proof'),true);
+  assert.ok(await page.isHidden('#sf-mode'));
+  assert.ok(await page.isHidden('#sf-amount'));
+  assert.ok(await page.isVisible('#sf-lock summary'));
+  assert.ok(await page.isVisible('#dt summary'));
   assert.equal(jobs.length,2);
   if(width===320){
    await page.setInputFiles('#sf-file',{...fixture,buffer:Buffer.from(ref,'base64')});
@@ -132,6 +135,10 @@ export async function checkOriginal(browser,port,width){
    assert.ok(await page.isHidden('#og-repeat'));
    await page.check('#sf-clean');
    await page.click('#sf-clear');
+   await page.setInputFiles('#sf-draft',fixture);
+   await page.locator('#sf-note').filter({hasText:'Draft ready'}).waitFor();
+   assert.ok(await page.isHidden('#sf-mode'));
+   assert.ok(await page.isVisible('#dt summary'));
    assert.equal(jobs.length,2);
   }
   assert.deepEqual(errors,[]);
