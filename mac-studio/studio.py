@@ -10,6 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from portrait import SIZE, preview
 from render import generate, validate
 
 HERE = Path(__file__).resolve().parent
@@ -18,6 +19,8 @@ HOST = '127.0.0.1'
 PORT = 17861
 LIVE = 'https://innerworlds-rust.vercel.app'
 ENDPOINT = '/api/local-original'
+FACE = '/api/local-face'
+BINARY = 'application/octet-stream'
 MIME = dict(html='text/html', css='text/css', js='text/javascript',
             webp='image/webp', svg='image/svg+xml')
 
@@ -47,7 +50,7 @@ class Studio(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def allowed(self):
-        return (self.headers.get('Host') == self.server.host and self.path == ENDPOINT
+        return (self.headers.get('Host') == self.server.host and self.path in (ENDPOINT, FACE)
                 and self.headers.get('Origin') in (LIVE, 'http://' + self.server.host))
 
     def do_OPTIONS(self):
@@ -73,28 +76,37 @@ class Studio(BaseHTTPRequestHandler):
         if not self.allowed() or not secrets.compare_digest(
                 self.headers.get('X-IW-Pair', '').encode(), self.server.key.encode()):
             return self.reply(403)
-        if self.headers.get('Content-Type') != 'application/json':
+        if self.headers.get('Transfer-Encoding') or len(self.headers.get_all('Content-Length', [])) != 1:
+            return self.reply(400)
+        media = 'application/json' if self.path == ENDPOINT else BINARY
+        if self.headers.get('Content-Type') != media:
             return self.reply(415)
         try:
             size = int(self.headers.get('Content-Length', '0'))
-            if not 0 < size <= 8192:
+            if not (size == SIZE if self.path == FACE else 0 < size <= 8192):
                 return self.reply(413)
             body = self.rfile.read(size)
-            job = json.loads(body)
-            validate(job)
+            if len(body) != size:
+                return self.reply(400)
+            if self.path != FACE:
+                job = json.loads(body)
+                validate(job)
         except (ValueError, TypeError, RecursionError):
             return self.reply(400)
         if not self.server.busy.acquire(blocking=False):
             return self.reply(409)
         try:
-            image = generate(job, quick=self.server.quick)
+            if self.path == FACE:
+                image = preview(body)
+            else:
+                image = generate(job, quick=self.server.quick)
         except (ValueError, OSError, subprocess.SubprocessError):
             image = None
         finally:
             self.server.busy.release()
         if image is None:
             return self.reply(503)
-        self.reply(200, image, 'image/png')
+        self.reply(200, image, BINARY if self.path == FACE else 'image/png')
 
 
 def make_server(port=PORT, quick=False):

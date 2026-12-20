@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from pathlib import Path
 from render import generate
+from portrait import SIZE
 from studio import HOST, LIVE, ENDPOINT, make_server
 
 
@@ -25,11 +26,33 @@ class StudioTests(unittest.TestCase):
         headers = {'Content-Type': 'application/json', 'Origin': LIVE, 'X-IW-Pair': self.server.key}
         headers.update(kwargs.get('headers', {}))
         body = kwargs.get('body', dict(seed=0, shape='portrait', prompt='Horse in profile'))
-        conn.request(method, path, json.dumps(body), headers)
+        conn.request(method, path, body if isinstance(body, bytes) else json.dumps(body), headers)
         res = conn.getresponse()
         data = res.read()
         conn.close()
         return res.status, res.headers, data
+
+    @patch('studio.generate')
+    @patch('studio.preview')
+    def test_detail_pairing_size_lock_and_failure(self, preview, generate):
+        headers = {'Content-Type': 'application/octet-stream'}
+        raw = bytes(SIZE)
+        path = '/api/local-face'
+        def send(data=raw, **kwargs):
+            return self.request(path=path, headers={**headers, **kwargs}, body=data)
+        self.assertEqual(send(b'x', Origin='null')[0], 403)
+        self.assertEqual(send(b'x', **{'X-IW-Pair': 'bad'})[0], 403)
+        self.assertEqual(send(b'x')[0], 413)
+        self.assertEqual(send(b'x', **{'Content-Length': str(SIZE+1)})[0], 413)
+        self.assertEqual(send(b'x', **{'Content-Type': 'image/png'})[0], 415)
+        with self.server.busy:
+            self.assertEqual(send()[0], 409)
+        preview.assert_not_called()
+        generate.assert_not_called()
+        preview.side_effect = OSError('private')
+        res = send()
+        self.assertEqual((res[0], res[2]), (503, b''))
+        self.assertFalse(self.server.busy.locked())
 
     def test_session(self):
         path = '/api/local-session'

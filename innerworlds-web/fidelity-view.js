@@ -17,26 +17,26 @@ export const studyPanel=`<details class="sf">
   <div class="og-ideas"><button type="button" id="sf-apply">Apply to description</button>
    <button type="button" id="sf-undo" hidden>Undo direction</button></div>
  </div>
- <label>Or try color on an existing PNG<input type="file" id="sf-draft" accept="image/png"></label>
- <p id="sf-note" role="status"></p>
-</details>`;
+</details>
+ <label>Or inspect an existing PNG<input type="file" id="sf-draft" accept="image/png"></label>
+ <p id="sf-note" role="status"></p>`;
 
 export const colorPanel=`<div id="sf-proof" class="sf" hidden>
- <label>Color treatment<select id="sf-mode"><option value="all">Borrow color & light</option><option value="one">Replace one color</option></select></label>
+ <div data-color><label>Color treatment<select id="sf-mode"><option value="all">Borrow color & light</option><option value="one">Replace one color</option></select></label>
  <div id="sf-colors" hidden>
   <fieldset><legend>From this study</legend><div class="sf-options" id="sf-from"></div></fieldset>
   <fieldset><legend>From the reference</legend><div class="sf-options" id="sf-to"></div></fieldset>
   <p>Similar colors anywhere in the image may change. Check the edges before keeping it.</p>
  </div>
- <details id="sf-lock"><summary>Protect part of this image</summary>
+ </div><details id="sf-lock"><summary>Protect part of this image</summary>
  <div class="sf-mask"><img alt="Mark protected areas on this draft"><div class="adr-layer"></div></div>
  <div id="adr-area"></div></details>
- <label for="sf-amount">Influence · <output id="sf-value">0%</output></label>
+ <div data-color><label for="sf-amount">Influence · <output id="sf-value">0%</output></label>
  <input type="range" min="0" max="100" step="5" value="0" id="sf-amount">
  <label class="sf-clean"><input type="checkbox" id="sf-clean"> Soften isolated speckles</label>
  <p>Reversible preview. Reset to see the untouched image.</p>
  <div class="og-ideas"><button type="button" id="sf-reset">Reset color</button>
- <button type="button" id="sf-review" hidden>Blind review</button></div>
+ <button type="button" id="sf-review" hidden>Blind review</button></div></div>
  <p id="sf-pair" role="status"></p>
 </div>`;
 
@@ -48,7 +48,7 @@ function canvasFor(im,small=false){
  return {canvas,g,frame:g.getImageData(0,0,canvas.width,canvas.height)};
 }
 
-export function fidelityView({pane,valid,edited,signal,importDraft}){
+export function fidelityView({pane,valid,edited,signal,importDraft,refreshDetail}){
  const q=s=>pane.querySelector(s);
  const words=q('#og-prompt'),amount=q('#sf-amount'),note=q('#sf-note'),file=q('#sf-file');
  const pair=q('#sf-pair'),review=q('#sf-review'),undo=q('#sf-undo');
@@ -67,7 +67,9 @@ export function fidelityView({pane,valid,edited,signal,importDraft}){
   }
  }
  function show(){
-  q('#sf-proof').hidden=!original||!ref;
+  q('#sf-proof').hidden=!original;
+  for(const group of pane.querySelectorAll('[data-color]'))group.hidden=!ref;
+  refreshDetail(null);
   if(!original)return;
   const {canvas,g,frame}=source;
   const value=ref?Number(amount.value):0;
@@ -97,6 +99,7 @@ export function fidelityView({pane,valid,edited,signal,importDraft}){
   }
   rendered={...original,image,amount:value,cleaned:clean.checked,area};
   q('#og-image').src=image;
+  refreshDetail(rendered);
   const download=q('#og-actions a');
   download.href=image;download.download='INNERWORLDS-'+(original.job.seed??'import')+(adjusted?'-proof':'')+'.png';
   q('#sf-value').textContent=value+'%';
@@ -176,7 +179,7 @@ export function fidelityView({pane,valid,edited,signal,importDraft}){
  q('#sf-draft').onchange=async event=>{
   const input=event.target,draft=input.files[0];input.value='';
   if(!draft)return;
-  if(!ref||loading){note.textContent='Choose a reference first.';return}
+  if(loading){note.textContent='Finish reading the current image first.';return}
   if(original&&!confirm('Replace the current preview? Download it first if you want to keep it.'))return;
   const current=++revision;loading=true;
   try{
@@ -191,7 +194,7 @@ export function fidelityView({pane,valid,edited,signal,importDraft}){
    const image=canvasFor(im).canvas.toDataURL('image/png');
    const shape=im.width===im.height?'square':im.width>im.height?'landscape':'portrait';
    importDraft({image,imported:true,job:{prompt:'Imported study',shape},keep:''},im);
-   note.textContent='Draft ready. Try a color treatment below the preview.';
+   note.textContent='Draft ready. Inspect a detail below the image.';
    q('.og-proof').scrollIntoView({block:'start'});
   }catch{if(valid()&&current===revision)note.textContent='Use a PNG draft up to 1536 pixels per side and 12 MB.'}
   finally{if(current===revision)loading=false}

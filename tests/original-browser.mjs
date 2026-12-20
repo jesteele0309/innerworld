@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 export async function checkOriginal(browser,port,width){
  const page=await browser.newPage({viewport:{width,height:884},reducedMotion:'reduce'});
  page.setDefaultTimeout(8000);
- const errors=[],jobs=[],base='http://127.0.0.1:'+port;
+ const errors=[],jobs=[],crops=[],base='http://127.0.0.1:'+port;
  page.on('pageerror',e=>errors.push(e.message));
  let png;
  await page.route('**/*',route=>{
@@ -14,6 +14,12 @@ export async function checkOriginal(browser,port,width){
    if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
    jobs.push([req.headers()['x-iw-pair'],req.postDataJSON()]);
    return route.fulfill({status:jobs.length===1?403:200,headers,contentType:'image/png',body:png});
+  }
+  if(req.url()==='http://127.0.0.1:17861/api/local-face'){
+   const headers={'access-control-allow-origin':base,'access-control-allow-headers':'content-type,x-iw-pair','access-control-allow-methods':'POST'};
+   if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+   crops.push([req.headers()['x-iw-pair'],req.headers()['content-type'],req.postDataBuffer().length]);
+   return route.fulfill({status:crops.length===1?503:200,headers,contentType:'application/octet-stream',body:Buffer.alloc(512*512*3,188)});
   }
   errors.push(url.pathname);return route.abort();
  });
@@ -43,6 +49,33 @@ export async function checkOriginal(browser,port,width){
   assert.ok((await page.getAttribute('#og-actions a','href')).startsWith('data:image/png'));
   await fit();
   const basePNG=await page.getAttribute('#og-actions a','href');
+  await page.click('#dt summary');
+  await page.waitForFunction(()=>document.querySelector('#dt-before').width===77);
+  await page.click('#dt-run');
+  await page.getByText(/Check that both eyes/).waitFor();
+  assert.equal(crops.length,0);
+  await page.check('#dt-ready');
+  await page.click('#dt-run');
+  await page.getByText(/Preview unavailable/).waitFor();
+  await page.click('#dt-run');
+  await page.waitForSelector('#dt-accept:enabled');
+  assert.deepEqual(crops,[1,2].map(()=>['test-only','application/octet-stream',786432]));
+  await fit();
+  assert.ok(await page.isHidden('#dt-save a'));
+  await page.check('#dt-accept');
+  assert.ok(await page.isVisible('#dt-save a'));
+  assert.notEqual(await page.getAttribute('#dt-save a','href'),basePNG);
+  assert.equal(await page.getAttribute('#og-actions a','href'),basePNG);
+  await page.locator('#dt-mix').press('ArrowLeft');
+  assert.ok(await page.isHidden('#dt-save a'));
+  if(process.env.GITHUB_EVENT_NAME==='pull_request'&&width!==320){
+   const shot=await page.locator('#dt').screenshot({type:'jpeg',quality:55});
+   for(const part of shot.toString('base64').match(/.{1,4000}/g))console.log('iw-detail-'+width+' '+part);
+  }
+  await page.locator('#dt-x').press('ArrowRight');
+  assert.ok(await page.isHidden('#dt-save'));
+  assert.ok(!await page.isChecked('#dt-ready'));
+  await page.click('#dt summary');
   await page.click('details.sf summary');
   const fixture={name:'test.png',mimeType:'image/png',buffer:png};
   const ref=await page.evaluate(()=>{

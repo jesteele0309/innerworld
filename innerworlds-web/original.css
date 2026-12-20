@@ -42,7 +42,6 @@
 .sf-options label:focus-within{box-shadow:inset 0 0 0 3px var(--paper),inset 0 0 0 6px var(--ring)}
 .original .sf-clean{display:flex;align-items:center;gap:8px;min-height:44px}
 .original #sf-clean{width:20px;height:20px;min-height:0;accent-color:var(--ink);margin:0}
-.sf #sf-draft{max-width:100%;font-size:.875rem}
 .sf-mask{position:relative;width:min(100%,340px);margin:auto}
 .sf-mask img{width:100%;display:block;height:auto}
 #sf-lock .adr-coords{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -50,3 +49,13 @@
 #sf-lock button{max-width:100%}
 body[data-view="original"] .iw-skip:not(:focus){clip-path:inset(50%)}
 .og-proof{scroll-margin-top:90px}
+#sf-draft{max-width:100%;font-size:.875rem}
+#dt{margin-top:14px}
+#dt p{font-size:.92rem;line-height:1.5;color:var(--muted);margin:10px 0}
+#dt canvas,#dt-save img{display:block;width:100%;height:auto;background:var(--mount);margin:6px 0}
+#dt #dt-map{max-width:350px;margin-inline:auto;cursor:crosshair}
+#dt input[type=range]{accent-color:var(--ink);padding:0;margin:0}
+#dt .dt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;font-size:.88rem}
+#dt :is(#dt-accept,#dt-ready){width:20px;min-height:20px;flex:none;accent-color:var(--ink)}
+#dt-run,#dt-save a{background:var(--ink);color:var(--paper);display:inline-flex;align-items:center;padding:10px 16px;text-decoration:none;border-radius:5px}
+#dt-save button{margin:8px}

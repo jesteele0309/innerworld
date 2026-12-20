@@ -23,3 +23,9 @@ Use a pinned known-good binary and hash; do not automatically fetch latest on st
 - https://github.com/Comfy-Org/ComfyUI
 - https://drawthings.ai/
 - https://github.com/ml-explore/mlx-examples
+
+## Optional face reconstruction · private evaluation only
+
+[GFPGAN v1.4](https://github.com/TencentARC/GFPGAN) via the [HowToSD ONNX export](https://huggingface.co/HowToSD/GFPGAN-ONNX/tree/ae7b761a0dd6da7ccd7d1f02cc584a2f1df39620), 340357025 bytes, SHA-256 `15c36ba1a8304e077a9d99954427eac3fb604bb790636dd5e34e72cdeb0830d8`. Optional [ONNX Runtime](https://onnxruntime.ai/docs/get-started/with-python.html) CPU 1.23.2 and NumPy 2.3.5. One crop, two threads, NCHW float RGB normalized to [-1,1], 512 square. No tokenization, identity guarantee, training, prompt, seed or cloud fallback. Model absent or checksum mismatch fails closed. No weights or runtimes distributed. The card is marked other and includes third-party terms with noncommercial restrictions. Review all upstream terms before considering other uses.
+
+Use manual framing and browser-side compositing to bound the edit and honor existing locks. Automatic detection alone cannot establish correct anatomy. Full diffusion redraw and hosted tools are outside this path. Only synthetic fixtures belong in automated tests. Evaluate faces, boundaries, identity drift and failure cases privately. Roll back by reverting this feature and restarting the previous local service. No data migration.
