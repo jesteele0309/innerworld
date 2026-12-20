@@ -35,3 +35,11 @@ echo '8f90d840e075ff588a58e22c6586e2ae9a6f7922996ee6649a7f01072333afe4  adapters
 Open INNERWORLDS-Quick.command for the four-step profile or INNERWORLDS-Local.command for a 14-step study. Close the previous server before switching. The same seed will produce different results across profiles. The service processes one request at a time with two CPU threads and a 30-minute timeout.
 
 Run `../../local/env/bin/python -B -m unittest -v` from mac-studio for the service tests. The web browser suite intercepts all generation requests with synthetic local fixtures. No model, credentials, prompts or generated output are deployed.
+
+## Optional face study · private evaluation
+
+Restart the launcher after updating. In From words, generate a draft or inspect an existing PNG. Mark protected areas before opening Inspect & repair a face. Center one fictional face with both eyes visible in the square. Skip profiles and occluded eyes. Rebuild features reduces the input to a 16-pixel square before interpolation to suppress damaged details. The second option retains more input detail. Both can change identity, gaze, age, skin tone and expression. Review the blended result at the original dimensions. Saving a separate copy requires a visual check. No automatic replacement or Canvas handoff.
+
+Only after explicit preview does the paired browser send the selected 512×512 RGB buffer to the local service. This can include protected areas inside the square. The browser restores protected pixels and leaves everything outside the square untouched. The child process has a 90-second timeout. Cancelling discards pending results and the process may finish on the Mac. Crops, weights and results are never sent to a remote model or persisted by the service.
+
+This optional experiment needs the verified model and runtime described in the [model registry](../docs/development/MODEL-REGISTRY.md). Install packages in the launcher's sibling local/env environment only after reviewing terms. Place the verified file in local/models/GFPGANv1.4.onnx. No automatic installation. No commercial clearance is implied.

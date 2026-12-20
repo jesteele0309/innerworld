@@ -1,4 +1,5 @@
 import {studyPanel,colorPanel,fidelityView} from './fidelity-view.js';
+import {detailPanel,detailView} from './detail-view.js';
 const host='http://127.0.0.1:17861';
 const formats={portrait:[384,512],square:[512,512],landscape:[512,384]};
 const example='An ivory ceramic horse in profile on cobalt linen, burnt sienna plaster wall, hard afternoon light, a single indigo shadow.';
@@ -20,6 +21,7 @@ export function originalView({root,signal,valid,open,recipe}){
    <label for="og-prompt">Describe the image</label>
    <textarea required minlength="3" maxlength="720" id="og-prompt" rows="5" placeholder="${example}"></textarea>
    <div class="og-ideas"><button type="button" id="og-sample">Try the horse study</button>
+   <button type="button" id="og-portrait">Frame a close portrait</button>
    ${recipe?'<button type="button" id="og-style">Add my visual direction</button>':''}</div>
    ${studyPanel}
    <div class="og-settings"><label>Format<select id="og-format">
@@ -34,6 +36,7 @@ export function originalView({root,signal,valid,open,recipe}){
  <div class="og-proof"><figure><img src="art/study-0.webp" alt="" id="og-image"><figcaption>Studio collection · Example only</figcaption></figure>
   <div id="og-actions" hidden><a download>Download PNG</a><button type="button" id="og-repeat">Reuse seed</button><button type="button" id="og-open">Open in Living Canvas →</button></div>
   ${colorPanel}
+  ${detailPanel}
  </div></section>`;
  const q=s=>root.querySelector(s),pane=q('.original'),form=q('form'),words=q('#og-prompt'),seed=q('#og-seed');
  const say=message=>q('#og-status').textContent=message;
@@ -48,13 +51,26 @@ export function originalView({root,signal,valid,open,recipe}){
   q('#og-actions').hidden=false;
   q('#og-repeat').hidden=!!proof.imported;
  }
- const study=fidelityView({pane,valid,edited,signal,importDraft:present});
+ async function request(path,body,media,abort=signal){
+  const options={signal:abort,credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'};
+  let key=q('#og-key')?.value.trim();
+  if(local){
+   const session=await fetch('/api/local-session',{...options,headers:{'X-IW-Session':'1'}});
+   if(!session.ok)throw Error();
+   key=await session.text();
+  }
+  if(!key||!valid())throw Error();
+  return fetch(host+path,{...options,method:'POST',headers:{'Content-Type':media,'X-IW-Pair':key},body});
+ }
+ const detail=detailView({pane,valid,signal,request,edited,paired:()=>local||!!q('#og-key').value.trim()});
+ const study=fidelityView({pane,valid,edited,signal,importDraft:present,refreshDetail:detail.refresh});
  function insert(text){
   const next=[words.value.trim(),text].filter(Boolean).join('\n');
   if(next.length>720)return say('Shorten the description to fit this direction within 720 characters.');
   words.value=next;words.dispatchEvent(new Event('input'));edited();words.focus();
  }
  q('#og-sample').onclick=()=>insert(example);
+ q('#og-portrait').onclick=()=>insert('Tight editorial head and shoulders portrait. One adult subject, eyes clearly visible, natural skin texture, a single soft side light, quiet background.');
  if(recipe)q('#og-style').onclick=()=>insert(recipe);
  q('#og-repeat').onclick=()=>{seed.value=proof.job.seed;seed.focus()};
  q('#og-open').onclick=()=>{if(valid()&&!busy&&proof&&study.ready()){
@@ -66,6 +82,7 @@ export function originalView({root,signal,valid,open,recipe}){
  form.onsubmit=async event=>{
   event.preventDefault();
   if(!valid()||busy)return;
+  if(detail.pending())return say('Finish or cancel the detail preview first.');
   if(!study.ready())return say('Finish reading the reference first.');
   const keep=study.keep();
   const job={prompt:words.value.trim(),shape:q('#og-format').value,seed:seed.value===''?crypto.getRandomValues(new Uint32Array(1))[0]:Number(seed.value)};
@@ -74,7 +91,7 @@ export function originalView({root,signal,valid,open,recipe}){
   if(!Number.isInteger(job.seed)||job.seed<0||job.seed>4294967295)return say('Choose a seed from 0 to 4294967295 or leave it blank.');
   if(proof&&(!study.current()||study.current().area)&&!confirm('A new generation will replace this preview and its marked areas. Download it first if you want to keep it. Continue?'))return;
   busy=true;edited();
-  const controls=pane.querySelectorAll('button,input,textarea,select');
+  const controls=pane.querySelectorAll('button:enabled,input:enabled,textarea:enabled,select:enabled');
   controls.forEach(el=>el.disabled=true);
   say('Creating one image locally. This may take several minutes. Stay on this page.');
   const start=Date.now(),button=q('#og-make');
@@ -85,17 +102,8 @@ export function originalView({root,signal,valid,open,recipe}){
   const stop=()=>clearInterval(clock);
   signal.addEventListener('abort',stop,{once:true});
   if(matchMedia('(max-width: 760px)').matches)q('#og-status').scrollIntoView({block:'center'});
-  const options={signal,credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'};
   try{
-   let key=q('#og-key')?.value.trim();
-   if(local){
-    const session=await fetch('/api/local-session',{...options,headers:{'X-IW-Session':'1'}});
-    if(!session.ok)throw Error();
-    key=await session.text();
-   }
-   if(!valid())return;
-   const response=await fetch(host+'/api/local-original',{...options,method:'POST',
-    headers:{'Content-Type':'application/json','X-IW-Pair':key},body:JSON.stringify(job)});
+   const response=await request('/api/local-original',JSON.stringify(job),'application/json');
    if(!valid())return;
    if(response.status===403)return say('Check the code in Terminal and use the main INNERWORLDS site or its local window.');
    if(response.status===409)return say('Your Mac is still making an image. Try again after it finishes.');
@@ -108,7 +116,7 @@ export function originalView({root,signal,valid,open,recipe}){
    if(test.naturalWidth!==w||test.naturalHeight!==h)throw Error();
    if(!valid())return;
    present({image,job,keep},test);
-   say('Ready. Download or open this study before leaving or generating again.');
+   say('Draft ready. Inspect faces and hands below before keeping this version.');
    if(matchMedia('(max-width: 760px)').matches)q('.og-proof').scrollIntoView({block:'center'});
   }catch{
    if(valid())say('Couldn’t create the image. Check that the Mac launcher is running and local connections are allowed, or use the window it opens. No credits used.');
