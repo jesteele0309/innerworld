@@ -1,3 +1,4 @@
+import {checkMasterpieces} from './masterpieces-browser.mjs';
 import {checkOriginal} from './original-browser.mjs';
 import {checkDrafts} from './draft-browser.mjs';
 import {checkDesign} from './design-browser.mjs';
@@ -15,7 +16,7 @@ import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 const path=name=>fileURLToPath(new URL('../innerworlds-web/'+name,import.meta.url));
-const mime={html:'text/html',svg:'image/svg+xml',css:'text/css',js:'text/javascript',webp:'image/webp'};
+const mime={jpg:'image/jpeg',png:'image/png',html:'text/html',svg:'image/svg+xml',css:'text/css',js:'text/javascript',webp:'image/webp'};
 export async function checkStudio(browser){
  let cloud;
  const server=createServer(async(req,res)=>{
@@ -27,13 +28,14 @@ export async function checkStudio(browser){
     const response=await cloud.send('/'+p,{method:req.method,headers:req.headers,body:Buffer.concat(chunks)});
     res.writeHead(response.status,{'Content-Type':'application/json'}).end(await response.text());return;
    }
-   if(!/^(art\/)?[\w-]+\.(css|html|js|webp|svg)$/.test(p))throw Error();
+   if(!/^((?:art|moments)\/)?[\w-]+\.(css|html|js|webp|svg|jpg|png)$/.test(p))throw Error();
    const file=await readFile(path(p));res.writeHead(200,{'Content-Type':mime[p.split('.').at(-1)]}).end(file);
   }catch{res.writeHead(404).end()}
  });
  await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
  cloud=cloudStore('http://127.0.0.1:'+server.address().port);
  try{
+ for(const width of [320,390,1366])await checkMasterpieces(browser,server.address().port,width);
  for(const width of [320,390,1366])await checkOriginal(browser,server.address().port,width);
  for(const width of [320,390,1366])await checkDrafts(browser,server.address().port,width);
  for(const width of [320,390,1366])await checkDesign(browser,server.address().port,width);

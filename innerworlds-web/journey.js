@@ -19,6 +19,7 @@ export const groups=[
   ['patterns','My patterns','See recurring qualities in your studies','signature']]],
  ['Explore',[
   ['today','Inner weather','Find today’s artwork or write privately','technique'],
+  ['masterpieces','Living Masterpieces','Enter the featured painting from Daily Art Moment','technique'],
   ['discover','Explore by feeling','Discover art through emotion','experiment'],
   ['almanac','Creative Almanac','Choose a daily exercise or sign study','technique'],
   ['birthday','Birthday calendar','Browse 366 creative portraits','experiment']]],
