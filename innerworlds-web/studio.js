@@ -1,3 +1,6 @@
+import {openWalk} from './masterpiece-view.js';
+import {nightRoad,artworkWalk} from './masterpieces.js';
+import {mountMoment} from './moment.js';
 import {inspectArt} from './art-viewer.js';
 import {livingCanvas} from './canvas-view.js';
 import {scopedCue,checkBrief} from './living.js';
@@ -73,7 +76,7 @@ const id=()=>crypto.randomUUID(),blank=()=>({...createSession(),id:id(),aspect:'
 let data={s:blank(),projects:[],pins:[],boards:[],days:{},taste:[],sky:{},defaults:'',local:false};
 let s=data.s,legacy=[],prior=null,filter='All',order=[0,9,3,2,1,5,7,8,4,11,6,10],showPins=false,search='',comparing=false,peer=null,frameImage,pan,inputs=[],saving,toastTimer,volatile=false,working=false,requestError='',readingOpen=false;
 const active=()=>s.versions.find(v=>v.id===s.active);
-const route=()=>({original:'original',canvas:'canvas',calibration:'calibration',director:'director',home:'home','':'home','folio-map':'folio-map',almanac:'almanac','year-in-art':'year',birthday:'birthday','birthday-atlas':'atlas',meaning:'meaning',start:'start',validation:'validation',evolution:'evolution',model:'model',train:'train',account:'account',atlas:'atlas',discover:'today',patterns:'signature',signature:'signature',today:'today',folio:'folio',bookmarks:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
+const route=()=>({original:'original',canvas:'canvas',calibration:'calibration',director:'director',home:'home','':'home','folio-map':'folio-map',almanac:'almanac','year-in-art':'year',birthday:'birthday','birthday-atlas':'atlas',meaning:'meaning',start:'start',validation:'validation',evolution:'evolution',model:'model',train:'train',account:'account',atlas:'atlas',discover:'today',masterpieces:'today',patterns:'signature',signature:'signature',today:'today',folio:'folio',bookmarks:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
 const sync=()=>{data.s=s;clearTimeout(saving);if(!volatile)saving=setTimeout(flush,160)};
 async function flush(internal=false){
  clearTimeout(saving);saving=undefined;data.s=s;
@@ -370,6 +373,37 @@ function portrait(profile,chart,sky,anniversary,pick,practice){
    <p class="hint">Only the artwork and visual direction move to Studio. Your draft can sync and go to AI when you generate.</p>
   </details></section>`;
 }
+let walkController,refreshShelf=false;
+function enterWalk(walk,date=localDay()){
+ if(working)return notice('Wait for the current request to finish.');
+ const session=s,account=data.link;
+ const valid=()=>session===s&&account===data.link;
+ walkController?.abort();
+ walkController=new AbortController();
+ openWalk({walk,signal:walkController.signal,still:comfort.motion,quiet:comfort.focus,
+  editing:!!active(),atlas:atlasEnabled(data),
+  onClose:()=>{
+   walkController=null;
+   // A date or a legacy shelf can change while we are looking at the work.
+   if((route()==='today'&&date!==localDay())||(route()==='folio'&&refreshShelf))render();
+  },
+  journal:{
+   label:new Date(date+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'}),
+   read:()=>data.days[date]?.note||'',
+   write:value=>{
+    if(!valid())return;
+    (data.days[date]??={}).note=value;
+    if($('#journal')?.dataset.day===date)$('#journal').value=value;
+    sync();
+   },
+   save:()=>valid()&&flush()
+  },
+  apply:text=>{
+   if(!valid())throw Error('Your workspace changed. Reopen this walk.');
+   addExperiment(text);
+  }
+ });
+}
 function today(){
  const date=localDay(),entry=data.days[date]||{};
  const {pick:a,profile,chart,sky,anniversary,reasons,work,practice}=dailyContext(date);
@@ -379,10 +413,15 @@ function today(){
  }
  main.innerHTML=`<div class="workgrid daily bd-daily"><div>
  <figure><button data-act="viewPlate" class="iw-enlarge" aria-label="View artwork full screen"><img src="${a.image}" alt="${esc(a.desc)}"><span aria-hidden="true">⤢</span></button><figcaption>${esc(a.title)} · ${a.type}</figcaption></figure>
+ <div class="lm-invite">
+  <button type="button" class="lm-feature lm-enter"><img src="moments/road.jpg" alt="" width="52" height="60">
+   <span><small>Living Masterpieces</small>Walk with Van Gogh</span><span aria-hidden="true">↗</span></button>
+  <button type="button" class="am-jump" aria-controls="art-moment">Daily Art Moment ↓</button>
+ </div>
  <a class="bd-explore" href="#discover">Explore by feeling →</a>
  </div><section class="panel"><span class="meta">${new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</span>
  <h1>Inner weather</h1><div class="row between wrap"><select aria-label="Theme for today" id="theme">${options(['Daily pick',...art.map(a=>a.theme)],entry.theme||'Daily pick')}</select>${btn('sky',chart?chart.sun.name+' Sun':'Add a birth chart','today','plain')}</div>
- <p class="line">${a.line}</p><label>${a.question}<textarea id="journal" maxlength="4000" placeholder="Write privately…">${esc(entry.note)}</textarea></label>
+ <p class="line">${a.line}</p><label>${a.question}<textarea id="journal" data-day="${date}" maxlength="4000" placeholder="Write privately…">${esc(entry.note)}</textarea></label>
  <div class="row wrap">${promptKey(a.i,a.title)}${btn('paintday','Make from today','studio','primary')}${btn('saveDay','Save in Folio','save')}</div>
  <p class="hint">Your words stay here. Only the visual theme and image move into the studio.</p>
  <details><summary>Why this?</summary><p>${esc(reasons.join(' '))} ${a.desc}. Journal and chart data stay out of AI requests.</p></details>
@@ -393,12 +432,39 @@ function today(){
  ${profile?portrait(profile,chart,sky,anniversary,a,practice):chart&&sky?`<p>${esc(skyRelation(sky,chart))}</p>${btn('sky','Explore birthday curation')}`:'<p class="hint">Add a birthday for a creative portrait and daily art picks, or explore without one.</p>'}
  </div>
  <div class="row wrap"><a href="#journal" class="soft">Your journal</a>${link('sky','Full sky chart')}</div></section>
+ <section id="art-moment"></section>
  <section class="bd-museum"><div><span class="meta">A minute at The Met</span><h2>${esc(work.title)}</h2><p>${esc(work.artist)}</p></div>
  <div><p>${esc(work.look)}</p><a href="${work.url}" rel="noreferrer" target="_blank">View at The Met ↗</a></div></section></div>`;
+ const moment=main.querySelector('#art-moment');
+ const feature=main.querySelector('.lm-feature');
+ feature.onclick=()=>enterWalk(nightRoad(date,data.sky?.hemisphere),date);
+ if(location.hash==='#masterpieces'){
+  history.replaceState(null,'','#today');header();
+  feature.focus({preventScroll:true});feature.click();
+ }
+ const journal=main.querySelector('#journal');
+ const original=journal.parentNode.firstChild;
+ const question=original.textContent;
+ mountMoment(moment,{date,hemisphere:data.sky?.hemisphere,study:a,onEnter:(slide,issue)=>enterWalk(artworkWalk(slide,issue),date),onReflect:prompt=>{
+  original.textContent=prompt;
+  if(!main.querySelector('.am-return')){
+   const undo=document.createElement('button');
+   undo.type='button';undo.className='am-return';undo.textContent='Return to the Inner weather question';
+   undo.onclick=()=>{original.textContent=question;undo.remove();journal.focus()};
+   journal.parentNode.after(undo);
+  }
+  journal.focus({preventScroll:true});
+  journal.scrollIntoView({block:'center'});
+ }});
+ main.querySelector('.am-jump').onclick=()=>{
+  moment.querySelector('.am-next').focus({preventScroll:true});
+  moment.scrollIntoView({block:'start'});
+ };
 }
 function folio(){
+ refreshShelf=false;
  const saved=data.projects.map(p=>({p,v:p.versions.find(v=>v.id===p.active)}));
- const card=(img,title,action,detail,remove='',echo='')=>`<article><button class="card" data-act="${esc(action)}">${img?`<img src="${esc(img)}" loading="lazy" alt="">`:''}<strong>${esc(title)}</strong><span>${esc(detail)}</span></button>${echo?btn(echo,'Find visual echoes','compare'):''}${remove?btn(remove,'Remove','','plain'):''}</article>`;
+ const card=(img,title,action,detail,remove='',echo='',walk='')=>`<article><button class="card" data-act="${esc(action)}">${img?`<img src="${esc(img)}" loading="lazy" alt="">`:''}<strong>${esc(title)}</strong><span>${esc(detail)}</span></button>${img&&walk?btn(walk,'Living Masterpieces','expand','lm-folio'):''}${echo?btn(echo,'Find visual echoes','compare'):''}${remove?btn(remove,'Remove','','plain'):''}</article>`;
  const entries=Object.entries(data.days).filter(([,e])=>e.note||e.saved).sort(([a],[b])=>b.localeCompare(a));
  const artworks=saved.filter(x=>x.v),total=artworks.length+legacy.length;
  const view=location.hash==='#journal'?'journal':location.hash==='#bookmarks'?'bookmarks':'folio';
@@ -409,11 +475,11 @@ function folio(){
  function collection(){
   if(view==='bookmarks')return data.pins.length?gallery(data.pins.map(i=>art[i])):empty('Keep what catches your eye.','Bookmark images in the Studio library to revisit them here.',btn('start','Browse inspiration'));
   if(view==='journal')return entries.length?`<div class="shelf iw-notes">${entries.map(([date,e])=>card('',date,'entry:'+date,e.note||e.theme||'Today’s work','forget:'+date)).join('')}</div>`:empty('A place for your words.','Write a private reflection in Today. Your entries will appear here.',btn('day','Write about today','today'));
-  return `${total?`<div class="shelf">${artworks.map(({p,v})=>card(v.image,p.title,'open:'+p.id,p.versions.length+' versions · '+p.day,'remove:'+p.id,'echoes:'+p.id)).join('')}
-   ${legacy.map(p=>card(p.image,p.title,'legacy:'+p.id,p.day,'',p.image?'legacyEchoes:'+p.id:'')).join('')}</div>`:
+  return `${total?`<div class="shelf">${artworks.map(({p,v})=>card(v.image,p.title,'open:'+p.id,p.versions.length+' versions · '+p.day,'remove:'+p.id,'echoes:'+p.id,'walk:'+p.id)).join('')}
+   ${legacy.map(p=>card(p.image,p.title,'legacy:'+p.id,p.day,'',p.image?'legacyEchoes:'+p.id:'','walkLegacy:'+p.id)).join('')}</div>`:
    empty('Your first piece starts in Studio.','Save a study to keep the artwork, its references and every revision together.',btn('start','Open Studio'))}
    ${prior?.versions?.length?btn('prior','Import earlier reference session'):''}
-   ${!artworks.length&&!legacy.some(p=>p.image)?btn('echoDemo','Preview visual echoes with sample art','compare','plain'):''}`;
+   ${!artworks.length&&!legacy.some(p=>p.image)?btn('walkDemo','Try Living Masterpieces with sample art','expand','lm-demo')+btn('echoDemo','Preview visual echoes with sample art','compare','plain'):''}`;
  }
  const count=sections.find(([key])=>key===view)[2];
  main.innerHTML=`<section class="archive">
@@ -549,6 +615,7 @@ function addExperiment(text){
 let mapController,homeController,directorController,canvasController;
 import {originalView} from './original.js';
 function render(){
+ walkController?.abort();walkController=null;
  canvasController?.abort();canvasController=null;
  directorController?.abort();directorController=null;
  homeController?.abort();homeController=null;
@@ -1004,6 +1071,16 @@ async function act(command,force=false){
  case 'jumpLibrary':{
   const current=$('.ws-tab[aria-pressed=true]');
   current?.focus({preventScroll:true});current?.scrollIntoView({block:'start'});return}
+ case 'walkDemo':return enterWalk(nightRoad(day,data.sky?.hemisphere));
+ case 'walk':case 'walkLegacy':{
+  const old=op==='walkLegacy';
+  const project=(old?legacy:data.projects).find(p=>String(p.id)===key);
+  const image=old?project?.image:project?.versions.find(item=>item.id===project.active)?.image;
+  if(!image)return notice('This artwork is unavailable.');
+  return enterWalk({src:image,title:project.title||'Untitled study',credit:'Private Folio · On device',
+   alt:project.title||'Your saved artwork',question:'Which detail would you carry into a new work?',
+   direction:'Build the composition around one small detail. Repeat its color once at the opposite edge, leaving a wide interval of quiet space.'});
+ }
  case 'viewPlate':{
   const image=main.querySelector('.iw-enlarge img');
   if(!image)return;
@@ -1141,9 +1218,9 @@ async function act(command,force=false){
   await flush();render();
   $('[data-act="'+op+'"]')?.focus({preventScroll:true});return;
  }
- case 'saveDay':(data.days[day]??={}).saved=true;if(await flush())notice('Saved privately in Folio.');return;
+ case 'saveDay':(data.days[$('#journal')?.dataset.day||day]??={}).saved=true;if(await flush())notice('Saved privately in Folio.');return;
  case 'birthdayStudy':case 'paintday':{
- const {pick,profile}=dailyContext(day);
+ const {pick,profile}=dailyContext($('#journal')?.dataset.day||day);
  reset();await reference(pick.image,pick.i);s.draft=op==='birthdayStudy'&&profile?profile.direction:'A new scene about '+pick.theme.toLowerCase()+'. '+pick.desc+'.';sync();go('studio');return}
  case 'entry':return modal(key,`<p class="note">${esc(data.days[key].note||data.days[key].theme||'Today’s work')}</p>`);
  case 'forget':return modal('Delete journal entry?',btn('erase:'+key,'Delete entry','','primary'));
@@ -1185,7 +1262,7 @@ document.addEventListener('input',({target:t})=>{
   if(comfort.mode==='guided'&&(t.id==='prompt'||field==='keep'))updateGuide(main,s,data.local);
  }
  else if(t.id==='find'){search=t.value;updateWall();return}
- else if(t.id==='journal'||t.id==='echo-journal')(data.days[localDay()]??={}).note=t.value;
+ else if(t.id==='journal'||t.id==='echo-journal')(data.days[t.dataset.day||localDay()]??={}).note=t.value;
  else if(t.id==='taste')data.defaults=t.value;
  else if(t.type==='range'&&t.closest('dialog')){redraw();return}
  else return;
@@ -1221,7 +1298,7 @@ document.addEventListener('change',({target:t})=>{
   ref.role=t.value;updateDirection();return;
  }
  if(t.id==='filter'){filter=t.value;updateWall();return}
- if(t.id==='theme')(data.days[localDay()]??={}).theme=t.value==='Daily pick'?'':t.value;
+ if(t.id==='theme')(data.days[$('#journal')?.dataset.day||localDay()]??={}).theme=t.value==='Daily pick'?'':t.value;
  else if(t.id==='autoIdea'){data.creditAuto=t.checked;lastIdea=null}
  else if(t.id==='mode')data.local=t.value!=='AI image';
  else if(t.id==='peer')peer=t.value;
@@ -1260,12 +1337,13 @@ window.addEventListener('hashchange',()=>{$('.mb-panel')?.close();$('.comfort-pa
  if(location.hash==='#membership'){history.replaceState(null,'','#studio');membershipView()}
  if(location.hash==='#comfort'){history.replaceState(null,'','#studio');comfortPanel()}
  if(location.hash==='#companion'){history.replaceState(null,'','#studio');companion()}});
-window.addEventListener('pagehide',()=>{thread.clear();if(!volatile)flush()});
+window.addEventListener('pagehide',()=>{walkController?.abort();thread.clear();if(!volatile)flush()});
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){if(!volatile)flush();return}
  // Discovery is a live exploration. Only refresh date-dependent Today on return.
  const day=main.querySelector('[data-al-current]')?.dataset.alCurrent||main.querySelector('.iw-home')?.dataset.day;
- if((route()==='today'&&location.hash!=='#discover')||(day&&day!==localDay()))render();
+ if($('#lm-view[open]'))return;
+ if((route()==='today'&&location.hash!=='#discover'&&$('#journal')?.dataset.day!==localDay())||(day&&day!==localDay()))render();
 });
 async function start(){
  membershipContext(()=>data.link?.code||null);
@@ -1305,6 +1383,9 @@ async function start(){
  if(location.hash==='#companion'){history.replaceState(null,'','#studio');companion()}
  if(location.hash==='#sky')skySettings();
  const old=await disk.earlier();legacy=old.legacy;prior=old.prior;
- if(route()==='folio'||route()==='folio-map'&&legacy.some(p=>p.image))render();
+ if((legacy.length||prior)&&route()==='folio'){
+  if($('#lm-view[open]'))refreshShelf=true;
+  else render();
+ }else if(route()==='folio-map'&&legacy.some(p=>p.image))render();
 }
 start().catch(fail);

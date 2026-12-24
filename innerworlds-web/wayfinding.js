@@ -3,7 +3,7 @@ import {groups} from './journey.js';
 export const navigation=[
  ['home','Home',[]],
  ['studio','Studio',['original','canvas','start','director','calibration']],
- ['today','Today',['discover','almanac','birthday','sky']],
+ ['today','Today',['discover','almanac','birthday','sky','masterpieces']],
  ['atlas','Atlas',['signature','patterns','meaning','train','model','evolution','validation','birthday-atlas','account']],
  ['folio','Folio',['folio-map','year-in-art','world','journal','bookmarks']]
 ];
@@ -18,6 +18,7 @@ const aliases={
  signature:'learn style vocabulary',
  director:'mask feedback critique protect details',
  today:'write reflection inner weather',
+ masterpieces:'daily art moment guided tour van gogh',
  journal:'diary entries notes journal archive',
  bookmarks:'pinned favorites favourites bookmark',
  discover:'feelings emotion mood',
