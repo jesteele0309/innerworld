@@ -76,7 +76,7 @@ const id=()=>crypto.randomUUID(),blank=()=>({...createSession(),id:id(),aspect:'
 let data={s:blank(),projects:[],pins:[],boards:[],days:{},taste:[],sky:{},defaults:'',local:false};
 let s=data.s,legacy=[],prior=null,filter='All',order=[0,9,3,2,1,5,7,8,4,11,6,10],showPins=false,search='',comparing=false,peer=null,frameImage,pan,inputs=[],saving,toastTimer,volatile=false,working=false,requestError='',readingOpen=false;
 const active=()=>s.versions.find(v=>v.id===s.active);
-const route=()=>({original:'original',canvas:'canvas',calibration:'calibration',director:'director',home:'home','':'home','folio-map':'folio-map',almanac:'almanac','year-in-art':'year',birthday:'birthday','birthday-atlas':'atlas',meaning:'meaning',start:'start',validation:'validation',evolution:'evolution',model:'model',train:'train',account:'account',atlas:'atlas',discover:'today',masterpieces:'today',patterns:'signature',signature:'signature',today:'today',folio:'folio',bookmarks:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
+const route=()=>({original:'original',canvas:'canvas',calibration:'calibration',director:'director',home:'home','':'home','folio-map':'folio-map','folio-orbit':'folio-map',almanac:'almanac','year-in-art':'year',birthday:'birthday','birthday-atlas':'atlas',meaning:'meaning',start:'start',validation:'validation',evolution:'evolution',model:'model',train:'train',account:'account',atlas:'atlas',discover:'today',masterpieces:'today',patterns:'signature',signature:'signature',today:'today',folio:'folio',bookmarks:'folio',journal:'folio',world:'folio',sky:'today'}[location.hash.slice(1)]||'studio');
 const sync=()=>{data.s=s;clearTimeout(saving);if(!volatile)saving=setTimeout(flush,160)};
 async function flush(internal=false){
  clearTimeout(saving);saving=undefined;data.s=s;
@@ -495,7 +495,7 @@ function folio(){
   <p class="iw-found" role="status"></p>
   <button class="iw-reveal" aria-expanded="false" aria-controls="folio-tools">Map, year and moodboards</button>
   <div class="iw-related" id="folio-tools">
-   <a href="#folio-map">Explore Folio map</a><a href="#year-in-art">Your year in art →</a>
+   <a href="#folio-map">Explore Folio map</a><a href="#folio-orbit">Open 3D orbit</a><a href="#year-in-art">Your year in art →</a>
    <a href="#canvas">Living Canvas & Ateliers →</a>${btn('boards','Moodboards','folio')}
   </div>
   <details><summary>Printing, earlier chapters and style studies</summary>
@@ -623,7 +623,7 @@ function render(){
  mapController=null;
  const openMap=()=>{
   mapController=new AbortController();
-  folioMap({root:main,data,legacy,art,esc,modal,dialog,journal:()=>data.days[localDay()]?.note||'',signal:mapController.signal}).catch(fail);
+  folioMap({root:main,data,legacy,art,esc,modal,dialog,orbit:location.hash==='#folio-orbit',journal:()=>data.days[localDay()]?.note||'',signal:mapController.signal}).catch(fail);
  };
  const props={root:main,data,manager,save:()=>{lastIdea=null;atlasOffset=0;return flush()}};
  const home=()=>{

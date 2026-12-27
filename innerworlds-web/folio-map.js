@@ -1,5 +1,6 @@
 import {clusterWorks, collectMapWorks, mapFeatures, placeGroups} from './folio-map-layout.js';
 import {describeImage} from './curator.js';
+import {orbitView} from './folio-orbit.js';
 import {photo} from './engine.js';
 import {localImage, showEchoes} from './visual-echoes.js';
 
@@ -12,20 +13,21 @@ function thumbnail(image) {
   return canvas.toDataURL('image/webp',.84);
 }
 
-export async function folioMap({root,data,legacy,art,esc,modal,dialog,journal,signal}) {
+export async function folioMap({root,data,legacy,art,esc,modal,dialog,journal,signal,orbit=false}) {
   const works = collectMapWorks(data,legacy,art);
   const sample = works.length === 0;
   const collection = sample ? art.map(a=>({title:a.title,image:a.image,source:'Sample artwork'})) : works;
-  root.innerHTML = `<section class="fm-page">
+  root.innerHTML = `<section class="fm-page ${orbit?'fo-page':''}">
     <a class="fm-back" href="#folio">← Folio</a>
-    <div class="fm-heading"><h1>Folio map</h1><p>${sample?'Explore the sample collection. Your saved images will appear here.':'Explore your collection by color, light, and composition.'}</p></div>
+    <div class="fm-heading"><h1>${orbit?'Folio in orbit':'Folio map'}</h1><p>${sample?'Explore the sample collection. Your saved images will appear here.':'Explore your collection by color, light, and composition.'}</p></div>
+    <div class="fo-views" role="group" aria-label="Map view"><a href="#folio-map" ${orbit?'':'aria-current="page"'}>2D map</a><a href="#folio-orbit" ${orbit?'aria-current="page"':''}>3D orbit</a></div>
     <div class="fm-frame">
       <div class="fm-controls"><span class="fm-count" role="status">Arranging artwork…</span>
         <label><span class="fm-sr">Jump to a visual group or artwork</span><select class="fm-choose" disabled><option value="">Jump to…</option></select></label></div>
-      <div class="fm-window" tabindex="0" role="region" aria-label="Interactive artwork map" aria-describedby="fm-help"><div class="fm-plane"></div></div>
-      <div class="fm-controls fm-bottom"><span id="fm-help">Drag to pan. Zoom into a group. Select art for echoes.</span>
+      <div class="fm-window" tabindex="0" role="region" aria-label="Interactive artwork map" aria-describedby="fm-help">${orbit?'<canvas class="fo-guide" aria-hidden="true"></canvas>':''}<div class="fm-plane"></div></div>
+      <div class="fm-controls fm-bottom">${orbit?'<div class="fo-gestures" role="group" aria-label="Drag mode"><button type="button" data-gesture="orbit" aria-pressed="true">Orbit</button><button type="button" data-gesture="pan" aria-pressed="false">Pan</button></div>':''}<span id="fm-help">${orbit?'Drag to orbit. Pinch or scroll to zoom. Tap a work for echoes.':'Drag to pan. Zoom into a group. Select art for echoes.'}</span>
       <div class="fm-zoom"><button type="button" aria-label="Zoom out" data-map="out">−</button><button type="button" aria-label="Fit whole map" data-map="fit">Fit</button><button type="button" aria-label="Zoom in" data-map="in">+</button></div></div>
-    </div></section>`;
+    ${orbit?'<p class="fo-method"></p>':''}</div></section>`;
   const page = root.querySelector('.fm-page');
   const count = page.querySelector('.fm-count'), select = page.querySelector('select');
   const stage = page.querySelector('.fm-window'), plane = page.querySelector('.fm-plane');
@@ -50,6 +52,7 @@ export async function folioMap({root,data,legacy,art,esc,modal,dialog,journal,si
   }
   count.textContent = (sample?'Sample collection · ':'')+ready.length+(ready.length===1?' work':' works')+
     (missing?' · '+missing+' unavailable':'');
+  if(orbit)return orbitView({page,ready,signal,selectPiece});
   const tree = clusterWorks(ready);
   let scene, scale, fitScale, x=0, y=0;
   const maxScale = () => Math.max(3,fitScale*3);
