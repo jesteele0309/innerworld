@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
-const files = new Set(['index.html','atelier.html','atelier.css','atelier.js','atelier-state.js']);
+const files = new Set(['index.html','atelier.html','atelier.css','atelier.js','atelier-state.js','regions.js']);
 const mime={html:'text/html',css:'text/css',js:'application/javascript'};
 const server=createServer(async(req,res) => {
   const path=req.url.split('?')[0].slice(1)||'index.html';

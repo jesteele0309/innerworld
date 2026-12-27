@@ -1,0 +1,91 @@
+.dna{max-width:1340px;margin:clamp(22px,3.5vw,58px) auto;overflow-wrap:anywhere}
+.dna-title,.dna-caption,.dna-lanes,.dna-film,.dna-selected>div,.dna-control label,.dna-modes{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.dna-title,.dna-caption{justify-content:space-between}
+.dna-title{padding-bottom:22px;margin-bottom:26px;border-bottom:1px solid var(--rule)}
+.dna h1{font-size:clamp(2.55rem,4.8vw,5.25rem)}
+.dna h2{font-size:clamp(2.1rem,3vw,3rem);margin:22px 0 6px}
+.dna a,.dna summary{color:#813e25;text-decoration:underline;text-underline-offset:4px;min-height:38px}
+.dna a{justify-content:flex-start}
+.dna p,.dna-next span{color:#605e58;font-size:.95rem;line-height:1.5}
+.dna small{font:600 .69rem/1.45 "Helvetica Neue",Arial,sans-serif;color:#864125;text-transform:uppercase;letter-spacing:.1em}
+.dna-main{display:grid;grid-template-columns:minmax(0,1.17fr) minmax(390px,1fr);gap:clamp(28px,4vw,72px);align-items:start}
+.dna-plate{position:sticky;top:16px;padding:22px;background:radial-gradient(ellipse at 48% 49%,#dcd4c5 0,#eee9df 54%,#f5f1e9 80%);text-align:center}
+.dna-orbit{width:min(100%,62vh);margin:auto;position:relative;aspect-ratio:1}
+.dna-circle{position:absolute;inset:13%;border-radius:50%;overflow:hidden;background:#f7f0df;box-shadow:0 9px 25px #50311a22}
+.dna-circle img{position:absolute;object-fit:cover;transition:opacity .25s ease}
+.dna-part-0{left:0;top:0;width:68%;height:100%;clip-path:polygon(0 0,100% 0,69% 100%,0 100%)}
+.dna-part-1{right:0;top:0;width:42%;height:48%;clip-path:polygon(25% 0,100% 0,100% 76%,1% 100%)}
+.dna-part-2{right:0;top:37%;width:50%;height:48%;clip-path:polygon(17% 24%,100% 0,100% 100%,6% 74%)}
+.dna-part-3{right:0;bottom:0;width:53%;height:27%;clip-path:polygon(12% 0,100% 47%,100% 100%,1% 100%)}
+.dna-orbit svg{display:block;width:100%;height:100%;position:relative;pointer-events:none}
+.dna-film{justify-content:center;margin-top:4px}
+.dna-mini img{width:48px;height:48px;object-fit:cover}
+.dna-mini[aria-pressed=true],.dna-tile[aria-pressed=true] img,.dna-swatch[aria-pressed=true] i{outline:2px solid #893f28;outline-offset:3px}
+.dna-source{margin-top:12px}
+.dna-lanes{border-bottom:1px solid var(--rule);gap:clamp(10px,1.4vw,23px)}
+.dna-lanes button{min-height:44px;border-bottom:2px solid transparent;color:#615f57}
+.dna-lanes button[aria-pressed=true]{color:#813e25;border-color:currentColor;font-weight:600}
+.dna-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px 10px;margin:19px 0}
+.dna-tile,.dna-next{display:grid;align-content:start;justify-content:stretch;gap:6px;text-align:left;position:relative;min-width:0}
+.dna-tile img,.dna-next img{width:100%;object-fit:cover;aspect-ratio:1.52}
+.dna-tile span{font-size:.78rem;line-height:1.3}
+.dna-tile:hover span,.dna-next:hover strong{text-decoration:underline;text-underline-offset:3px}
+.dna-tile[aria-pressed=true]:after,.dna-swatch[aria-pressed=true]:after{content:'✓';position:absolute;top:3px;right:3px;background:#fff;color:#522b17;width:22px;line-height:22px;border-radius:50%;text-align:center}
+.dna-options,.dna-colors{display:grid;margin:18px 0;gap:10px}
+.dna-option{justify-content:space-between;text-align:left;line-height:1.5;border:1px solid var(--rule);padding:14px 16px}
+.dna-option small{display:block;margin-bottom:5px}
+.dna-option:after{content:'+';font-size:1.4rem}
+.dna-option[aria-pressed=true]{background:#f1ece1;border-color:#844425}
+.dna-option[aria-pressed=true]:after{content:'✓'}
+.dna-colors>div{display:grid;grid-template-columns:1.5fr repeat(4,1fr);gap:10px;align-items:center}
+.dna-colors img{width:100%;height:62px;object-fit:cover}
+.dna-swatch{position:relative;height:44px}
+.dna-swatch i{width:100%;height:100%;border:1px solid #0001}
+.dna-selected{border-top:1px solid var(--rule);margin-top:18px;padding:14px 0 0}
+.dna-selected>div{margin-top:8px;gap:6px}
+.dna-chip{padding:8px 12px;text-align:left;line-height:1.4;border-radius:18px;background:#f0ece5;font-size:.84rem;min-height:40px;max-width:100%}
+.dna-chip i{width:18px;height:18px;border-radius:50%}
+.dna-chip span{font-size:1.15rem}
+.dna .dna-status{min-height:24px;color:#824327;font-size:.88rem}
+.dna-control{padding:18px;background:#efede6}
+.dna-control label{gap:9px;flex-wrap:nowrap}
+.dna-control input{width:19px;height:19px;accent-color:#864125;flex:none;margin:0}
+.dna-control p{font-size:.87rem;margin-top:8px}
+.dna-modes{margin-top:14px}
+.dna-modes button[aria-pressed=true]{color:white;background:#253144}
+.dna-control details,.dna-about,.dna-trail{margin-top:20px;border-top:1px solid #d9d3c8}
+.dna-control summary{font-size:.88rem;min-height:24px}
+.dna-trail{padding:26px 0}
+.dna-trail h2{margin:8px 0 18px}
+.dna-trail>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:start}
+.dna-next{width:100%}
+.dna-next strong{font:500 1.95rem/1.07 var(--book)}
+.dna-next small{margin-top:8px}
+@media(min-width:711px) and (max-width:1260px){header nav{left:54%;gap:2px}header nav a{min-width:0;padding-inline:9px}header nav a svg{display:none}}
+@media(max-width:910px){
+ .dna-main{display:block}
+ .dna{max-width:670px}
+ .dna-plate{position:static;padding:15px}
+ .dna-orbit{width:min(100%,42vh)}
+ .dna-editor{margin-top:18px}
+ .dna-trail>div{grid-template-columns:minmax(0,1fr);gap:24px}
+ .dna-next{grid-template-columns:35% minmax(0,1fr);gap:5px 14px}
+ .dna-next img{grid-row:1/4;aspect-ratio:1}
+ .dna-next small{margin:0}
+ .dna-next strong{font-size:1.56rem}
+}
+@media(max-width:540px){
+ .dna-title{margin-bottom:14px;padding-bottom:10px;gap:3px}
+ .dna-mini img{width:40px;height:40px}
+ .dna small{font-size:.64rem;letter-spacing:.075em}
+ .dna-lanes{justify-content:space-between;gap:4px}
+ .dna-lanes button{font-size:.82rem}
+ .dna-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .dna-control{padding:14px}
+ header nav a{font-size:.74rem}
+}
+
+.dna-history{display:flex;align-items:center;gap:12px;font-size:.86rem;justify-content:center;flex-wrap:wrap;margin-top:14px}
+label.dna-history select{width:min(290px,100%);min-width:0;text-overflow:ellipsis;margin:0;background-color:#faf9f6}
+.dna-live-link{font-size:.88rem;color:#803b22;text-decoration:underline;text-underline-offset:3px;padding:8px;justify-content:flex-start}
+@media(max-height:820px) and (min-width:911px){.dna-orbit{width:min(100%,54vh)}}

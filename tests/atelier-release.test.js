@@ -1,11 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { createSession, addVersion, selectVersion, draftEdit, buildPrompt, cropRect, restoreSession } from '../innerworlds-web/atelier-state.js';
 import { makeHandler } from '../innerworlds-web/api/atelier.js';
 import * as gatewayModule from '../innerworlds-web/api/atelier.js';
 const makePreviewHandler = gatewayModule.makePreviewHandler;
 const jpg = 'data:image/jpeg;base64,/9j/AA==';
 const ref = (i) => ({ id: i, name: 'Reference ' + i, role: 'texture', image: jpg });
+test('the main Studio links to Reference Studio and back', async () => {
+  const studio = await readFile(new URL('../innerworlds-web/studio.js', import.meta.url), 'utf8');
+  const atelier = await readFile(new URL('../innerworlds-web/atelier.html', import.meta.url), 'utf8');
+  assert.match(studio, /href="\.\/atelier\.html">Reference Studio/);
+  assert.match(atelier, /href="\.\/#studio"/);
+});
 test('keeps parent lineage after branching from an earlier artwork and restores the selected version', () => {
   let s = createSession();
   s.refs = Array.from({length:7}, (_, i) => ref(i));

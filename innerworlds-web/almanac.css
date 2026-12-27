@@ -1,0 +1,75 @@
+/* An illustrated spread sized for the same type and comfort controls as Studio. */
+.bd-daily .al-link{justify-content:space-between;background:#2c3936;color:#fff9ed;padding:14px 20px;border-radius:8px;font:500 1.7rem/1.12 var(--book)}
+.bd-daily .al-link:hover{background:#3d504b}
+.al{max-width:1190px;margin:18px auto 0;overflow-wrap:anywhere;--rust:#88432a}
+.al .al-top,.al .al-mast,.al .al-days,.al figure figcaption{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.al .al-top a,.al .al-about a,.al .al-intro a{color:var(--rust);min-height:44px;text-underline-offset:4px;justify-content:start}
+.al a:not(.primary):hover{text-decoration:underline}
+.al .al-mast{margin:12px 0 28px;border-bottom:1px solid var(--rule);padding-bottom:22px}
+.al h1{font-size:clamp(2.6rem,5.4vw,5rem)}
+.al .al-days{gap:6px;justify-content:start;min-width:0}
+.al .al-days button{min-height:44px;min-width:44px;border:1px solid var(--rule);border-radius:40px;font-size:1.18rem}
+.al .al-days #al-today{font-size:.9rem;padding:0 12px}
+.al .al-days button:hover{background:#eeeae0}
+.al .al-days strong{font:500 2rem/1 var(--book);margin:0 15px}
+.al #al-date{border:0;border-block:1px solid var(--rule);background:transparent;min-width:0;max-width:100%;padding:6px 4px;text-align:center;min-height:44px;font-size:1rem;cursor:pointer}
+.al .al-spread,.al .al-notes,.al .al-intro{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(26px,5vw,86px);align-items:start}
+.al .al-plate{width:100%;position:relative}
+.al .al-plate span{position:absolute;bottom:12px;right:12px;border-radius:50%;background:var(--paper);color:var(--ink);display:grid;place-items:center;inline-size:36px;block-size:36px;font-size:1.25rem}
+.al .al-plate:hover span{background:var(--ink);color:var(--paper)}
+.al .al-echo{padding-left:0;color:var(--rust)}
+.al .al-plate img{width:100%;max-height:60svh;display:block;aspect-ratio:1.08;object-fit:cover;object-position:center}
+.al figure figcaption{display:flex;font-size:.87rem;text-align:left;line-height:1.35;gap:4px;margin:10px 0 21px}
+.al figcaption em{font:500 1.36rem/1 var(--book);color:var(--ink)}
+.al .al-palette{display:flex;gap:3px;margin-bottom:8px}
+.al .al-palette button{display:grid;gap:6px;text-align:left;justify-content:stretch;min-width:0;flex:1;min-height:54px;font-size:clamp(.7rem,1.2vw,.86rem);font-variant-numeric:tabular-nums}
+.al .al-palette button:hover{text-decoration:underline;text-underline-offset:3px}
+.al .al-palette i{display:block;height:34px;box-shadow:inset 0 0 0 1px #0001}
+.al .al-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:26px}
+.al .al-choices label{font-size:.83rem;color:#554f47}
+.al .al-choices label select{min-width:0;padding-left:12px;color:var(--ink);border-radius:6px}
+.al .al-kicker{color:var(--rust);text-transform:uppercase;font-size:.74rem;line-height:1.5;letter-spacing:.105em;font-weight:600}
+.al h2{font-size:clamp(2.3rem,4.2vw,3.85rem);margin:8px 0 14px}
+.al p{line-height:1.56;margin:10px 0}
+.al .al-reading{color:#4c4943;font-size:1.03rem}
+.al .al-ritual{border-block:1px solid var(--rule);margin:21px 0;padding:17px 0 11px}
+.al .al-exercise{font:500 clamp(1.6rem,2.1vw,2rem)/1.14 var(--book);letter-spacing:-.016em;text-wrap:pretty}
+.al .al-small{font-size:.875rem;color:#625f58;line-height:1.48}
+.al #al-error{color:#812e20}
+.al #al-error:empty{display:none}
+.al details{margin-top:18px}
+.al summary{color:var(--rust);padding-bottom:10px}
+.al .al-notes,.al .al-intro{background:#f0ede5;margin:36px 0 20px;padding:clamp(18px,3vw,40px)}
+.al .al-notes h2{font-size:clamp(2rem,3vw,2.65rem)}
+.al .al-notes details{border-color:#cdc4b7}
+.al #al-note,.al #al-intent{display:block;width:100%;border:1px solid #c9c1b0;background:var(--paper);border-radius:5px;padding:14px;font-size:1rem;line-height:1.5;min-height:120px;scroll-margin-block:100px}
+.al #al-note::placeholder,.al #al-intent::placeholder{color:#67645e}
+.al .al-month{padding:26px 0;border-bottom:1px solid var(--rule)}
+.al .al-month h2{font-size:2.25rem}
+.al .al-entries{margin-top:16px}
+.al .al-empty{display:grid;justify-items:center;text-align:center;gap:14px;padding:20px}
+.iw-contrast .al{--rust:#5d2510}
+.iw-contrast .al :is(.al-small,.al-reading,.al-choices label){color:#24231f}
+.iw-contrast .al :is(#al-note,#al-intent,.al-days button){border-color:#38372f}
+@media(max-width:850px){
+ .al{max-width:660px;margin-top:10px}
+ .al .al-mast{margin:6px 0 16px;padding-bottom:13px}
+ .al .al-spread,.al .al-notes,.al .al-intro{grid-template-columns:minmax(0,1fr);gap:22px}
+ .al .al-plate img{aspect-ratio:1.87;max-height:35svh}
+ .al figure figcaption{margin:9px 0 12px}
+ .al .al-choices{gap:8px;margin-bottom:18px}
+ .al .al-choices label select{padding:8px 26px 8px 9px;background-position:right 6px center}
+ .al .al-ritual{margin:16px 0}
+ .al .al-notes,.al .al-intro{margin-top:24px}
+ .al .al-palette i{height:27px}
+ .al .al-palette button{min-height:46px}
+}
+@media(max-width:370px){
+ .al .al-choices{grid-template-columns:minmax(0,1fr)}
+ .al .al-days{gap:4px}
+ .al .al-top{gap:4px}
+ .al .al-days #al-today{padding:0 7px}
+}
+@media(max-width:540px){
+ html[data-reading=larger] .al .al-choices,html[data-reading=large] .al .al-choices{grid-template-columns:minmax(0,1fr)}
+}

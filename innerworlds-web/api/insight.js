@@ -1,3 +1,4 @@
+import {meter} from '../credits.js';
 // Writes one short reflection from a person's recent journal entries.
 // The entries pass through to the model and are not stored or logged here.
 
@@ -77,42 +78,44 @@ export async function POST(request) {
     return `- ${text(entry.day, 10)} | question: ${text(entry.question, 200) || 'none'} | wrote: ${text(entry.text, 1200) || '(no words)'} | feelings: ${words.join(', ') || 'none'} | colour: ${text(entry.colour, 40) || 'none'}`;
   });
 
-  let upstream;
-  try {
-    upstream = await fetch(GATEWAY, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-      body: JSON.stringify({
-        model: MODEL,
-        max_tokens: 1200,
-        messages: [
-          { role: 'system', content: BRIEF },
-          { role: 'user', content: `Entries, newest first:\n${lines.join('\n')}` },
-        ],
-      }),
-      signal: AbortSignal.timeout(25000),
-    });
-  } catch {
-    return reply(502, { error: 'upstream' });
-  }
-  if (!upstream.ok) {
-    // The gateway's own error message, never the entries.
-    const why = await upstream.text().catch(() => '');
-    console.error(`ai gateway ${upstream.status}: ${why.slice(0, 300)}`);
-    return reply(upstream.status === 429 ? 429 : 502, { error: upstream.status === 429 ? 'rate_limited' : 'upstream', status: upstream.status });
-  }
+  return meter(request,'insight',async()=>{
+    let upstream;
+    try {
+      upstream = await fetch(GATEWAY, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          model: MODEL,
+          max_tokens: 1200,
+          messages: [
+            { role: 'system', content: BRIEF },
+            { role: 'user', content: `Entries, newest first:\n${lines.join('\n')}` },
+          ],
+        }),
+        signal: AbortSignal.timeout(25000),
+      });
+    } catch {
+      return reply(502, { error: 'upstream' });
+    }
+    if (!upstream.ok) {
+      // The gateway's own error message, never the entries.
+      const why = await upstream.text().catch(() => '');
+      console.error(`ai gateway ${upstream.status}: ${why.slice(0, 300)}`);
+      return reply(upstream.status === 429 ? 429 : 502, { error: upstream.status === 429 ? 'rate_limited' : 'upstream', status: upstream.status });
+    }
 
-  const data = await upstream.json().catch(() => null);
-  const choice = data && data.choices && data.choices[0];
-  const content = choice && choice.message && choice.message.content;
-  // Some models return the answer as a list of parts instead of one string.
-  const out = Array.isArray(content)
-    ? content.map((part) => (part && typeof part.text === 'string' ? part.text : '')).join('')
-    : content;
-  if (typeof out !== 'string' || !out.trim()) {
-    // Shape only, never the words.
-    console.error(`ai gateway empty answer: finish=${choice && choice.finish_reason} content=${Array.isArray(content) ? 'list' : typeof content} usage=${JSON.stringify((data && data.usage) || {}).slice(0, 200)}`);
-    return reply(502, { error: 'empty', finish: (choice && choice.finish_reason) || null });
-  }
-  return reply(200, { text: out.trim().slice(0, 1500) });
+    const data = await upstream.json().catch(() => null);
+    const choice = data && data.choices && data.choices[0];
+    const content = choice && choice.message && choice.message.content;
+    // Some models return the answer as a list of parts instead of one string.
+    const out = Array.isArray(content)
+      ? content.map((part) => (part && typeof part.text === 'string' ? part.text : '')).join('')
+      : content;
+    if (typeof out !== 'string' || !out.trim()) {
+      // Shape only, never the words.
+      console.error(`ai gateway empty answer: finish=${choice && choice.finish_reason} content=${Array.isArray(content) ? 'list' : typeof content} usage=${JSON.stringify((data && data.usage) || {}).slice(0, 200)}`);
+      return reply(502, { error: 'empty', finish: (choice && choice.finish_reason) || null });
+    }
+    return reply(200, { text: out.trim().slice(0, 1500) });
+  });
 }

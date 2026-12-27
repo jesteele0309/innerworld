@@ -1,3 +1,4 @@
+import {meter} from '../credits.js';
 // Makes four pictures from a prompt the person has read and approved, or four
 // variations of one picture they chose. The prompt and pictures pass through
 // to the image model and back; nothing is stored or logged here.
@@ -98,37 +99,39 @@ export async function POST(request) {
       }
     : { ...shared, prompt: full };
 
-  let upstream;
-  try {
-    upstream = await fetch(`${GATEWAY}/${from ? 'edits' : 'generations'}`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(55000),
-    });
-  } catch {
-    return reply(502, { error: 'upstream' });
-  }
-  if (!upstream.ok) {
-    // The gateway's own error message, never the prompt.
-    const why = await upstream.text().catch(() => '');
-    console.error(`ai gateway images ${upstream.status}: ${why.slice(0, 300)}`);
-    const refused = upstream.status === 400 || upstream.status === 422;
-    return reply(upstream.status === 429 ? 429 : refused ? 422 : 502, {
-      error: upstream.status === 429 ? 'rate_limited' : refused ? 'refused' : 'upstream',
-      status: upstream.status,
-    });
-  }
+  return meter(request,'set',async()=>{
+    let upstream;
+    try {
+      upstream = await fetch(`${GATEWAY}/${from ? 'edits' : 'generations'}`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(55000),
+      });
+    } catch {
+      return reply(502, { error: 'upstream' });
+    }
+    if (!upstream.ok) {
+      // The gateway's own error message, never the prompt.
+      const why = await upstream.text().catch(() => '');
+      console.error(`ai gateway images ${upstream.status}: ${why.slice(0, 300)}`);
+      const refused = upstream.status === 400 || upstream.status === 422;
+      return reply(upstream.status === 429 ? 429 : refused ? 422 : 502, {
+        error: upstream.status === 429 ? 'rate_limited' : refused ? 'refused' : 'upstream',
+        status: upstream.status,
+      });
+    }
 
-  const data = await upstream.json().catch(() => null);
-  const images = (data && Array.isArray(data.data) ? data.data : [])
-    .map((item) => (item && typeof item.b64_json === 'string' ? item.b64_json : ''))
-    .filter((b64) => b64.length > 1000 && /^[A-Za-z0-9+/=\s]+$/.test(b64.slice(0, 200)))
-    .slice(0, COUNT)
-    .map((b64) => `data:image/jpeg;base64,${b64.replace(/\s/g, '')}`);
-  if (!images.length) {
-    console.error(`ai gateway images empty answer: keys=${data ? Object.keys(data).join(',') : 'none'}`);
-    return reply(502, { error: 'empty' });
-  }
-  return reply(200, { images, style, shape });
+    const data = await upstream.json().catch(() => null);
+    const images = (data && Array.isArray(data.data) ? data.data : [])
+      .map((item) => (item && typeof item.b64_json === 'string' ? item.b64_json : ''))
+      .filter((b64) => b64.length > 1000 && /^[A-Za-z0-9+/=\s]+$/.test(b64.slice(0, 200)))
+      .slice(0, COUNT)
+      .map((b64) => `data:image/jpeg;base64,${b64.replace(/\s/g, '')}`);
+    if (!images.length) {
+      console.error(`ai gateway images empty answer: keys=${data ? Object.keys(data).join(',') : 'none'}`);
+      return reply(502, { error: 'empty' });
+    }
+    return reply(200, { images, style, shape });
+  });
 }

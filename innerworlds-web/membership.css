@@ -1,0 +1,23 @@
+.mb-entry,.mb-controls,.mb-line{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.mb-entry{width:100%;text-align:left;min-height:36px;color:#625d53;font-size:.85rem;padding:5px 2px}
+.mb-entry b,.mb-controls button{color:#78391c;text-decoration:underline;text-underline-offset:4px}
+.mb-panel{overflow-wrap:anywhere;scroll-padding:12px}
+.mb-panel .icon{font-size:1.6rem}
+.mb-panel h2{margin-top:5px;outline:0;box-shadow:none}
+.mb-panel small{font-size:.7rem;text-transform:uppercase;letter-spacing:.1em;font-weight:bold;color:#81391e}
+.mb-panel p,.mb-panel label,.mb-panel summary{font-size:.88rem;line-height:1.53;color:#504e48}
+.mb-panel p{margin:9px 0 0}
+.mb-panel section{border-top:1px solid var(--rule);padding-top:16px}
+.mb-panel h3{font:500 1.72rem/1.2 var(--book);margin:0 0 10px}
+.mb-panel .mb-balance{background:#243539;color:#fffdf6;border-radius:13px;padding:20px}
+.mb-balance small{color:#ebceb0}
+.mb-balance strong{font:500 3.4rem/1.28 var(--book);margin-right:4px}
+.mb-balance p{color:#fffdf6}
+.mb-balance progress{display:block;width:100%;height:9px;accent-color:#ecc7a2}
+.mb-controls input{vertical-align:middle;width:19px;height:19px;accent-color:#863f21}
+.mb-line{padding:7px 0;font-size:.94rem;gap:10px}
+.mb-line>span:first-child{flex:1}
+.mb-line b{font-size:.85rem}
+.mb-note:empty{display:none}
+.mb-billing button{margin-top:12px}
+.mb-controls label{cursor:pointer}

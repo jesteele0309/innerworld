@@ -1,6 +1,6 @@
 # Reference Studio release
 
-Target: the Vercel project serving `innerworlds-web` in this repository, not the standalone Pages walkthrough or the Railway project. The branch keeps the existing Vercel root. The studio entry is in Make; direct route: `/atelier.html`.
+Target: the Vercel project serving `innerworlds-web` in this repository, not the standalone Pages walkthrough or the Railway project. The branch keeps the existing Vercel root. Open Reference Studio from the Studio composer; direct route: `/atelier.html`. Its local Folio is separate from the main Studio workspace.
 
 ## Release checks
 
