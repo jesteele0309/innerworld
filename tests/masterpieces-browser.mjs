@@ -18,6 +18,25 @@ export async function checkMasterpieces(browser,port,width){
   assert.ok(await el('.lm-stage').evaluate(s=>s.clientHeight>100));
  };
  try{
+  await page.clock.setFixedTime(new Date('2027-01-02T18:00:00Z'));
+  await page.goto(url+'#today');
+  await el('#journal').fill('Current date only.');
+  await click('.am-jump');
+  assert.equal(await el('.am-dates option').count(),11);
+  for(const day of ['2026-12-26','2026-12-27','2026-12-28','2026-12-29','2026-12-30','2026-12-31','2027-01-01']){
+   await el('.am-dates').selectOption(day);
+   assert.equal(await el('.art-moment time').getAttribute('datetime'),day);
+   assert.match(await el('.am-tag').textContent(),/^On this day in/);
+   await el('.am-image img').first().evaluate(img=>img.decode());
+   assert.ok(await el('.art-moment').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+  }
+  await el('.am-dates').selectOption('2026-12-27');
+  await click('.am-next');await click('.am-enter');await ready();await fits();
+  assert.match(await el('#lm-title').textContent(),/Syme/);
+  await click('#lm-close');
+  assert.equal(await el('#journal').inputValue(),'Current date only.');
+  assert.equal(await el('#journal').getAttribute('data-day'),'2027-01-02');
+  await page.goto('about:blank');
   await page.clock.setFixedTime(new Date('2026-12-24T20:00:00Z'));
   await page.goto(url+'#today');await el('#journal').fill('A private thought.');
   await click('.am-jump');await click('.am-next');await click('.am-enter');await ready();await fits();

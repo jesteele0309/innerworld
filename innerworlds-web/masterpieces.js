@@ -1,3 +1,4 @@
+import {works} from './turn-of-year.js';
 import {seasonFor} from './calendar.js';
 
 // All coordinates are fractions of the original, with the origin at top left.
@@ -56,8 +57,10 @@ const sights={
 };
 export function artworkWalk(slide,issue){
  const end=issue.slides.at(-1);
- const points=sights[slide.src.split('/').pop()];
  const file=slide.src.split('/').pop();
+ const points=sights[file];
+ const id=file.slice(0,-4);
+ const curated=file.endsWith('.jpg')&&Object.hasOwn(works,id)?works[id][2]:null;
  const captions={
   'chair.jpg':['Find the pipe where the woven reeds change direction. What does a sitter leave behind?', 'Count the rungs of the chair. Then follow the yellow down a front leg.', 'Find where the red floor gives way to the cool wall.'],
   'earth.png':['Cover Earth with your thumb. How much color is left?', 'Follow the lip of a crater. Can you tell which way the light falls?', 'Trace the empty space between the blue curve and the gray one.'],
@@ -65,7 +68,7 @@ export function artworkWalk(slide,issue){
  };
  const related=issue.slides.filter(s=>s.src===slide.src&&!s.pair);
  const study=studies[Number(slide.src.match(/study-(\d+)/)?.[1])];
- const stops=points?.map(([x,y,z,title],i)=>stop(x,y,z,title,captions[file]?.[i]||related[i]?.copy||[
+ const stops=curated?curated.map(args=>stop(...args)):points?.map(([x,y,z,title],i)=>stop(x,y,z,title,captions[file]?.[i]||related[i]?.copy||[
   'Notice where the light catches first.','Follow one edge as it changes direction.','Look for a color that repeats across the frame.'
  ][i]));
  if(stops)stops.push({...fit,title:'The full work',copy:end.title});

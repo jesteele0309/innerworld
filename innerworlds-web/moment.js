@@ -1,8 +1,10 @@
+import {works,stories} from './turn-of-year.js';
 import {calendar,seasonFor} from './calendar.js';
 
 // Only static, reviewed-by-date content can carry the historical label.
 // The client supplies a civil date, a season preference and a public study.
 const plates={
+ ...Object.fromEntries(Object.entries(works).map(([id,[credit,alt]])=>[id,[id+'.jpg',credit,alt]])),
  pair:['chair.jpg','Vincent van Gogh, Van Gogh’s Chair and Gauguin’s Chair, 1888','Van Gogh’s plain yellow chair alongside Gauguin’s red armchair.'],
  chair:['chair.jpg','Vincent van Gogh, Van Gogh’s Chair, 1888','A yellow ladder-back chair on terracotta tiles. A pipe rests on its woven seat.'],
  house:['house.jpg','Vincent van Gogh, The Yellow House, 1888','Green shutters mark rooms in a butter-yellow house beneath a deep blue sky.'],
@@ -13,6 +15,7 @@ const plates={
  cross:['cross.jpg','Emanuel Leutze, Washington Crossing the Delaware, 1851','A standing figure, a flag, and a crew pushing a wooden boat through broken ice.']
 };
 const archive={
+ ...stories,
  '12-23':{
   links:[
    ['Van Gogh Museum · 23 December 1888','https://www.vangoghmuseum.nl/en/art-and-stories/stories/vincents-illness-and-the-healing-power-of-art?v=1'],
@@ -76,7 +79,21 @@ export function edition(date,hemisphere,study){
  ]};
 }
 
-export function mountMoment(root,{date,hemisphere,study,onReflect,onEnter}){
+// Never use a reader's birth data or journal to choose archive dates.
+export function recentStories(today){
+ const cursor=new Date(today+'T12:00:00Z'),dates=[];
+ for(let offset=1;offset<=31;offset++){
+  cursor.setUTCDate(cursor.getUTCDate()-1);
+  const prior=cursor.toISOString().slice(0,10);
+  if(Object.hasOwn(archive,prior.slice(5)))dates.push(prior);
+ }
+ return dates;
+}
+
+export function mountMoment(root,options){
+ const {date:today,hemisphere,study,onReflect,onEnter}=options;
+ const earlier=recentStories(today);
+ function read(date){
  const issue=edition(date,hemisphere,study);
  if(!issue)return;
  const q=s=>root.querySelector(s);
@@ -91,6 +108,21 @@ export function mountMoment(root,{date,hemisphere,study,onReflect,onEnter}){
  <button type="button" class="am-next"></button></div>
  <details class="am-notes"><summary>Artwork &amp; sources</summary><div class="am-credit"></div></details></div>`;
  const pic=q('img'),fit=q('.am-fit'),prev=q('.am-prev'),next=q('.am-next'),notes=q('details');
+ if(earlier.length){
+  const pick=document.createElement('select');
+  pick.className='am-dates';
+  pick.setAttribute('aria-label','Daily Art Moment editions from the past month');
+  for(const key of [today,...earlier]){
+   const opt=document.createElement('option');
+   const short=new Date(key+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});
+   opt.value=key;
+   opt.textContent=key===today?'Today · Browse stories':short+' · '+archive[key.slice(5)].slides(undefined,key.slice(0,4))[0][2];
+   pick.append(opt);
+  }
+  pick.value=date;
+  pick.onchange=()=>{read(pick.value);q('.am-dates').focus({preventScroll:true})};
+  q('.am-meta').after(pick);
+ }
  q('time').dateTime=date;
  q('time').textContent=new Date(date+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});
  if(!issue.links.length)q('summary').textContent='Artwork';
@@ -126,7 +158,7 @@ export function mountMoment(root,{date,hemisphere,study,onReflect,onEnter}){
   q('p').textContent=s.copy;
   q('.am-count').textContent=(i+1)+' / '+issue.slides.length;
   prev.disabled=!i;
-  next.textContent=i===issue.slides.length-1?'Reflect  ↗':'Next  →';
+  next.textContent=i===issue.slides.length-1?(date===today?'Reflect  ↗':'Reflect today  ↗'):'Next  →';
  }
  function move(n){
   if(!issue.slides[n])return;
@@ -142,7 +174,7 @@ export function mountMoment(root,{date,hemisphere,study,onReflect,onEnter}){
   fit.textContent=whole?'Detail':'Full work';fit.setAttribute('aria-pressed',String(whole));
  };
  root.onkeydown=e=>{
-  if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target.closest('details'))return;
+  if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target.closest('details,select'))return;
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();move(i+(e.key==='ArrowRight'?1:-1))}
  };
  root.ontouchstart=e=>{start=e.touches.length===1?e.touches[0]:null};
@@ -153,4 +185,6 @@ export function mountMoment(root,{date,hemisphere,study,onReflect,onEnter}){
   start=null;if(Math.abs(dx)>45&&Math.abs(dx)>1.5*Math.abs(dy))move(i+(dx<0?1:-1));
  };
  show(0);
+ }
+ read(today);
 }

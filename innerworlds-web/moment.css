@@ -44,3 +44,10 @@
 .art-moment .am-image.am-pair img{width:50%;object-position:center!important}
 .art-moment .am-image.am-pair img.am-other{left:50%}
 .art-moment .am-image.am-pair.am-whole img{object-fit:contain}
+
+.art-moment select.am-dates{
+ display:block;width:100%;max-width:100%;min-width:0;min-height:44px;
+ border:0;border-bottom:1px solid var(--rule);border-radius:0;background-color:transparent;
+ color:inherit;text-align:left;text-overflow:ellipsis;font:inherit;font-size:1rem;padding:6px 0;
+}
+.art-moment .am-reading{overflow-wrap:anywhere}
