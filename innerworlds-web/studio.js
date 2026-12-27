@@ -218,7 +218,7 @@ function composer(){
  ${previousDraft?.session===s&&previousDraft.version===s.active?`<div class="pv-undo">Prompt replaced ${btn('undoPrompt','Restore draft','','')}</div>`:''}
  ${requestError?`<div class="error" role="alert">${esc(requestError)} ${btn('local','Try local studies','','plain')}</div>`:''}
  </section>
- ${!working?`<div class="cp-anchor"><a class="lc-link" href="#original">From words ↗</a><a class="lc-link" href="#canvas">Living Canvas ↗</a><a class="adr-open" href="#director">${v?.area?'Protected areas · '+v.area.boxes.length:v?'Critique & protect':'Art Director'} →</a>${btn('companion','Ask Creative Companion','companion','plain')}${s.keep?btn('direction','Protected details','done','plain'):''}</div>`:''}
+ ${!working?`<div class="cp-anchor"><a class="lc-link" href="#original">From words ↗</a><a class="lc-link" href="#canvas">Living Canvas ↗</a><a class="lc-link" href="./atelier.html">Reference Studio ↗</a><a class="adr-open" href="#director">${v?.area?'Protected areas · '+v.area.boxes.length:v?'Critique & protect':'Art Director'} →</a>${btn('companion','Ask Creative Companion','companion','plain')}${s.keep?btn('direction','Protected details','done','plain'):''}</div>`:''}
  <button class="plain iw-expand" data-act="extras" hidden></button>
  ${tray()}
  <div class="ws-controls"><a href="#signature">Signature</a><a href="#patterns">My patterns →</a>
